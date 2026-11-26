@@ -83,7 +83,7 @@ Base URL: `http://localhost:4000/api/v1` (`GET /health` sits at the root).
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` |
+| Auth | `POST /auth/register` (retained; always `403` — accounts are invite-only), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` |
 | Users | `GET/POST /users`, `GET/PATCH/DELETE /users/:id` |
 | Students | `GET /students`, `GET/PATCH /students/:id` |
 | Teachers | `GET /teachers`, `GET/PATCH /teachers/:id` |

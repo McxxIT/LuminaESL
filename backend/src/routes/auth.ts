@@ -15,7 +15,7 @@ import {
   type User,
 } from "../db/schema";
 import { logActivity } from "../lib/activity";
-import { AppError, conflict, unauthorized } from "../lib/errors";
+import { AppError, forbidden, unauthorized } from "../lib/errors";
 import {
   consumeInvite,
   findInviteUserId,
@@ -43,19 +43,9 @@ let lastGlobalPruneAt = 0;
 /** User-controlled limiter key parts are truncated to this length before hashing. */
 const MAX_KEY_PART = 256;
 
-const registerSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  email: z
-    .string()
-    .trim()
-    .email()
-    .transform((value) => value.toLowerCase()),
-  password: passwordSchema,
-  avatarColor: z
-    .string()
-    .regex(/^#[0-9a-fA-F]{6}$/)
-    .optional(),
-});
+/** Fixed public message for the retired self-registration endpoint. */
+const PUBLIC_REGISTER_DISABLED_MESSAGE =
+  "Self-registration is disabled. Accounts are created by invitation only.";
 
 /** Body for `POST /auth/set-password`; the raw token comes from the link fragment. */
 const setPasswordSchema = z
@@ -228,33 +218,11 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     keyGenerator,
   });
 
-  app.post("/register", async (request, reply) => {
-    const body = registerSchema.parse(request.body);
-
-    const [existing] = await app.db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.email, body.email))
-      .limit(1);
-    if (existing) throw conflict("Email is already registered");
-
-    const passwordHash = await hashPassword(body.password);
-    const [user] = await app.db
-      .insert(users)
-      .values({
-        role: "student",
-        name: body.name,
-        email: body.email,
-        passwordHash,
-        avatarColor: body.avatarColor ?? "#6366f1",
-      })
-      .returning();
-    if (!user) throw new Error("Failed to create user");
-
-    await app.db.insert(studentProfiles).values({ userId: user.id });
-
-    reply.status(201);
-    return issueSession(app, reply, user);
+  // Public self-registration is closed: the school is invite-only. The route is kept
+  // so the public URL answers explicitly instead of a generic 404. No body is read,
+  // so there is no validation oracle and no schema.
+  app.post("/register", () => {
+    throw forbidden(PUBLIC_REGISTER_DISABLED_MESSAGE);
   });
 
   app.post(

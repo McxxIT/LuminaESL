@@ -12,7 +12,7 @@ BLUF: `POST /api/v1/auth/login` returns `{accessToken, user}` and sets an httpOn
 
 ## Backend (`backend/src/routes/auth.ts`, `backend/src/plugins/auth.ts`)
 
-- Routes: `/register` (always creates role `student` + empty `student_profiles` row; 409 on duplicate email), `/login`, `/refresh`, `/logout`, `/me` (user + teacher/student profile), `/change-password`.
+- Routes: `/register` (retained public URL, always `403 FORBIDDEN`; no schema, no session, no account), `/login`, `/refresh`, `/logout`, `/me` (user + teacher/student profile), `/change-password`.
 - Access JWT claims: `sub` (user id), `role`, `email`; TTL `ACCESS_TOKEN_TTL` (default 15m), secret `JWT_SECRET` (min 32 chars).
 - Refresh token: 48 random bytes base64url; only its sha256 is stored in `refresh_tokens`. `/refresh` rotates: revokes the old row, issues a new one. Revoked/expired/inactive-user -> 401.
 - Cookie: name `refresh_token`, path `/api/v1/auth`, httpOnly, sameSite lax, `secure` only when `NODE_ENV=production`, maxAge `REFRESH_TOKEN_TTL_DAYS` (default 30).
@@ -22,7 +22,7 @@ BLUF: `POST /api/v1/auth/login` returns `{accessToken, user}` and sets an httpOn
 
 ### Password lifecycle (Phase 03, 24-11-26)
 
-- **Policy:** `backend/src/lib/password.ts` `PASSWORD_MIN_LENGTH = 10`, `passwordSchema` is 10-128 characters, length only. Used by `/auth/register`, `POST /users`, change-password, and reset. `changePasswordSchema` rejects new == current; `resetPasswordSchema` is `.strict()` (only `newPassword`).
+- **Policy:** `backend/src/lib/password.ts` `PASSWORD_MIN_LENGTH = 10`, `passwordSchema` is 10-128 characters, length only. Used by `POST /users`, change-password, reset, and set-password. `changePasswordSchema` rejects new == current; `resetPasswordSchema` is `.strict()` (only `newPassword`).
 - **`POST /auth/change-password`** (authenticated): verifies the current password (wrong -> `400 INVALID_CURRENT_PASSWORD`, deliberately not 401 so the client does not refresh-loop and sign out), then one transaction (hash update + revoke all the user's refresh tokens), then `issueSession` (new rotated cookie for the calling device) and a `user.password_changed` activity row. Returns `{ success: true }`.
 - **`POST /users/:id/reset-password`** (admin only): self-reset 400 (admin uses change-password), unknown id 404, transaction (update + revoke), `user.password_reset` activity, returns `{ id, success: true }`, never echoes the password. Known gap: an admin can reset another admin with no step-up.
 - **Revocation helpers** (`backend/src/lib/refresh-tokens.ts`): `refreshCookieOptions(env)` (pure; the one source of cookie flags), `revokeUserRefreshTokens(db, userId)`, `pruneRefreshTokens(db, { userId?, now? })` (deletes expired rows and rows revoked more than `REVOKED_TOKEN_RETENTION_DAYS = 7` days ago). `PATCH /users/:id` revokes on a status away from `active` and, when an admin changes someone else's email while that person is active, inside the same transaction; `DELETE /users/:id` also revokes. Prune runs per user on login/refresh (try/catch) plus an hourly fire-and-forget global sweep on login.
@@ -54,5 +54,5 @@ BLUF: `POST /api/v1/auth/login` returns `{accessToken, user}` and sets an httpOn
 
 - Cross-origin dev needs `CORS_ORIGIN` to include the Next origin and cookies path-scoped to `/api/v1/auth`.
 - Real passwords for seeded accounts: `Password123!` (see `database/seed-and-reset.md`).
-- Accounts created by an admin/manager no longer share a default password; they are `invited` and set their own through an emailed link (see "Account invites" above). Open follow-ups in `process/features/launch-readiness/backlog/`: public `POST /auth/register` decision (`public-self-register-decision`), per-sender invite limit, first-admin bootstrap for production.
+- Accounts created by an admin/manager no longer share a default password; they are `invited` and set their own through an emailed link (see "Account invites" above). Self-registration is closed (`POST /auth/register` always `403`); accounts created through it before 26-11-26 remain active, untracked by any manager (no `managerId`, no enrollment) and are a known gap. Open follow-ups in `process/features/launch-readiness/backlog/`: per-sender invite limit, first-admin bootstrap for production.
 - Frontend: `changePassword()` in `frontend/app/lib/api/auth.ts`; `PasswordChangeCard` (shared component) is mounted in the admin, manager, teacher, and student Settings screens and renders a static "Demo mode" explainer in demo mode (no form, no API call). `ResetPasswordModal` (`PeopleForms.tsx`) is admin-only and `!isDemoMode()`.

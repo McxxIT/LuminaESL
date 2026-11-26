@@ -1201,6 +1201,14 @@ async function activeTokenCount(userId: string): Promise<number> {
 }
 
 async function authScenario(): Promise<void> {
+  // Public self-registration is closed: the attempt is refused and creates no account.
+  const regEmail = emailFor("reg");
+  const reg = await call(null, "POST", "/auth/register", { name: "Smoke reg", email: regEmail, password });
+  expectStatus(reg, 403, "public register is refused");
+  check(errorCode(reg) === "FORBIDDEN", `public register code: ${JSON.stringify(reg.body)}`);
+  const regLogin = await call(null, "POST", "/auth/login", { email: regEmail, password });
+  expectStatus(regLogin, 401, "no account was created by a public register attempt");
+
   const email = emailFor("pwuser");
   const created = await call(tok("admin"), "POST", "/users", {
     name: `Smoke pwuser ${runId}`,
