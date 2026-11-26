@@ -1,0 +1,16 @@
+{
+  "task": "public-self-register-disable — POST /api/v1/auth/register retained at its public URL but always refuses with 403 FORBIDDEN; no schema, no body read, no session, no account",
+  "planPath": "process/features/launch-readiness/completed/public-self-register-disable_26-11-26/public-self-register-disable_PLAN_26-11-26.md",
+  "riskLevel": "high",
+  "riskClasses": [
+    "auth or identity",
+    "public API or external contract changes",
+    "session handling"
+  ],
+  "riskClass": "auth or identity",
+  "workDescription": "The unauthenticated account-creation path is closed. `backend/src/routes/auth.ts` drops `registerSchema`, replaces the handler body with a synchronous `throw forbidden(PUBLIC_REGISTER_DISABLED_MESSAGE)`, and removes the now-unused `conflict` import. The route keeps its path, its public (no `authenticate`) status and its absence of a route-level rate limit; the global `RATE_LIMIT_MAX` limiter still bounds volume. Behavior change: every request answers 403 FORBIDDEN with the fixed message, no Set-Cookie, no access token, no refresh-token row, no `users`/`student_profiles` insert, and no duplicate-email oracle. A DB-free contract test locks the behavior and a 3-check smoke probe proves no usable account exists afterwards. No schema, migration, env, dependency or frontend change. Legacy rows created before 26-11-26 remain active and are recorded as a known gap.",
+  "approver": "user — 26-11-26 — approved EXECUTE for S1-S4 with the 6 plan residuals and 10 PVL corrections; code review recorded in review-decision.json as approved-with-concerns pending the e2e gate decision",
+  "mustStopBeforeFinalize": true,
+  "humanApprovalRequired": true,
+  "why": "This is the only unauthenticated endpoint that could mint an account, a session and a password hash, and it was outside the invite-only model that the account-invites fix established. A defect here either reopens anonymous self-registration, leaks account existence through the old 409, or issues a session to a caller the school never admitted. The change also alters a published API contract (201 -> 403), so the blast radius is outward-facing even though no first-party caller or test exercised it. No schema change; no migration; no new dependency; frontend byte-identical to HEAD."
+}

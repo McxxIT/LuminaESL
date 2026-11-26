@@ -1,0 +1,64 @@
+{
+  "task": "public-self-register-disable — POST /api/v1/auth/register retained at its public URL but always refuses with 403 FORBIDDEN",
+  "verifiedAt": "2026-11-26",
+  "verifier": "orchestrator-run EVL (independent of the EXECUTE agent; no source change made during verification)",
+  "treeState": {
+    "branch": "developing",
+    "head": "19b36b0 update app.ts",
+    "uncommittedFiles": [
+      "README.md",
+      "backend/scripts/smoke.ts",
+      "backend/src/routes/auth.ts",
+      "backend/tests/contract.test.ts",
+      "process/context/auth/all-auth.md",
+      "process/context/auth/jwt-cookie-flow.md"
+    ],
+    "untracked": [
+      "process/features/launch-readiness/completed/public-self-register-disable_26-11-26/"
+    ],
+    "diffStat": "6 files changed, 57 insertions(+), 46 deletions(-)",
+    "frontendTouched": false,
+    "usersRouteTouched": false,
+    "packagesOrLockfileTouched": false,
+    "schemaOrMigrationTouched": false,
+    "archivedArtifactsTouched": false
+  },
+  "gates": [
+    { "id": "G1", "command": "npm run typecheck", "exitCode": 0, "tier": "fully-automated", "observed": "frontend `next typegen` + tsc clean; backend tsc --noEmit silent" },
+    { "id": "G2", "command": "npm run lint", "exitCode": 0, "tier": "fully-automated", "observed": "eslint clean for frontend and backend (src tests scripts); confirms registerSchema/conflict removal left no unused symbol" },
+    { "id": "G3", "command": "npm run test --workspace @lumina/backend", "exitCode": 0, "tier": "fully-automated", "expected": "13 files / 112 tests", "observed": "13 files passed (13), 112 tests passed (112), contract.test.ts 12 tests", "delta": "+1 test vs 111 baseline (the DB-free register lock)" },
+    { "id": "G4", "command": "npm run test --workspace @lumina/frontend", "exitCode": 0, "tier": "fully-automated", "expected": "14 files / 87 tests, unchanged", "observed": "14 files passed (14), 87 tests passed (87)" },
+    { "id": "G5", "command": "npm run smoke", "exitCode": 0, "tier": "hybrid (Postgres dev lumina)", "expected": "18 domains / 1063 checks; auth 61", "observed": "SMOKE PASSED: 18/18 domains, 1063 checks; PASS auth (61 checks); all other domains unchanged (team-edits 224, invites 131, library 170, credits 68)" },
+    { "id": "G6", "command": "npm run e2e", "exitCode": 1, "tier": "hybrid (Postgres + Next dev server)", "expected": "33 API + 6 demo", "observed": "31 passed / 2 failed (3.7 m): e2e/api/cache-keys.spec.ts:25, e2e/api/no-demo-seed.spec.ts:99. account-invites.spec.ts passed in this run (it failed on timeout in the EXECUTE run: flake, see N2)", "classification": "environmental — dev lumina data volume, not caused by this diff", "evidence": "trace.zip console warnings for both failures: \"Lumina school store could not be saved. QuotaExceededError: Failed to execute 'setItem' on 'Storage': Setting the value of 'lumina-school:api-cache' exceeded the quota\" at store save <- hydrateSchool <- loadSchoolFromApi. Measured GET /api/v1/school/bootstrap on dev lumina = 5,914,502 bytes (5.64 MB) vs a ~5 MB localStorage origin quota. Frontend is byte-identical to HEAD and no e2e spec references /auth/register." },
+    { "id": "G7", "command": "npm run e2e:demo --workspace @lumina/frontend", "exitCode": 0, "tier": "hybrid", "expected": "6 demo cases", "observed": "6 passed (28.3 s) — demo parity including 'a demo manager edits a team member with the email locked' and 'ignores invitation links'" },
+    { "id": "G8", "command": "git diff --check", "exitCode": 0, "tier": "fully-automated", "observed": "no output" },
+    { "id": "G9", "command": "node .claude/skills/vc-audit-plans/scripts/validate-plan-inventory.mjs", "exitCode": 0, "tier": "fully-automated", "observed": "failures: [] ; 4 pre-existing missingPhaseRules warnings (umbrella + phase 01/02/06), none on this plan" },
+    { "id": "G10", "command": "node .claude/skills/vc-audit-context/scripts/validate-context-discovery.mjs", "exitCode": 1, "tier": "fully-automated", "observed": "single failure: '.agents/skills does not resolve to .claude/skills' — the documented Windows-copy deviation accepted in phase-04-curriculum-library_REPORT_23-11-26.md:144. No other failure." },
+    { "id": "G11", "command": "node .claude/skills/vc-generate-context/scripts/validate-all-context.mjs", "exitCode": 0, "tier": "fully-automated", "observed": "failures: [], warnings: []" }
+  ],
+  "liveProbe": {
+    "method": "started the real backend (`npm run start --workspace @lumina/backend`, PORT=4000 from backend/.env), probed with curl.exe, then stopped the process and confirmed the port was free",
+    "bootstrap": { "httpStatus": 200, "bytes": 5914502, "mb": 5.64, "note": "measured to size the localStorage overflow independently of the diff" },
+    "registerRealPayload": { "httpStatus": 403, "code": "FORBIDDEN", "setCookie": false, "responseMs": [1.52, 3.12, 0.80, 0.73] },
+    "registerEmptyBody": { "httpStatus": 403, "setCookie": false, "note": "no payload and no JSON content-type still answers 403; Fastify's parser is not reached" },
+    "registerTwoEmails": { "statuses": [403, 403], "bodiesIdentical": true, "note": "different addresses produce byte-identical bodies — no duplicate-email oracle" },
+    "loginAfterRegister": { "httpStatus": 401, "note": "the attempted account does not exist and cannot sign in" },
+    "timing": "0.73-3.12 ms per refusal on the same process that served a 490 ms bootstrap, i.e. no database work in the handler"
+  },
+  "regression": {
+    "phase02UploadScopeCredits": "not exercised by this diff (no uploads/credits file touched); smoke uploads 61 checks and credits 68 checks passed in G5",
+    "phase03AuthLifecycle": "auth domain 61 checks passed; contract test for set-password/reset-password/change-password unchanged and green (112 tests); auth-lifecycle.test.ts 6 tests passed",
+    "phase04CurriculumLibrary": "library domain 170 checks passed; no library file touched",
+    "phase05PolishAndVitest": "frontend vitest 87 tests untouched and green; e2e demo 6/6 including manager-edit parity",
+    "managerTeamEditsFollowup": "team-edits domain 224 checks passed; e2e/api/manager-team-edits.spec.ts passed inside the 31 passing API cases; users.ts byte-identical"
+  },
+  "claims": [
+    { "claim": "The route is retained at the same URL and method", "status": "CONFIRMED", "by": "contract test hasRoute + live 403 (not 404)" },
+    { "claim": "Every caller is refused with 403 FORBIDDEN and the fixed message", "status": "CONFIRMED", "by": "contract test (real + empty payload) + live curl" },
+    { "claim": "No session is issued", "status": "CONFIRMED", "by": "no set-cookie header (contract test + live), no accessToken/user keys in the body" },
+    { "claim": "No account is created", "status": "CONFIRMED (behavioral)", "by": "login after the attempt is 401; handler has no db call; 0.7-3.1 ms responses. A DB-row-count assertion is not attempted — see known gap 5" },
+    { "claim": "No duplicate-email oracle remains on this endpoint", "status": "CONFIRMED", "by": "two distinct emails -> deep-equal bodies (contract test) and byte-identical bodies (live)" },
+    { "claim": "Demo mode is unaffected", "status": "CONFIRMED", "by": "frontend untouched; e2e demo 6/6 green; demo never calls /api/v1" },
+    { "claim": "Admin POST /users password-on-create is unaffected", "status": "CONFIRMED", "by": "users.ts byte-identical; smoke invites domain 131 checks + the smoke.ts:1598-1604 assertions passed" }
+  ]
+}

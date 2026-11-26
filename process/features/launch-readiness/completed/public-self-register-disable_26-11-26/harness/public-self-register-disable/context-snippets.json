@@ -1,0 +1,24 @@
+{
+  "task": "public-self-register-disable — POST /api/v1/auth/register retained at its public URL but always refuses with 403 FORBIDDEN",
+  "snippets": [
+    { "file": "backend/src/routes/auth.ts", "lines": "46-49", "description": "PUBLIC_REGISTER_DISABLED_MESSAGE constant: 'Self-registration is disabled. Accounts are created by invitation only.' — the single source of the public wording; the contract test asserts the identical literal" },
+    { "file": "backend/src/routes/auth.ts", "lines": "18", "description": "import { AppError, forbidden, unauthorized } — `conflict` dropped because the duplicate-email branch is gone; `forbidden` added" },
+    { "file": "backend/src/routes/auth.ts", "lines": "221-228", "description": "app.post('/register', () => { throw forbidden(PUBLIC_REGISTER_DISABLED_MESSAGE); }) — synchronous throw before any body access; no schema, no DB, no session; route stays public with no route-level rate limit" },
+    { "file": "backend/src/lib/errors.ts", "lines": "28-30", "description": "forbidden(message) helper — produces the { error: { code: 'FORBIDDEN', message } } shape via the app error handler" },
+    { "file": "backend/src/app.ts", "lines": "45-97", "description": "Error handler: AppError status preserved (403), unknown errors masked. This is why the sync throw answers 403 and not 500" },
+    { "file": "backend/src/app.ts", "lines": "120", "description": "Global RATE_LIMIT_MAX plugin limiter — the only limiter the refusing route has; deliberate (handler does no I/O)" },
+    { "file": "backend/tests/contract.test.ts", "lines": "287-321", "description": "DB-free regression lock: hasRoute true; real payload -> 403 + FORBIDDEN + exact message; no payload at all -> 403; set-cookie undefined; no accessToken/user keys; two different emails -> deep-equal bodies (no existence oracle)" },
+    { "file": "backend/scripts/smoke.ts", "lines": "1204-1211", "description": "authScenario: register -> 403 + FORBIDDEN, then login with the same credentials -> 401, proving no usable account was created (3 checks; auth domain 58 -> 61)" },
+    { "file": "backend/src/routes/users.ts", "lines": "305-377", "description": "The replacement path (invite-only): admin/manager POST /users creates status 'invited' with an unusable hash and issues an auth_tokens invitation. Unchanged by this task" },
+    { "file": "backend/src/routes/users.ts", "lines": "74-75, 328-331", "description": "Admin optional-password branch: still creates an active account with no invite. Kept by user decision and smoke-locked at smoke.ts:1598-1604; documented as an admin-only escape hatch" },
+    { "file": "backend/src/lib/invites.ts", "lines": "129-188", "description": "issueInvite — 72 h single-use sha256 token, 30 s resend cooldown; the only supported account-activation path for students/teachers" },
+    { "file": "backend/src/routes/auth.ts", "lines": "287-328", "description": "POST /auth/set-password — public invitation acceptance, single transaction, generic 400 for every miss, revokes refresh tokens. Untouched" },
+    { "file": "frontend/app/lib/api/client.ts", "lines": "99-106", "description": "Public-path allowlist still contains /auth/register. Kept deliberately: the path is still public and still answers without a session, and the allowlist only decides whether the client refreshes on 401" },
+    { "file": "frontend/app/lib/api/auth.ts", "lines": "1-54", "description": "No register client exists (signInWithPassword, setPasswordWithToken, signOutOfApi, fetchMe, changePassword) — confirms zero first-party callers" },
+    { "file": "frontend/app/components/LoginScreen.tsx", "lines": "48-60", "description": "The only public auth UI: email + password + the invite note. No sign-up affordance existed to remove" },
+    { "file": "frontend/app/lib/auth/mode.ts", "lines": "6-17", "description": "Demo mode never calls /api/v1, so a backend-only change cannot alter demo behavior; demo parity is proven by e2e/demo" },
+    { "file": "README.md", "lines": "86", "description": "API table row updated to: POST /auth/register (retained; always 403 — accounts are invite-only)" },
+    { "file": "process/context/auth/jwt-cookie-flow.md", "lines": "15, 25, 57", "description": "Route list, password-policy users and the open-follow-up paragraph now describe the closed endpoint and the legacy-row known gap" },
+    { "file": "process/context/auth/all-auth.md", "lines": "52", "description": "Known-gaps list now says self-registration is closed while pre-26-11-26 accounts remain" }
+  ]
+}
