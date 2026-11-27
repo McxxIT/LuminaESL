@@ -51,6 +51,14 @@ describe("env defaults", () => {
     }
   });
 
+  it("should leave INVITE_SEND_MAX_PER_HOUR optional and reject non-positive values", () => {
+    expect(envSchema.parse(base).INVITE_SEND_MAX_PER_HOUR).toBeUndefined();
+    expect(envSchema.parse({ ...base, INVITE_SEND_MAX_PER_HOUR: "" }).INVITE_SEND_MAX_PER_HOUR).toBeUndefined();
+    expect(envSchema.parse({ ...base, INVITE_SEND_MAX_PER_HOUR: "5" }).INVITE_SEND_MAX_PER_HOUR).toBe(5);
+    expect(envSchema.safeParse({ ...base, INVITE_SEND_MAX_PER_HOUR: "0" }).success).toBe(false);
+    expect(envSchema.safeParse({ ...base, INVITE_SEND_MAX_PER_HOUR: "-1" }).success).toBe(false);
+  });
+
   it("should accept explicit CORS origins in production and wildcard outside production", () => {
     expect(
       envSchema.safeParse({

@@ -10,6 +10,7 @@ import {
   shouldExposeInviteLink,
 } from "../src/lib/invites";
 import { createArrayMailer, type MailerKind } from "../src/lib/mailer";
+import { renderInviteEmail, sanitizeDisplayName } from "../src/lib/invite-email";
 import { generateToken, hashToken } from "../src/lib/tokens";
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -115,6 +116,38 @@ describe("invite link exposure", () => {
         actorRole: "admin",
       }),
     ).toBe(false);
+  });
+});
+
+describe("invite email name sanitisation", () => {
+  it("should strip controls, invisible characters, links and whitespace, and cap the name", () => {
+    const hostile =
+      "Ana\r\nBcc: leak@example.test\u0000\u00AD\u202E\u200B https://evil.example/x www.evil.example mailto:x@y.test <b>Ann</b>";
+    const cleaned = sanitizeDisplayName(hostile);
+    expect(cleaned).not.toMatch(/[\p{Cc}\p{Cf}]/u);
+    expect(cleaned).not.toMatch(/https?:\/\/|www\.|mailto:/i);
+    expect(cleaned).toContain("Ana");
+    expect(sanitizeDisplayName("   ")).toBe("there");
+    expect(sanitizeDisplayName("")).toBe("there");
+    expect(sanitizeDisplayName("Ana María O'Neill")).toBe("Ana María O'Neill");
+    expect(sanitizeDisplayName("Zoë")).toBe("Zoë");
+    expect(Array.from(sanitizeDisplayName("x".repeat(120)))).toHaveLength(80);
+  });
+
+  it("should render the sanitised greeting and keep the HTML escaped", () => {
+    const rendered = renderInviteEmail({
+      name: "Evil\r\nBcc: x http://evil.example <script>alert(1)</script>",
+      link: "https://school.example/#set-password=tok",
+      hours: 72,
+      schoolName: "Lumina ESL",
+    });
+    const greeting = rendered.text.split("\n")[0] ?? "";
+    expect(greeting.startsWith("Hello Evil")).toBe(true);
+    expect(greeting).not.toContain("\r");
+    expect(greeting).not.toContain("http");
+    expect(rendered.html).toContain("&lt;script&gt;");
+    expect(rendered.html).not.toContain("<script>");
+    expect(rendered.subject).toBe("Set your Lumina ESL password");
   });
 });
 

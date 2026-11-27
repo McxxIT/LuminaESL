@@ -18,6 +18,7 @@ import {
   notFound,
 } from "../lib/errors";
 import { logActivity, type ActivityAction } from "../lib/activity";
+import { createInviteBudget, resolveInviteSendMax } from "../lib/invite-budget";
 import {
   deliverInvite,
   expireOpenInvites,
@@ -223,6 +224,8 @@ function publicUser(user: User) {
 }
 
 export const userRoutes: FastifyPluginAsync = async (app) => {
+  const inviteBudget = createInviteBudget(app, resolveInviteSendMax(app.config));
+
   app.get(
     "/",
     { preHandler: app.requireRole(["admin", "manager"]) },
@@ -332,6 +335,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       const now = new Date();
 
       const created = await app.db.transaction(async (tx) => {
+        let account: Awaited<ReturnType<typeof insertAccount>>;
         try {
           if (actor.role === "admin" && body.managerId !== undefined) {
             const [manager] = await tx
@@ -343,7 +347,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
               throw badRequest("managerId must reference a manager");
             }
           }
-          return await insertAccount(tx, {
+          account = await insertAccount(tx, {
             actorId: actor.sub,
             name: body.name,
             email: body.email,
@@ -358,6 +362,9 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
           if (isUniqueViolation(error)) throw conflict("Email is already registered");
           throw error;
         }
+        // Count only a create that issued an invite; a 429 rolls this account back.
+        if (account.token) await inviteBudget(request);
+        return account;
       });
 
       reply.status(201);
@@ -399,6 +406,8 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         }
         // 3. status + cooldown, 4. expire open invites, 5. insert.
         const token = await issueInvite(tx, id, { now, cooldownSeconds });
+        // Count the issuance before the activity row: a 429 rolls both back.
+        await inviteBudget(request);
         await logActivity(tx, {
           actorId: actor.sub,
           action: "user.invite_resent",
@@ -506,6 +515,8 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         if (effects.reinvite) {
           // issueInvite expires the older open invites itself.
           token = await issueInvite(tx, id, { now, cooldownSeconds: 0 });
+          // A 429 rolls the email change, the token and the activity rows back.
+          await inviteBudget(request);
         } else if (effects.expireInvites) {
           await expireOpenInvites(tx, id, now);
         }

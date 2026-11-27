@@ -69,6 +69,11 @@ export const envSchema = z
       emptyToUndefined,
       z.coerce.number().int().nonnegative().optional(),
     ),
+    /** Maximum mail-sending invitations per actor per hour (resolved default 20). */
+    INVITE_SEND_MAX_PER_HOUR: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().positive().optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
