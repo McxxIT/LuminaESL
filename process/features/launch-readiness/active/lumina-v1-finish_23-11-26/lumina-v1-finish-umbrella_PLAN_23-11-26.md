@@ -221,7 +221,7 @@ Each phase executes the canonical 7-step inner loop `R → I → P → PVL → E
 | 02 — Security & Staff-Managed Credits | ✅ VERIFIED |
 | 03 — Auth & Account Lifecycle Hardening | ✅ VERIFIED (with gaps: P3-13; review approved-with-concerns) |
 | 04 — Curriculum Library | ✅ VERIFIED (with gaps: AC-11 API-mode visual probe pending; review approved-with-concerns) |
-| 05 — Parity Polish & Frontend Unit Tests | ⏳ PLANNED |
+| 05 — Parity Polish & Frontend Unit Tests | ✅ VERIFIED (with gaps: residuals tracked in `backlog/phase-05-review-residuals_NOTE_25-11-26.md`; review approved-with-concerns) |
 | 06 — CI & Docker Compose Packaging | ⏳ PLANNED |
 
 Status values: ⏳ PLANNED | 🔨 CODE DONE | 🧪 TESTING | ✅ VERIFIED | 🚧 BLOCKED | ✅ COMPLETE
@@ -270,19 +270,19 @@ node .claude/skills/vc-generate-context/scripts/validate-all-context.mjs
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/launch-readiness/active/lumina-v1-finish_23-11-26/lumina-v1-finish-umbrella_PLAN_23-11-26.md`
-- Last completed phase: Phase 05 (Parity Polish & Frontend Unit Tests), 25-11-26; two pre-Phase-06 follow-ups also closed: account-invites (26-11-26) and manager-team-edits (26-11-26) and public-self-register-disable (26-11-26)
-- Validate-contract status: Phase 01 PASS, Phase 02 PASS, Phase 03 PASS; Phase 04 PASS; Phase 05 PASS; follow-ups #1 and #2 PASS (both archived)
-- Next step for a fresh agent: handle the last follow-up — per-sender invite limit (`process/features/launch-readiness/backlog/per-sender-invite-limit_NOTE_25-11-26.md`) — as its own RIPER-5 pass starting with RESEARCH. Then Phase 06 Step 1 RESEARCH.
-- Current phase: between Phase 05 and Phase 06 (follow-ups #1 and #2 done; per-sender invite limit pending)
-- Next action: RESEARCH for the per-sender-invite-limit follow-up
-- Execute-agent start instruction: Do NOT enter EXECUTE for the remaining follow-up or Phase 06 until their PVL validate-contracts and explicit user approval are complete. Never send real mail in a gate (log mailer only).
+- Last completed phase: Phase 05 (Parity Polish & Frontend Unit Tests), 25-11-26; four pre-Phase-06 items also closed: account-invites (26-11-26), manager-team-edits (26-11-26), public-self-register-disable (26-11-26) and per-sender-invite-limit (27-11-26)
+- Validate-contract status: Phase 01 PASS, Phase 02 PASS, Phase 03 PASS; Phase 04 PASS; Phase 05 PASS; follow-ups #1, #2 and #3 PASS (all archived)
+- Next step for a fresh agent: Phase 06 Step 1 RESEARCH on `process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md`. No pre-Phase-06 follow-up remains open.
+- Current phase: between Phase 05 and Phase 06 (all three pre-Phase-06 follow-ups done)
+- Next action: RESEARCH for Phase 06 (CI + Docker Compose)
+- Execute-agent start instruction: Do NOT enter EXECUTE for Phase 06 until its PVL validate-contract and explicit user approval are complete. Never send real mail in a gate (log mailer only), and pass `INVITE_SEND_MAX_PER_HOUR` through to any CI process that runs smoke or e2e.
 
 ---
 
 ## Current Execution State
 
-Last updated: 26-11-26
-Current phase: 5 of 6 closed (Phase 05 done; account-invites fix fully done incl. Step F; follow-ups #1 and #2 done; per-sender invite limit remains, then Phase 06)
+Last updated: 27-11-26
+Current phase: 5 of 6 closed (Phase 05 done; account-invites fix fully done incl. Step F; all three pre-Phase-06 follow-ups done; Phase 06 is next)
 Phase 5 name: Parity Polish & Frontend Unit Tests
 Phase 5 status: ✅ VERIFIED — review decision approved (user, 25-11-26); execution commit 5c1b4b9; no open acceptance gaps (the API-mode 390px visual probe and Phase 03 P3-13 passed); residuals are low and tracked in backlog `phase-05-review-residuals_NOTE_25-11-26.md`
 Phase 5 EVL: green 25-11-26 (independent vc-tester, first try: typecheck, lint, backend vitest 7/61, frontend vitest 10/54, root test, smoke 16 domains/705 checks (rebook 64), e2e 27 API + 4 demo, git diff --check, backend/src/db clean, lockfile only the vitest line, npm ci + typecheck + frontend tests); results.tsv rows 7-9 HALTED_SUCCESS
@@ -290,12 +290,13 @@ Phase 5 report: process/features/launch-readiness/active/lumina-v1-finish_23-11-
 Pre-06 fix status: account-invites — DONE and VERIFIED (all ACs incl. AC-19) 26-11-26, archived. Execution commit 1940ea6; independent EVL #1 and #2 green (backend vitest 12/98, frontend vitest 11/62, smoke 17 domains/835, e2e 30 API + 5 demo); review approved-with-concerns (user, 26-11-26). Step F (first real SMTP send, AC-19) passed 26-11-26, user-confirmed. Archived: process/features/launch-readiness/completed/account-invites_25-11-26/.
 Pre-06 follow-up #1 status: manager-team-edits — DONE 26-11-26, archived in `completed/manager-team-edits_26-11-26/`; execution commit fe0cc49; smoke `team-edits` domain (224 checks) and `e2e/api/manager-team-edits.spec.ts` green; review approved-with-concerns; N1/N2 fixed 26-11-26.
 Pre-06 follow-up #2 status: public-self-register-disable — DONE 26-11-26, archived in `completed/public-self-register-disable_26-11-26/`. `POST /auth/register` retained but always 403 FORBIDDEN (no schema, no session, no account); backend vitest 13/112, smoke 18/1063 (auth 61), frontend 14/87, demo e2e 6/6; `npm run e2e` API 31/33 red only on the dev-data localStorage quota gap (5.64 MB bootstrap), accepted by the user and deferred to Phase 06 CI (`backlog/e2e-api-cache-quota_NOTE_26-11-26.md`); review approved-with-concerns; high-risk pack written.
-Next phase: the last pre-Phase-06 follow-up — per-sender invite limit (`backlog/per-sender-invite-limit_NOTE_25-11-26.md`), its own RIPER-5 pass. Then Phase 06 — CI & Docker Compose (process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md)
-Current loop step: between phases (follow-up #3 RESEARCH, then Phase 06 Step 1 RESEARCH)
-Validate-contract status: Phase 01 PASS; Phase 02 PASS; Phase 03 PASS; Phase 04 PASS (Step F supplement PASS); Phase 05 PASS (inner PVL, 24-11-26); follow-up #2 PASS; Phase 06 pending
+Pre-06 follow-up #3 status: per-sender-invite-limit — DONE 27-11-26, archived in `completed/per-sender-invite-limit_26-11-26/`. One shared in-memory 20/hour per-actor budget (`INVITE_SEND_MAX_PER_HOUR`, `backend/src/lib/invite-budget.ts`) across create, resend and the admin email change, consumed inside the transaction so a 429 rolls back and sends nothing; render-time `sanitizeDisplayName` for the invite greeting. Backend vitest 14/118, smoke 18/1071 (invites 139), frontend 14/87, demo e2e 6/6, API e2e 31/33 on the same accepted dev-data quota gap; low-cap live probe PASS (201, 201, 429, listing 2, archives 200); review approved-with-concerns (in-session self-review, recorded substitution); user approved the high-risk pack 26-11-26; `0008` still free; residual `backlog/invite-budget-in-memory_NOTE_26-11-26.md`.
+Next phase: Phase 06 — CI & Docker Compose (process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md)
+Current loop step: Phase 06 Step 1 RESEARCH
+Validate-contract status: Phase 01 PASS; Phase 02 PASS; Phase 03 PASS; Phase 04 PASS (Step F supplement PASS); Phase 05 PASS (inner PVL, 24-11-26); follow-up #2 PASS; follow-up #3 PASS; Phase 06 pending
 Program Net Gate: IN_PROGRESS
-Latest validator run: 26-11-26 — follow-up #2 EVL re-ran all gates: backend 13/112, frontend 14/87, smoke 18/18 1063, demo e2e 6/6, API e2e 31/33 (quota gap), plan-inventory `failures: []`, all-context clean, context-discovery only the accepted `.agents/skills` deviation
-Carry-ins for later phases: **Phase 06 is now the only place the 33-case API e2e gate is proven** — CI must run it against a fresh seeded PostgreSQL service container, never a reused dev DB (`backlog/e2e-api-cache-quota_NOTE_26-11-26.md`); also for Phase 06: production MAIL_* and APP_URL in compose and README, never `db:seed` in production, first-admin bootstrap (`backlog/production-first-admin-bootstrap_NOTE_25-11-26.md`), CI keeps MAIL_MAILER unset or log, trust-proxy, NODE_ENV/limiter-cap, sameSite, e2e webServer startup timeout flake, vitest specifier alignment + lockfile + `npm ci`; keep the retained-but-403 README wording; unscheduled backlog — legacy self-registered accounts, frontend createLibraryItem unit test, upload write-path hardening, POST /requests attachment ownership, orphaned uploads, lesson-plan-attach items 2-4, PVL high-risk-pack instruction gap (harness template)
+Latest validator run: 27-11-26 — follow-up #3 UPDATE PROCESS: plan artifact strict 0/0 (604 lines), plan-inventory `failures: []` (4 pre-existing `missingPhaseRules`), all-context clean, context-discovery and skills only the accepted `.agents/skills` deviation, umbrella state 0/0
+Carry-ins for later phases: **Phase 06 is now the only place the 33-case API e2e gate is proven** — CI must run it against a fresh seeded PostgreSQL service container, never a reused dev DB (`backlog/e2e-api-cache-quota_NOTE_26-11-26.md`); Phase 06 must pass `INVITE_SEND_MAX_PER_HOUR` (high value) to any process that runs smoke/e2e and document the production default of 20; also for Phase 06: production MAIL_* and APP_URL in compose and README, never `db:seed` in production, first-admin bootstrap (`backlog/production-first-admin-bootstrap_NOTE_25-11-26.md`), CI keeps MAIL_MAILER unset or log, trust-proxy, NODE_ENV/limiter-cap, sameSite, a `Retry-After` header for both limiters, e2e webServer startup timeout flake, vitest specifier alignment + lockfile + `npm ci`; keep the retained-but-403 README wording; unscheduled backlog — legacy self-registered accounts, frontend createLibraryItem unit test, upload write-path hardening, POST /requests attachment ownership, orphaned uploads, lesson-plan-attach items 2-4, PVL high-risk-pack instruction gap (harness template), invite-budget-in-memory
 
 Loop step values: RESEARCH | INNOVATE | PLAN-SUPPLEMENT | PVL | EXECUTE | EVL | UPDATE-PROCESS
 Orchestrator rule: read "Current loop step" and "validate-contract status" before spawning any subagent. Never spawn execute-agent when loop step is RESEARCH, INNOVATE, PLAN-SUPPLEMENT, or PVL.

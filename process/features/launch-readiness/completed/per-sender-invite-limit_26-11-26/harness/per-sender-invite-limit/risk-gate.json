@@ -1,0 +1,15 @@
+{
+  "task": "per-sender-invite-limit — one shared in-memory 20/hour per-actor budget across all three mail-sending invite paths, plus a render-time display-name sanitiser for the invite greeting",
+  "planPath": "process/features/launch-readiness/completed/per-sender-invite-limit_26-11-26/per-sender-invite-limit_PLAN_26-11-26.md",
+  "riskLevel": "high",
+  "riskClasses": [
+    "auth or identity",
+    "untrusted input rendered into e-mail"
+  ],
+  "riskClass": "auth or identity",
+  "workDescription": "New backend/src/lib/invite-budget.ts wraps app.createRateLimit into a shared per-actor limiter (key invite:{user.sub}, one hour, default 20, env INVITE_SEND_MAX_PER_HOUR). userRoutes creates one instance at plugin registration and calls it inside the existing transaction on the three paths that actually issue an invitation: POST /users without a password (guarded by `if (account.token)`), POST /users/:id/invite, and PATCH /users/:id when an admin changes an invited person's email (effects.reinvite). A spent budget throws AppError(429, RATE_LIMITED, \"Too many invitations, retry in N seconds\") from inside the transaction, so the account, token, email change and activity rows all roll back and no mail is delivered. sanitizeDisplayName in backend/src/lib/invite-email.ts NFKC-normalises, strips Cc/Cf (CR/LF header injection, bidi, zero-width), removes http(s)://, www. and mailto: tokens, collapses whitespace and caps the greeting name at 80 code points (empty -> \"there\"); HTML is still escaped and the subject is unchanged. Harness caps raised to 100000 in backend/scripts/smoke.ts and frontend/playwright.config.ts. No schema change, no migration, no dependency change, no secret change, no frontend source change.",
+  "approver": "pending — reviewer verdict recorded in review-decision.json; the user's explicit decision is required before finalize",
+  "mustStopBeforeFinalize": true,
+  "humanApprovalRequired": true,
+  "why": "Two high-risk classes apply. (1) Auth/identity: a new throttle now decides whether an authenticated admin or manager can create an account, resend an invitation, or change an invited person's email; a defect could either block legitimate onboarding (denial of a core admin task) or fail to bound the mail volume that the previous change (manager-team-edits) explicitly left open as a residual — a compromised admin could otherwise mail arbitrary addresses at the per-IP rate-limit ceiling. (2) Untrusted input rendered into e-mail: a user-supplied display name reaches both the plain-text body and the HTML body of an outbound message, so CRLF header injection, invisible-character spoofing and clickable phishing links in the greeting are real possibilities; the sanitiser is the only control and it is display-only. There is no schema, migration, environment-secret or dependency change, and no real mail is sent by any gate (array/log mailers only)."
+}
