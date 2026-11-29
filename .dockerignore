@@ -1,0 +1,28 @@
+# Build context is the repository root for both images.
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+
+# Never ship environment files. frontend/.env.local sets
+# NEXT_PUBLIC_DEMO_MODE=true and `next build` loads it, so an unignored copy
+# would bake demo mode into the production image.
+**/.env
+**/.env.*
+!**/.env.example
+
+backend/uploads
+test-results
+playwright-report
+blob-report
+frontend/test-results
+frontend/playwright-report
+frontend/blob-report
+
+.git
+.github
+.claude
+.agents
+.codex
+process

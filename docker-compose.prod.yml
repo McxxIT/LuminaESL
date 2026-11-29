@@ -1,0 +1,46 @@
+# Production overlay. Every credential is required: Compose refuses to start if
+# one is missing, rather than falling back to a development default.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# NODE_ENV=production makes the backend require SMTP plus an explicit https
+# CORS origin, and the refresh cookie is Secure, so terminate TLS in front of
+# the web service (see README). The first admin is created with
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm api \
+#     node backend/dist/bootstrap-admin.mjs
+name: lumina
+
+x-prod-env: &prod-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://${POSTGRES_USER:-lumina}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/${POSTGRES_DB:-lumina}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+  CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN must be the public web origin}
+  APP_URL: ${APP_URL:?APP_URL must be the public web origin}
+  # No reverse proxy in this topology, so X-Forwarded-For must not be trusted.
+  # Set a comma-separated IP/CIDR list (or true) only when a proxy you control
+  # is in front. A hop count is rejected.
+  TRUST_PROXY: ${TRUST_PROXY:-false}
+  MAIL_MAILER: ${MAIL_MAILER:-smtp}
+  MAIL_HOST: ${MAIL_HOST:?MAIL_HOST must be set in .env}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:?MAIL_ENCRYPTION must be tls or ssl}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?MAIL_FROM_ADDRESS must be set in .env}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Lumina ESL}
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    restart: unless-stopped
+
+  migrate:
+    environment: *prod-env
+    restart: "no"
+
+  api:
+    environment: *prod-env
+    restart: unless-stopped
+
+  web:
+    restart: unless-stopped

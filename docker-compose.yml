@@ -1,0 +1,88 @@
+# Development profile: NODE_ENV=development and the log mailer, so this file
+# boots anywhere with no secrets and no real mail. Copy .env.example to .env to
+# override any value. For a production-shaped stack add the override:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+name: lumina
+
+x-api-env: &api-env
+  NODE_ENV: development
+  HOST: 0.0.0.0
+  PORT: "4000"
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgres://${POSTGRES_USER:-lumina}:${POSTGRES_PASSWORD:-lumina}@db:5432/${POSTGRES_DB:-lumina}
+  JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-do-not-use-in-production}
+  CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+  APP_URL: ${APP_URL:-http://localhost:3000}
+  UPLOAD_DIR: /app/uploads
+  RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
+  AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-30}
+  # No reverse proxy in this topology, so X-Forwarded-For must not be trusted.
+  TRUST_PROXY: "false"
+  MAIL_MAILER: log
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lumina}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lumina}
+      POSTGRES_DB: ${POSTGRES_DB:-lumina}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lumina} -d ${POSTGRES_DB:-lumina}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot migration runner. The API waits for this to exit 0.
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: lumina-api:dev
+    command: ["node", "backend/dist/migrate.mjs"]
+    environment: *api-env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: lumina-api:dev
+    environment: *api-env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${API_PORT:-4000}:4000"
+    volumes:
+      - uploads:/app/uploads
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        # Browser-reachable URL: the image is built once, so this cannot be the
+        # internal api:4000 hostname.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+        NEXT_PUBLIC_DEMO_MODE: "false"
+        NEXT_PUBLIC_DATA_SOURCE: "api"
+    image: lumina-web:dev
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+
+volumes:
+  pgdata:
+  uploads:

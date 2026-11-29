@@ -4,24 +4,29 @@ Monorepo for the Lumina ESL school platform.
 
 ```text
 .
-├── frontend/            # Next.js 16 App Router web app (existing UI)
+├── frontend/            # Next.js 16 App Router web app
 │   ├── app/
 │   ├── public/
-│   ├── next.config.ts
+│   ├── next.config.ts   # output: "standalone"
 │   └── package.json
-├── backend/             # Fastify REST API (new)
+├── backend/             # Fastify REST API
 │   ├── src/
 │   │   ├── app.ts
 │   │   ├── index.ts
 │   │   ├── config/
-│   │   ├── db/          # Drizzle schema, migrations, seed
+│   │   ├── db/          # Drizzle schema, migrations, seed, migrator
 │   │   ├── lib/
 │   │   ├── plugins/
 │   │   ├── routes/
 │   │   └── types/
+│   ├── scripts/         # smoke suite, first-admin bootstrap
 │   ├── tests/
+│   ├── Dockerfile
 │   ├── drizzle.config.ts
 │   └── package.json
+├── docker-compose.yml       # development profile (log mailer)
+├── docker-compose.prod.yml  # production overlay (SMTP + TLS)
+├── .github/workflows/ci.yml
 ├── package.json         # npm workspaces + root scripts
 └── package-lock.json
 ```
@@ -30,8 +35,9 @@ Monorepo for the Lumina ESL school platform.
 
 - Node.js 22+
 - PostgreSQL 15+
+- Docker with Compose v2 (only for the container path)
 
-## Setup
+## Local development
 
 ```bash
 npm install
@@ -51,8 +57,7 @@ npm run db:seed
 `frontend/.env.local` sets `NEXT_PUBLIC_API_URL`. `NEXT_PUBLIC_DEMO_MODE`
 defaults to `true` (browser-store demo login, any password). Set it to `false`
 to sign in through `POST /auth/login` and restore sessions with the httpOnly
-refresh cookie; school data still comes from the browser store until the
-adapter cutover.
+refresh cookie.
 
 Run both apps:
 
@@ -62,24 +67,120 @@ npm run dev:web
 npm run dev:api
 ```
 
+`GET /health` is DB-free (process liveness). `GET /health/ready` runs `SELECT 1`
+and answers `503 {"status":"unavailable"}` when Postgres is unreachable; both
+Compose services use it as their healthcheck.
+
+## Docker Compose
+
+Two files: `docker-compose.yml` is the development profile and boots anywhere
+with no secrets; `docker-compose.prod.yml` is the production overlay and refuses
+to start until every credential is set.
+
+```bash
+cp .env.example .env          # optional for dev; required for prod
+docker compose up --build     # web :3000, api :4000, db :5433, log mailer
+```
+
+The stack is `db` (Postgres 17), a one-shot `migrate` service, `api`, and `web`.
+The API waits for the migration to exit 0, so a fresh volume is migrated before
+the first request. `NODE_ENV=development` and `MAIL_MAILER=log` are forced, so
+nothing is sent by email and invite links are surfaced to admins in the UI.
+
+Production-shaped run:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+The overlay requires `POSTGRES_PASSWORD`, `JWT_SECRET`, `CORS_ORIGIN`,
+`APP_URL`, `MAIL_HOST`, `MAIL_ENCRYPTION` and `MAIL_FROM_ADDRESS` (Compose fails
+loudly when one is missing), sets `NODE_ENV=production`, and enables SMTP.
+
+> **TLS is required in production.** The refresh cookie is `Secure` when
+> `NODE_ENV=production`, so terminate TLS in front of `web` (and proxy `/api` to
+> `api` on the same site). Split-origin deployments are not supported: the
+> refresh cookie is `SameSite=Lax`. If a proxy you control is in front of the
+> API, set `TRUST_PROXY` to its IP/CIDR list; a hop count is rejected because
+> Fastify fails closed on hop-only trust. Leave it `false` otherwise.
+
+Create the first admin on an empty database (it refuses once an admin exists):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm api \
+  node backend/dist/bootstrap-admin.mjs admin@your-school.edu "Admin Name"
+```
+
+The account is created `invited` with no password and receives the same
+72-hour set-password invitation an admin sends from the UI. The command never
+prints the token, the link, or a password.
+
+### Compose environment variables
+
+| Variable | Default (dev) | Required (prod) | Purpose |
+| --- | --- | --- | --- |
+| `POSTGRES_USER` / `POSTGRES_DB` | `lumina` | `lumina` | Database name and owner |
+| `POSTGRES_PASSWORD` | `lumina` | yes | Database password, embedded in `DATABASE_URL` |
+| `POSTGRES_PORT` | `5433` | `5433` | Host port for Postgres |
+| `JWT_SECRET` | dev placeholder | yes | Access-token signing key, 32+ characters |
+| `CORS_ORIGIN` | `http://localhost:3000` | yes | Allowed browser origins (never `*`) |
+| `APP_URL` | `http://localhost:3000` | yes | Public web origin for invite links |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:4000/api/v1` | build arg | Browser-reachable API URL, inlined at build |
+| `RATE_LIMIT_MAX` / `AUTH_RATE_LIMIT_MAX` | `300` / `30` | no | Per-minute limits; production rejects values above `1000` |
+| `TRUST_PROXY` | `false` | no | Trust `X-Forwarded-For` from a known proxy |
+| `MAIL_*` | `MAIL_MAILER=log` | yes | SMTP host, port, credentials, encryption, from address |
+| `INVITE_SEND_MAX_PER_HOUR` | `20` | no | Mail-sending invitations per actor per hour |
+
+Images are built from the repository root. `.dockerignore` excludes `**/.env*`,
+so `frontend/.env.local` (`NEXT_PUBLIC_DEMO_MODE=true`) can never be baked into a
+production image; `NEXT_PUBLIC_*` values arrive as build args instead.
+
+## CI
+
+`.github/workflows/ci.yml` runs four jobs on pushes to `developing`/`main` and
+on pull requests:
+
+| Job | What it proves |
+| --- | --- |
+| `static` | `npm ci`, typecheck, lint, unit tests (no database) |
+| `integration` | Postgres 17 service, `db:migrate`, `db:seed`, full smoke suite |
+| `e2e` | Postgres 17 service, fresh seed, Playwright API + demo suites |
+| `images` | merged Compose config, both image builds, `.env.local` absent from the web image |
+
+The `images` job is the authoritative Docker proof: it builds both images and
+asserts the API image contains the three bundles plus `dist/migrations`. The
+pipeline deliberately does not run `docker compose up`; container networking and
+volume ownership are exercised by the deployment, not by CI.
+
 ## Root scripts
 
 | Script | Description |
 | --- | --- |
 | `npm run dev` | Runs frontend and backend together |
-| `npm run build` | Builds frontend and typechecks backend |
+| `npm run build` | Builds the frontend (standalone) and typechecks the backend |
 | `npm run typecheck` | Typechecks every workspace |
 | `npm run lint` | Lints every workspace |
-| `npm run test` | Runs backend tests |
+| `npm run test` | Runs every workspace's unit tests |
+| `npm run smoke` | Runs the API smoke suite against a migrated, seeded database |
+| `npm run e2e` | Runs the Playwright API and demo suites |
 | `npm run db:generate` | Generates Drizzle SQL migrations |
-| `npm run db:migrate` | Applies migrations |
+| `npm run db:migrate` | Applies migrations with `drizzle-kit` (development) |
 | `npm run db:seed` | Seeds demo accounts and content |
 | `npm run db:reset` | **Destructive:** truncates all tables, then migrates and seeds (local only) |
 | `npm run db:studio` | Opens Drizzle Studio |
 
+Backend-only helpers:
+
+| Script | Description |
+| --- | --- |
+| `npm run db:migrate:runtime --workspace @lumina/backend` | Applies migrations with the production `drizzle-orm` migrator (no `drizzle-kit`) |
+| `npm run admin:bootstrap --workspace @lumina/backend -- <email> [name]` | Creates the first admin and emails the invitation |
+| `npm run build:bundle --workspace @lumina/backend` | Bundles `index`, `migrate` and `bootstrap-admin` into `dist/` |
+
 ## API
 
-Base URL: `http://localhost:4000/api/v1` (`GET /health` sits at the root).
+Base URL: `http://localhost:4000/api/v1` (`GET /health` and `GET /health/ready`
+sit at the root).
 
 | Area | Endpoints |
 | --- | --- |
@@ -120,9 +221,8 @@ logs mail instead of sending it, and an admin sees a copyable link.
 | Teacher | Alex Johnson | `teacher@lumina.school` |
 | Student | Mia Chen | `student@lumina.school` |
 
-The API seed creates these identities and their profile links only. The full
-roster, courses, lessons, and history arrive with the data-adapter cutover
-(`frontend/PROGRESS.md`).
+The API seed creates these identities and their profile links plus a small
+course/lesson dataset the e2e suite depends on.
 
 `npm run db:reset` is destructive: it truncates every Lumina table, then runs
 migrations and the seed. It refuses to run when `NODE_ENV=production`.
@@ -134,5 +234,9 @@ migrations and the seed. It refuses to run when `NODE_ENV=production`.
   the browser-side store (`frontend/app/lib/school`); point it at
   `NEXT_PUBLIC_API_URL` and replace the store adapter module by module as
   endpoints come online.
-- `uploads/` is git-ignored; files are stored on the API host for local
-  development. Swap the upload service for object storage before production.
+- `uploads/` is git-ignored; files are stored on the API host (the Compose
+  stack uses a named `uploads` volume). Swap the upload service for object
+  storage before production.
+- The rate limiter and the invite budget are per-process, in-memory stores:
+  correct for the single API container this repository ships, but a multi-replica
+  deployment needs a shared store.

@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [developing, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The e2e and smoke suites are high-volume API clients; the backend caps are
+  # raised per process exactly like scripts/smoke.ts and playwright.config.ts.
+  RATE_LIMIT_MAX: "100000"
+  AUTH_RATE_LIMIT_MAX: "100000"
+  INVITE_SEND_MAX_PER_HOUR: "100000"
+
+jobs:
+  static:
+    name: Typecheck, lint, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test
+
+  integration:
+    name: Migrate, seed, smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lumina_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lumina_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/lumina_test
+      JWT_SECRET: ci-secret-that-is-long-enough-for-the-schema
+      CORS_ORIGIN: http://localhost:3000
+      APP_URL: http://localhost:3000
+      MAIL_MAILER: log
+      UPLOAD_DIR: ${{ github.workspace }}/backend/uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run smoke
+
+  e2e:
+    name: Playwright (API + demo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lumina_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lumina_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # No NODE_ENV here: Next rejects NODE_ENV=test, and the backend webServer
+      # sets development itself in playwright.config.ts.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/lumina_test
+      JWT_SECRET: ci-secret-that-is-long-enough-for-the-schema
+      CORS_ORIGIN: http://localhost:3000
+      APP_URL: http://localhost:3000
+      MAIL_MAILER: log
+      UPLOAD_DIR: ${{ github.workspace }}/backend/uploads
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm exec --workspace @lumina/frontend -- playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
+  images:
+    name: Compose config and image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Placeholders only: `docker compose config` must interpolate the
+      # production overlay's required variables without real secrets.
+      POSTGRES_PASSWORD: ci-placeholder
+      JWT_SECRET: ci-placeholder-secret-that-is-long-enough
+      CORS_ORIGIN: https://app.example.com
+      APP_URL: https://app.example.com
+      MAIL_HOST: smtp.example.com
+      MAIL_ENCRYPTION: tls
+      MAIL_FROM_ADDRESS: no-reply@example.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the merged Compose config
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config > /dev/null
+      - name: Build the API image
+        run: docker build -f backend/Dockerfile -t lumina-api:ci .
+      - name: Build the web image
+        run: |
+          set -o pipefail
+          docker build -f frontend/Dockerfile -t lumina-web:ci \
+            --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1 \
+            --build-arg NEXT_PUBLIC_DEMO_MODE=false \
+            --build-arg NEXT_PUBLIC_DATA_SOURCE=api \
+            . 2>&1 | tee /tmp/web-build.log
+          if grep -q "Environments: .env.local" /tmp/web-build.log; then
+            echo "::error::frontend build loaded .env.local; .dockerignore failed"
+            exit 1
+          fi
+      - name: Assert image contents
+        run: |
+          docker run --rm --entrypoint sh lumina-api:ci -c \
+            'test -f /app/backend/dist/index.mjs && test -f /app/backend/dist/migrate.mjs && test -f /app/backend/dist/bootstrap-admin.mjs && test -d /app/backend/dist/migrations'
+          docker run --rm --entrypoint sh lumina-web:ci -c \
+            'test ! -e /app/frontend/.env.local && test ! -e /app/.env.local && test -f /app/frontend/server.js'
