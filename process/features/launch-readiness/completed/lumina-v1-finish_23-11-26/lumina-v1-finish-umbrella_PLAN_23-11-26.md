@@ -13,7 +13,7 @@ metadata:
 
 **Date:** 23-11-26
 **Complexity:** COMPLEX
-**Status:** ⏳ PLANNED
+**Status:** ✅ COMPLETE (with CI-only gaps) — all 6 phases done; program archived 29-11-26
 
 - Program type: PHASE PROGRAM (6 phases, sequential with gated joins)
 - Date: 23-11-26
@@ -169,6 +169,8 @@ START: Phase 01, loop step RESEARCH (pending). Spawn vc-research-agent for Phase
 | 05 | Phase 04 exit met | Rebook semantics aligned & asserted in smoke; visible "credit hours" copy updated to "credits"; 390px tab overflow fixed; `npm run test --workspace @lumina/frontend` passes Vitest service tests; e2e green |
 | 06 | Phases 01–05 exits met | `docker compose up --build` boots Postgres + API + Web healthy with migrations/seed and persistent uploads; GitHub Actions workflow YAML valid and covers typecheck, lint, backend+frontend tests, migrate, seed, smoke, e2e; README clean-checkout steps verified |
 
+**Phase 06 exit-gate amendment (29-11-26).** The row above was written before RESEARCH established that no Docker binary exists on this machine. Per decision D7 the exit gate became: YAML validity, `npm run build`, the Docker-free boot probes, the full local gate suite, and the CI `images` job as the authoritative Docker proof. As shipped, the workflow is valid YAML and the local gates are green, but `docker compose up --build` has **never** been executed and the CI jobs have **not** run. The gate is therefore CONDITIONAL, not met — see `phase-06-ci-and-docker-compose_REPORT_23-11-26.md` and `backlog/compose-boot-verification_NOTE_27-11-26.md`.
+
 ---
 
 ## Per-Phase Loop
@@ -210,6 +212,8 @@ Each phase executes the canonical 7-step inner loop `R → I → P → PVL → E
 | 05 — Parity Polish & Frontend Unit Tests | `process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-05-parity-polish-and-unit-tests_REPORT_23-11-26.md` |
 | 06 — CI & Docker Compose Packaging | `process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_REPORT_23-11-26.md` |
 
+**Archive note (29-11-26):** the program folder moved from `active/` to `process/features/launch-readiness/completed/lumina-v1-finish_23-11-26/`. Every path in this file is written relative to the program folder, so prefix the new location when resolving one.
+
 ---
 
 ## Program Status Table
@@ -222,7 +226,7 @@ Each phase executes the canonical 7-step inner loop `R → I → P → PVL → E
 | 03 — Auth & Account Lifecycle Hardening | ✅ VERIFIED (with gaps: P3-13; review approved-with-concerns) |
 | 04 — Curriculum Library | ✅ VERIFIED (with gaps: AC-11 API-mode visual probe pending; review approved-with-concerns) |
 | 05 — Parity Polish & Frontend Unit Tests | ✅ VERIFIED (with gaps: residuals tracked in `backlog/phase-05-review-residuals_NOTE_25-11-26.md`; review approved-with-concerns) |
-| 06 — CI & Docker Compose Packaging | ⏳ PLANNED |
+| 06 — CI & Docker Compose Packaging | ✅ COMPLETE with CI-only gaps (29-11-26) — local gates green (backend 131, frontend 87, smoke 18/18, e2e API 33/33 + demo 6/6, bundle/standalone/migrator/bootstrap probes); `docker compose config`, both image builds and the workflow run are unobserved (no Docker, no `gh`); review approved-with-concerns (in-session); program archived to `completed/lumina-v1-finish_23-11-26/` |
 
 Status values: ⏳ PLANNED | 🔨 CODE DONE | 🧪 TESTING | ✅ VERIFIED | 🚧 BLOCKED | ✅ COMPLETE
 
@@ -270,33 +274,31 @@ node .claude/skills/vc-generate-context/scripts/validate-all-context.mjs
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/launch-readiness/active/lumina-v1-finish_23-11-26/lumina-v1-finish-umbrella_PLAN_23-11-26.md`
-- Last completed phase: Phase 05 (Parity Polish & Frontend Unit Tests), 25-11-26; four pre-Phase-06 items also closed: account-invites (26-11-26), manager-team-edits (26-11-26), public-self-register-disable (26-11-26) and per-sender-invite-limit (27-11-26)
-- Validate-contract status: Phase 01 PASS, Phase 02 PASS, Phase 03 PASS; Phase 04 PASS; Phase 05 PASS; follow-ups #1, #2 and #3 PASS (all archived)
-- Next step for a fresh agent: Phase 06 Step 1 RESEARCH on `process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md`. No pre-Phase-06 follow-up remains open.
-- Current phase: between Phase 05 and Phase 06 (all three pre-Phase-06 follow-ups done)
-- Next action: RESEARCH for Phase 06 (CI + Docker Compose)
-- Execute-agent start instruction: Do NOT enter EXECUTE for Phase 06 until its PVL validate-contract and explicit user approval are complete. Never send real mail in a gate (log mailer only), and pass `INVITE_SEND_MAX_PER_HOUR` through to any CI process that runs smoke or e2e.
+- Last completed phase: Phase 06 (CI & Docker Compose Packaging), 29-11-26 — all six phases of the program are done and the folder is archived to `process/features/launch-readiness/completed/lumina-v1-finish_23-11-26/`
+- Validate-contract status: Phase 01 PASS, Phase 02 PASS, Phase 03 PASS, Phase 04 PASS, Phase 05 PASS, Phase 06 CONDITIONAL PASS (accepted 28-11-26); follow-ups #1, #2 and #3 PASS (all archived)
+- Next step for a fresh agent: the program is closed. Read `completed/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_REPORT_23-11-26.md` first. Two things remain outside the program: (a) the first GitHub Actions run is unobserved — record it in `harness/phase-06-ci-and-docker-compose/verification.json` and the report; (b) `docker compose up` has never executed anywhere (`backlog/compose-boot-verification_NOTE_27-11-26.md`). Do not describe the stack as "verified running" until both exist.
+- Current phase: none — program complete
+- Next action: none inside this program; open a new plan for the CI-observation and container-boot follow-ups if they are to be tracked as work
+- Execute-agent start instruction: the program is finished; do not re-implement. Never run `db:reset`/`db:push`/`TRUNCATE`, never touch dev `lumina` destructively, never send real mail (log/array only), and never claim a local container boot — Docker is not installed on this machine.
 
 ---
 
 ## Current Execution State
 
-Last updated: 27-11-26
-Current phase: 5 of 6 closed (Phase 05 done; account-invites fix fully done incl. Step F; all three pre-Phase-06 follow-ups done; Phase 06 is next)
-Phase 5 name: Parity Polish & Frontend Unit Tests
-Phase 5 status: ✅ VERIFIED — review decision approved (user, 25-11-26); execution commit 5c1b4b9; no open acceptance gaps (the API-mode 390px visual probe and Phase 03 P3-13 passed); residuals are low and tracked in backlog `phase-05-review-residuals_NOTE_25-11-26.md`
-Phase 5 EVL: green 25-11-26 (independent vc-tester, first try: typecheck, lint, backend vitest 7/61, frontend vitest 10/54, root test, smoke 16 domains/705 checks (rebook 64), e2e 27 API + 4 demo, git diff --check, backend/src/db clean, lockfile only the vitest line, npm ci + typecheck + frontend tests); results.tsv rows 7-9 HALTED_SUCCESS
-Phase 5 report: process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-05-parity-polish-and-unit-tests_REPORT_23-11-26.md
-Pre-06 fix status: account-invites — DONE and VERIFIED (all ACs incl. AC-19) 26-11-26, archived. Execution commit 1940ea6; independent EVL #1 and #2 green (backend vitest 12/98, frontend vitest 11/62, smoke 17 domains/835, e2e 30 API + 5 demo); review approved-with-concerns (user, 26-11-26). Step F (first real SMTP send, AC-19) passed 26-11-26, user-confirmed. Archived: process/features/launch-readiness/completed/account-invites_25-11-26/.
-Pre-06 follow-up #1 status: manager-team-edits — DONE 26-11-26, archived in `completed/manager-team-edits_26-11-26/`; execution commit fe0cc49; smoke `team-edits` domain (224 checks) and `e2e/api/manager-team-edits.spec.ts` green; review approved-with-concerns; N1/N2 fixed 26-11-26.
-Pre-06 follow-up #2 status: public-self-register-disable — DONE 26-11-26, archived in `completed/public-self-register-disable_26-11-26/`. `POST /auth/register` retained but always 403 FORBIDDEN (no schema, no session, no account); backend vitest 13/112, smoke 18/1063 (auth 61), frontend 14/87, demo e2e 6/6; `npm run e2e` API 31/33 red only on the dev-data localStorage quota gap (5.64 MB bootstrap), accepted by the user and deferred to Phase 06 CI (`backlog/e2e-api-cache-quota_NOTE_26-11-26.md`); review approved-with-concerns; high-risk pack written.
-Pre-06 follow-up #3 status: per-sender-invite-limit — DONE 27-11-26, archived in `completed/per-sender-invite-limit_26-11-26/`. One shared in-memory 20/hour per-actor budget (`INVITE_SEND_MAX_PER_HOUR`, `backend/src/lib/invite-budget.ts`) across create, resend and the admin email change, consumed inside the transaction so a 429 rolls back and sends nothing; render-time `sanitizeDisplayName` for the invite greeting. Backend vitest 14/118, smoke 18/1071 (invites 139), frontend 14/87, demo e2e 6/6, API e2e 31/33 on the same accepted dev-data quota gap; low-cap live probe PASS (201, 201, 429, listing 2, archives 200); review approved-with-concerns (in-session self-review, recorded substitution); user approved the high-risk pack 26-11-26; `0008` still free; residual `backlog/invite-budget-in-memory_NOTE_26-11-26.md`.
-Next phase: Phase 06 — CI & Docker Compose (process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md)
-Current loop step: Phase 06 Step 1 RESEARCH
-Validate-contract status: Phase 01 PASS; Phase 02 PASS; Phase 03 PASS; Phase 04 PASS (Step F supplement PASS); Phase 05 PASS (inner PVL, 24-11-26); follow-up #2 PASS; follow-up #3 PASS; Phase 06 pending
-Program Net Gate: IN_PROGRESS
-Latest validator run: 27-11-26 — follow-up #3 UPDATE PROCESS: plan artifact strict 0/0 (604 lines), plan-inventory `failures: []` (4 pre-existing `missingPhaseRules`), all-context clean, context-discovery and skills only the accepted `.agents/skills` deviation, umbrella state 0/0
-Carry-ins for later phases: **Phase 06 is now the only place the 33-case API e2e gate is proven** — CI must run it against a fresh seeded PostgreSQL service container, never a reused dev DB (`backlog/e2e-api-cache-quota_NOTE_26-11-26.md`); Phase 06 must pass `INVITE_SEND_MAX_PER_HOUR` (high value) to any process that runs smoke/e2e and document the production default of 20; also for Phase 06: production MAIL_* and APP_URL in compose and README, never `db:seed` in production, first-admin bootstrap (`backlog/production-first-admin-bootstrap_NOTE_25-11-26.md`), CI keeps MAIL_MAILER unset or log, trust-proxy, NODE_ENV/limiter-cap, sameSite, a `Retry-After` header for both limiters, e2e webServer startup timeout flake, vitest specifier alignment + lockfile + `npm ci`; keep the retained-but-403 README wording; unscheduled backlog — legacy self-registered accounts, frontend createLibraryItem unit test, upload write-path hardening, POST /requests attachment ownership, orphaned uploads, lesson-plan-attach items 2-4, PVL high-risk-pack instruction gap (harness template), invite-budget-in-memory
+Last updated: 29-11-26
+Program status: ✅ COMPLETE (with CI-only gaps) — all 6 phases done; folder archived to `process/features/launch-readiness/completed/lumina-v1-finish_23-11-26/`
+Phase 06 name: CI & Docker Compose Packaging
+Phase 06 status: ✅ COMPLETE with CI-only gaps (29-11-26) — Steps A-D shipped: `/health/ready`; env-driven `TRUST_PROXY` (default `false`, hop counts rejected because Fastify 5 fails closed on hop-only trust); `PRODUCTION_LIMITER_MAX = 1000`; multi-stage `backend/Dockerfile` (esbuild bundle + prod deps, non-root) and standalone `frontend/Dockerfile`; `.dockerignore` (excludes `**/.env*`); `docker-compose.yml` (dev, log mailer) + `docker-compose.prod.yml` (required secrets, SMTP/TLS); root `.env.example`; `src/db/migrate.ts` + `db:migrate:runtime`; `scripts/bootstrap-admin.ts` + `admin:bootstrap`; four-job `.github/workflows/ci.yml`; rewritten `README.md`
+Phase 06 EVL: green locally 29-11-26 (in-session; subagent dispatch unavailable): typecheck, lint, root tests 14/87 frontend + 15/131 backend, build (standalone), bundle boot, standalone boot, migrator 8/8 idempotent, bootstrap create+refuse probe, smoke 18/18 (1071 checks), e2e API 33/33 on a fresh disposable seed + demo 6/6, three YAML files parsed, `git diff --check`, migrations untouched (`0008` free), risk pack 0 failures / 0 warnings
+Phase 06 unproven: `docker compose config`, both image builds and the workflow run itself are **CI-only and unobserved** (no Docker, no `gh` CLI); `docker compose up` has never run; AC11 (CI fresh-seed e2e) and AC12 (clean-checkout walkthrough) stay open
+Phase 06 report: process/features/launch-readiness/completed/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_REPORT_23-11-26.md
+Phase 06 review: approved-with-concerns, in-session self-review (subagent dispatch unavailable — recorded in the pack); 0 Critical/High/Medium findings, 7 non-blocking
+Next phase: none — the program is complete. Follow-ups live outside it: the first CI run (record it in `harness/phase-06-ci-and-docker-compose/verification.json` and the report), `docker compose up` (`backlog/compose-boot-verification_NOTE_27-11-26.md`), `Retry-After` (`backlog/retry-after-header_NOTE_27-11-26.md`), shared limiter store (`backlog/invite-budget-in-memory_NOTE_26-11-26.md`)
+Current loop step: none — Phase 06 Step 7 UPDATE PROCESS complete 29-11-26
+Validate-contract status: Phase 01 PASS; Phase 02 PASS; Phase 03 PASS; Phase 04 PASS (Step F supplement PASS); Phase 05 PASS (inner PVL, 24-11-26); follow-up #1 PASS; follow-up #2 PASS; follow-up #3 PASS; Phase 06 CONDITIONAL PASS (27-11-26), accepted by the user 28-11-26
+Program Net Gate: CONDITIONAL PASS — every phase verified with recorded gaps; Phase 06's AC11 (CI fresh-seed e2e) and AC12 (clean-checkout walkthrough) rest on substitute evidence until the first CI run and a real walkthrough
+Latest validator run: 29-11-26 — Phase 06 UPDATE PROCESS: plan-inventory 0 failures / 0 warnings (0 active, 18 completed), umbrella state 0/0 (completed path), phase-reports 0/0, risk-artifacts 0/0, all-context 0/0, context-discovery only the accepted `.agents/skills` non-symlink deviation, `git diff --check` clean. `validate-backlog-notes.mjs` reports 25 pre-existing failures in 16 untouched notes (they use `OPEN`/`done`/`observation`/`RESOLVED`; the contract wants `BLOCKED`/`done-with-gap`) — both notes created by this phase were written as `BLOCKED` and pass. `validate-plan-artifact.mjs --strict` no longer applies: the plan is archived, and the validator only accepts `process/features/*/active/` paths.
+Carry-ins after the program: CI keeps the fresh-seed e2e proof (`backlog/e2e-api-cache-quota_NOTE_26-11-26.md`); `RATE_LIMIT_MAX` / `AUTH_RATE_LIMIT_MAX` / `INVITE_SEND_MAX_PER_HOUR` stay at 100000 in the workflow only, and production rejects limiter caps above 1000; production needs TLS termination, SMTP and `admin:bootstrap` before first use; keep the retained-but-403 README wording; unscheduled backlog — legacy self-registered accounts, frontend createLibraryItem unit test, upload write-path hardening, POST /requests attachment ownership, orphaned uploads, lesson-plan-attach items 2-4, the two-validator mismatch in the high-risk pack harness, invite-budget-in-memory, compose-boot-verification, retry-after-header
 
 Loop step values: RESEARCH | INNOVATE | PLAN-SUPPLEMENT | PVL | EXECUTE | EVL | UPDATE-PROCESS
 Orchestrator rule: read "Current loop step" and "validate-contract status" before spawning any subagent. Never spawn execute-agent when loop step is RESEARCH, INNOVATE, PLAN-SUPPLEMENT, or PVL.

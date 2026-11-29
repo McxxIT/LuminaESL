@@ -1,0 +1,25 @@
+{
+  "task": "lumina-v1-finish Phase 06 — CI & Docker Compose packaging",
+  "reviewer": "in-session self-review by the orchestrator, 29-11-26 (vc-code-reviewer subagent dispatch unavailable: provider usage limit; substitution recorded here and in the phase report)",
+  "decision": "approved-with-concerns",
+  "decisionScope": "The code and packaging deliverables, with the CI-only gates explicitly excluded from the verdict because they have not executed. Vocabulary follows this repo's harness packs (`approved` / `approved-with-concerns`), not the `APPROVE` / `REJECT` pair that validate-evidence-pack.mjs expects.",
+  "rationale": "0 Critical, 0 High and 0 Medium findings. The four backend behaviour changes are small, guarded and unit-tested: /health/ready never leaks driver detail and leaves /health untouched; TRUST_PROXY fails closed and rejects the one input Fastify mishandles; the limiter ceiling is a separate superRefine block so it cannot be skipped; the migrator and the bootstrap CLI reuse the existing invite/password/mailer seams instead of duplicating them. The packaging layer is secret-free (compose :? guards, placeholders only in .env.example), cannot ship demo mode (.dockerignore excludes **/.env*, and the images job asserts it), and orders migrations before the API via service_completed_successfully. Local gates: typecheck, lint, root tests (14/87 frontend + 15/131 backend), build, bundle boot, standalone boot, migrator 8/8 idempotent, bootstrap create+refuse probe, smoke 18/18 (1071 checks), e2e API 33/33 on a fresh seed + demo 6/6.",
+  "conditions": [
+    "APPROVE covers local evidence only. `docker compose config`, both image builds and the workflow run are CI-only and have NOT executed (no Docker, no gh CLI). Phase 06 cannot be marked fully VERIFIED until the first GitHub Actions run is green and recorded in verification.json and the phase report.",
+    "`docker compose up` has never been executed anywhere. Container networking, uploads volume ownership and the production TLS login path are unproven — backlog compose-boot-verification_NOTE_27-11-26.md.",
+    "One EXECUTE deviation: TRUST_PROXY rejects a hop count (Fastify 5 omits number from its trustProxy type and fails closed on hop-only trust). Accepted and documented rather than shipping a silently broken option."
+  ],
+  "blockingFindings": [],
+  "nonBlockingFindings": [
+    "N1 — root `npm run test` failed once (one backend file, details not captured) and was green in five subsequent runs; most plausibly a transient network error against the remote pooler in backend/.env. Not reproduced, no fix applied.",
+    "N2 — the development compose profile publishes Postgres on host port 5433 and uses the default `lumina`/`lumina` credentials; acceptable because it is explicitly the development profile and the production overlay overrides the password with a :? guard, but a developer running it on a shared host should change POSTGRES_PORT.",
+    "N3 — the dev profile's default JWT_SECRET is a readable placeholder string. It is only reachable with NODE_ENV=development, but it means a `docker compose up` stack can be impersonated by anyone who can reach it.",
+    "N4 — `web` depends_on `api: service_healthy`, which relies on the Dockerfile HEALTHCHECK hitting /health/ready; if the database is slow the web container waits longer than a plain depends_on would. Intended, but it makes first boot slower on a cold volume.",
+    "N5 — the `images` job greps the build log for `Environments: .env.local`, a Next.js log string. A future Next release could reword it and turn the AC14 assertion into a silent no-op; the second assertion (no .env.local inside the image) is the durable one.",
+    "N6 — the frontend image build arg NEXT_PUBLIC_API_URL defaults to http://localhost:4000/api/v1, which is only correct for a single-host deployment. A real host must override it, and the README says so.",
+    "N7 — `Retry-After` is still missing on both limiters (deferred to backlog/retry-after-header_NOTE_27-11-26.md)."
+  ],
+  "userDecision": "EXECUTE for Steps A-D approved by the user on 28-11-26 against the CONDITIONAL PASS validate contract. Closeout (archival and commits) awaits the explicit UPDATE PROCESS instruction.",
+  "notes": "Risk pack: harness/phase-06-ci-and-docker-compose/ (risk-gate, context-snippets, verification with the local/CI-only split, adversarial-validation, this file). Known gaps recorded: no local Docker, no gh CLI, Retry-After deferred, production TLS login unexercised, sameSite=lax same-site-only, in-memory limiter store, no real SMTP in any gate, compose up never executed.",
+  "timestamp": "2026-11-29T10:30:00Z"
+}
