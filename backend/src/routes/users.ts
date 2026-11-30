@@ -16,8 +16,8 @@ import {
   forbidden,
   isUniqueViolation,
   notFound,
-} from "../lib/errors";
-import { logActivity, type ActivityAction } from "../lib/activity";
+} from "../lib/errors.js";
+import { logActivity, type ActivityAction } from "../lib/activity.js";
 import { createInviteBudget, resolveInviteSendMax } from "../lib/invite-budget.js";
 import {
   deliverInvite,

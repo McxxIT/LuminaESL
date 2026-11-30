@@ -13,9 +13,9 @@ import {
   teacherProfiles,
   users,
   type User,
-} from "../db/schema";
-import { logActivity } from "../lib/activity";
-import { AppError, forbidden, unauthorized } from "../lib/errors";
+} from "../db/schema.js";
+import { logActivity } from "../lib/activity.js";
+import { AppError, forbidden, unauthorized } from "../lib/errors.js";
 import {
   consumeInvite,
   findInviteUserId,

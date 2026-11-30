@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
-import { loadEnv } from "../config/env";
-import { pgTypes } from "../plugins/db";
+import { loadEnv } from "../config/env.js";
+import { pgTypes } from "../plugins/db.js";
 
 /**
  * Production-safe migration runner. `drizzle-kit migrate` is a devDependency,

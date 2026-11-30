@@ -2,9 +2,9 @@ import "dotenv/config";
 import { and, eq } from "drizzle-orm";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { loadEnv } from "../config/env";
-import { hashPassword } from "../lib/password";
-import { addMinutes, LESSON_MINUTES } from "../lib/time";
+import { loadEnv } from "../config/env.js";
+import { hashPassword } from "../lib/password.js";
+import { addMinutes, LESSON_MINUTES } from "../lib/time.js";
 import {
   assignments,
   courseUnits,
@@ -19,8 +19,8 @@ import {
   studentProfiles,
   teacherProfiles,
   users,
-} from "./schema";
-import { assertSeedAllowed } from "./seed-guard";
+} from "./schema.js";
+import { assertSeedAllowed } from "./seed-guard.js";
 
 // Refuse production before reading env or touching the database.
 assertSeedAllowed(process.env.NODE_ENV);
