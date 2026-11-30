@@ -146,6 +146,22 @@
         { "name": "Compose config and image builds", "conclusion": "success", "durationMinutes": 2.5 }
       ],
       "htmlUrl": "https://github.com/McxxIT/LuminaESL/actions/runs/46216925296"
+    },
+    {
+      "runId": null,
+      "runNumber": 2,
+      "event": "push",
+      "branch": "developing",
+      "headSha": "2cf6050",
+      "conclusion": "success",
+      "observedAt": "2026-11-30T00:00:00Z",
+      "notes": "Docs-only commit (this record). All four jobs green again, confirming run #1 was not a one-off. Later docs-only pushes are not individually recorded in this file.",
+      "jobs": [
+        { "name": "Typecheck, lint, unit tests", "conclusion": "success" },
+        { "name": "Migrate, seed, smoke", "conclusion": "success" },
+        { "name": "Playwright (API + demo)", "conclusion": "success" },
+        { "name": "Compose config and image builds", "conclusion": "success" }
+      ]
     }
   ],
   "manualChecks": [
