@@ -9,7 +9,7 @@ import { sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Env } from "./config/env.js";
-import { corsOrigins } from "./config/env.js";
+import { corsOrigins, loadEnv, resolveTrustProxy } from "./config/env.js";
 import { AppError } from "./lib/errors.js";
 import { createMailer, type Mailer } from "./lib/mailer.js";
 import authPlugin from "./plugins/auth.js";

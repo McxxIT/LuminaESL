@@ -15,7 +15,7 @@ import {
   type User,
 } from "../db/schema";
 import { logActivity } from "../lib/activity";
-import { AppError, conflict, unauthorized } from "../lib/errors";
+import { AppError, forbidden, unauthorized } from "../lib/errors";
 import {
   consumeInvite,
   findInviteUserId,
