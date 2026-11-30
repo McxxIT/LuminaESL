@@ -1,7 +1,7 @@
 ---
 phase: phase-06-ci-and-docker-compose
 date: 2026-11-29
-status: COMPLETE (with CI-only gaps)
+status: COMPLETE (CI-verified; container boot and AC12 open)
 feature: launch-readiness
 plan: process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md
 ---
@@ -20,10 +20,11 @@ API e2e **33/33 on a fresh disposable seed** (closing the dev-data localStorage 
 lint, build, and the Docker-free boot probes (bundle, standalone server, migrator 8/8 idempotent, bootstrap create-then-
 refuse).
 
-**What is not proven:** Docker is not installed on this machine and there is no `gh` CLI, so `docker compose config`,
-both image builds and the workflow run itself are **CI-only gates that have never executed**. `docker compose up` has
-never been run anywhere. This report states that distinction explicitly; claiming a local container boot would be a
-report defect. Phase 06 is therefore **COMPLETE with CI-only gaps**, not unconditionally VERIFIED.
+**What is not proven:** `docker compose up` has never been run anywhere — no Docker binary exists on the development
+machine — so container networking, uploads volume ownership and the production TLS login path stay unexercised. The
+**first GitHub Actions run is now green** (run `46216925296` on `b48a9b3`, 29-11-26): all four jobs passed, including the
+`images` job that runs the merged `docker compose config`, builds both images and asserts their contents. Phase 06 is
+therefore **COMPLETE and CI-VERIFIED**, with the container-boot and clean-checkout (AC12) gaps carried forward.
 
 ## What Was Done
 
@@ -106,7 +107,7 @@ store is per-process.
 | Production TLS login path unexercised | known gap; README documents the requirement |
 | `sameSite: "lax"` (split-origin deploys unsupported) | known gap; chosen topology is same-site or proxied |
 | Real SMTP in a gate | never; every gate uses `log`/`array` |
-| First GitHub Actions run | unobserved; must be recorded before Phase 06 can be called fully VERIFIED |
+| First GitHub Actions run | **observed 29-11-26** — run `46216925296` green on all four jobs; see the CI table above |
 
 ## Test Gate Outcomes
 
@@ -129,17 +130,26 @@ store is per-process.
 | Hygiene | `git diff --check`; `git status --porcelain -- backend/src/db/migrations` | PASS — clean; no migration, `0008` free |
 | Risk pack | `validate-risk-artifacts.mjs …/harness/phase-06-ci-and-docker-compose` | PASS — 0 failures, 0 warnings |
 
-### CI-only (never executed — no Docker, no `gh` CLI)
+### CI — observed (GitHub Actions run 46216925296, run #1, push to `developing`, head `b48a9b3`)
 
-| Gate | Where | Status |
-|---|---|---|
-| `docker compose -f docker-compose.yml -f docker-compose.prod.yml config` | `images` job | **NOT OBSERVED** |
-| `docker build -f backend/Dockerfile .` | `images` job | **NOT OBSERVED** |
-| `docker build -f frontend/Dockerfile .` + `.env.local` grep | `images` job | **NOT OBSERVED** |
-| `static`, `integration`, `e2e` jobs | workflow | **NOT OBSERVED** |
+Conclusion **success**; every step below ran to `success` (not skipped).
 
-Local substitutes for the image builds were run and passed (bundle boot, standalone boot, migrator, bootstrap CLI,
-`next build`), but they prove the entrypoints, not the images.
+| Gate | Job | Duration | Status |
+|---|---|---|---|
+| `docker compose -f docker-compose.yml -f docker-compose.prod.yml config` | `images` — "Validate the merged Compose config" | 2.5 min (job) | **PASS** |
+| `docker build -f backend/Dockerfile .` | `images` — "Build the API image" | " | **PASS** |
+| `docker build -f frontend/Dockerfile .` + `.env.local` grep + image-content assertions | `images` — "Build the web image", "Assert image contents" | " | **PASS** |
+| `npm ci`, typecheck, lint, root tests | `static` | 1.1 min | **PASS** |
+| migrate, seed, `npm run smoke` | `integration` | 1.2 min | **PASS** |
+| migrate, seed, Playwright chromium, `npm run e2e` | `e2e` | 2.8 min | **PASS** |
+
+AC14 is now proven in CI rather than merely asserted: the web build log contains no `Environments: .env.local`, and the
+assertion step confirms no `.env.local` inside either image. The `e2e` job's green run against a throwaway
+`postgres:17-alpine` service closes AC11. The `upload-artifact` step shows as skipped because it is `if: failure()` and
+nothing failed — expected, not a gap.
+
+Local substitutes for the image builds (bundle boot, standalone boot, migrator, bootstrap CLI, `next build`) remain the
+explanation of *why* the images work, but they are no longer the only evidence that they build.
 
 ### Regression (Phases 01–05 + the three pre-06 follow-ups)
 
@@ -179,11 +189,13 @@ empty database (8/8).
   passed) and the failure detail was not captured; two root runs and three backend-only runs afterwards were fully green.
   Backend tests connect to the `DATABASE_URL` in `backend/.env`, which points at a remote pooler, so a transient network
   error in a `beforeAll` is the most plausible cause. No fix applied; worth re-checking if it recurs.
-- **No Docker locally.** The packaging layer can only be proven by CI. This is the phase's structural gap and is why
-  Phase 06 is COMPLETE-with-gaps rather than VERIFIED.
-- **No `gh` CLI.** The first workflow run must be read on GitHub and pasted into `verification.json` and this report.
+- **No Docker locally.** The packaging layer is proven by CI only. This was the phase's structural gap; it is now closed
+  for *builds* (run `46216925296` builds both images) but not for *running* (`docker compose up` still has no host).
+- **No `gh` CLI.** The first workflow run was read through the GitHub REST API instead, and recorded in
+  `verification.json` (`ciRuns`) and this report. Future runs can be read the same way or on the web UI.
 - **AC14 rests on a log string.** The `.env.local` assertion greps `Environments: .env.local` from the Next build log; a
-  future Next release could reword it. The image-content assertion (`test ! -e .env.local`) is the durable half.
+  future Next release could reword it and turn that half into a silent no-op. The image-content assertion
+  (`test ! -e .env.local`) is the durable half, and both passed in run `46216925296`.
 
 ## SPEC Achievement
 
@@ -193,38 +205,43 @@ The inner loop is governed by the umbrella SPEC; the criteria are the plan's acc
   AC4 (`build:bundle` emits three bundles; bundle boots), AC5 (8/8 migrations on a disposable DB), AC6 (guard unit test +
   create-then-refuse probe, no secret printed), AC7 (standalone build + boot), AC8 (three YAML files parse),
   AC13 (no destructive verb, no hardcoded secret).
-- **Met, static-reading only:** AC9 (dev profile shape), AC10 (prod overlay requirements) — the CI `images` job is the
-  intended proof and has not run.
+- **Met, CI-verified:** AC9 (dev profile shape), AC10 (prod overlay requirements) and AC11 (the `e2e` job proving the
+  API suite green on a fresh seeded database) — all three now rest on GitHub Actions run `46216925296`, which ran the
+  merged Compose config and the full e2e suite against a throwaway service container. AC14 is likewise CI-verified: the
+  `.env.local` grep and the image-content assertions both passed.
 - **Met locally, CI-asserted for the image:** AC14 (`.dockerignore` excludes `**/.env*`; build arg forces
-  `NEXT_PUBLIC_DEMO_MODE=false`).
-- **Unmet pending CI:** AC11 (the `e2e` job proving the API suite green on a fresh seeded database — proven locally
-  instead, 33/33), AC12 (a clean-checkout walkthrough from the README alone; the README was written and read back but
-  not executed end to end on a fresh clone).
+  `NEXT_PUBLIC_DEMO_MODE=false`) — now confirmed in CI as well.
+- **Unmet:** AC12 (a clean-checkout walkthrough from the README alone; the README was written and read back but not
+  executed end to end on a fresh clone). This is the only remaining acceptance criterion.
 - **Agent-probe:** none needed this phase; every criterion is automatable.
 
 ## SPEC Gaps
 
-AC11 and AC12 are the two open acceptance criteria. Both are satisfied by evidence of a different kind (a local fresh-
-seed e2e run, and a read-through of the README), but neither has the gate the plan named. They stay open until the first
-CI run and a clean-checkout walkthrough, and they are the reason the program's Net Gate is CONDITIONAL rather than PASS.
+AC12 is the one open acceptance criterion. The README was written and read back, but no one has cloned the repository
+fresh and followed it end to end. Combined with `docker compose up` never having run, that is why the program's Net Gate
+stays CONDITIONAL rather than PASS — but the CI half of the gap (AC11, and the Docker image builds) is now closed by run
+`46216925296`.
 
 ## Closeout Packet
 
-1. Selected plan: `process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md`
-2. Classification: **Ready for UPDATE PROCESS archival at the phase level**, with the CI-only gap carried forward into a
-   backlog note. The program folder itself is the last remaining active item of `lumina-v1-finish`.
+1. Selected plan: `process/features/launch-readiness/completed/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md`
+2. Classification: **ARCHIVED (29-11-26)** and CI-verified; the container-boot and AC12 gaps are carried forward into
+   backlog notes. The program folder now lives under `completed/`.
 3. Finished: Steps A–D, all checklist items A1–A8/B1–B4/C1–C2/D1–D3; Phase Loop steps 1–6.
-4. Verified: every local gate above, plus the Docker-free boot probes. Unverified: the four CI-only gates, `docker
-   compose up`, the production TLS login path, and AC11/AC12 as written.
+4. Verified: every local gate above, the Docker-free boot probes, and the first GitHub Actions run (`46216925296`, all
+   four jobs green, including the merged `docker compose config` and both image builds). Unverified: `docker compose up`,
+   the production TLS login path, and AC12 (clean-checkout walkthrough).
 4b. Validate-contract: present inline in the plan, Gate **CONDITIONAL PASS** (27-11-26), accepted by the user 28-11-26.
 5. Cleanup done: report, plan ticks, umbrella state, registry, risk pack, backlog notes (2 new, 2 resolved-and-moved, 1
-   trimmed). Still needed: context-doc refresh and the two commits.
-6. Next valid state: read the first GitHub Actions run and record it; then decide whether to close the CI-only gap or
-   keep `compose-boot-verification` and `retry-after-header` as the v1.1 carry-overs.
-7. Commit checkpoint: execution commit for the Phase 06 code/packaging files, then a separate process commit for this
-   report, the harness pack, the backlog moves, the registry, the umbrella and the context docs.
-8. Regression status: Phases 01–05 and the three pre-06 follow-ups re-ran green inside the same smoke and e2e executions.
-9. SPEC achievement: see above — 10 criteria met, 2 met by substitute evidence, 2 open pending CI.
+   trimmed), context-doc refresh, and both commits (`a020ffb` execution, `b48a9b3` process). The first CI run was read and
+   recorded after the push.
+6. Next valid state: run `docker compose up --build` on a Docker host to close `compose-boot-verification`, and do the
+   AC12 clean-checkout walkthrough. Both are outside the code-complete phase; `retry-after-header` stays a v1.1 carry-over.
+7. Commit checkpoint: done — `a020ffb` for the Phase 06 code/packaging files, `b48a9b3` for this report, the harness pack,
+   the backlog moves, the registry, the umbrella and the context docs, plus a follow-up recording the first CI run.
+8. Regression status: Phases 01–05 and the three pre-06 follow-ups re-ran green inside the same smoke and e2e executions,
+   and again in CI (run `46216925296`).
+9. SPEC achievement: see above — 12 criteria met, 10 of them fully automated or CI-verified; AC12 remains open.
 
 Drift score: **HIGH** (more than 10 files touched; backlog notes created, moved and trimmed; plan/registry/umbrella state
 changed; 3+ memory-worthy findings; a protocol-visible deviation recorded). No `.claude/`, `.codex/` or

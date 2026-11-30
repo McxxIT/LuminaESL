@@ -8,7 +8,7 @@ feature: launch-readiness
 # Docker Compose boot verification
 
 status: BLOCKED — no Docker host is available, so `docker compose up` has never run, anywhere
-reason: Docker is not installed on the development machine (`docker`, `docker-compose`, `podman` and `nerdctl` are all absent) and the user declined installing Docker Desktop. Decision D7 moved the Docker proof into the CI `images` job, which validates the merged config and builds both images but deliberately does **not** boot the stack.
+reason: Docker is not installed on the development machine (`docker`, `docker-compose`, `podman` and `nerdctl` are all absent) and the user declined installing Docker Desktop. Decision D7 moved the Docker proof into the CI `images` job, which validates the merged config and builds both images but deliberately does **not** boot the stack — that job is green (run `46216925296`, 29-11-26), so only the *running* half is left.
 item: Phase 06 known gaps 1, 4 and 8
 priority: MEDIUM. The images are the v1 delivery vehicle; nothing has ever served a request from one.
 
@@ -21,7 +21,7 @@ Proven locally, without Docker:
 - `node dist/bootstrap-admin.mjs` creates an `invited` admin, prints no secret, and refuses on a second run.
 - `next build` with `output: "standalone"` emits `.next/standalone/frontend/server.js` and `node` serves `/` from it.
 
-Proven in CI, once the first run lands: the merged `docker compose config` interpolates, both images build, the API image holds the three bundles plus `dist/migrations`, the web image holds `server.js` and no `.env.local`.
+Proven in CI: run `46216925296` (29-11-26) ran the merged `docker compose config`, built both images, and asserted that the API image holds the three bundles plus `dist/migrations` and the web image holds `server.js` with no `.env.local`. The images therefore **build** and their contents are correct.
 
 Never proven anywhere:
 

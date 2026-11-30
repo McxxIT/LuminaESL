@@ -14,9 +14,9 @@ metadata:
 **Program:** lumina-v1-finish
 **Umbrella plan:** process/features/launch-readiness/active/lumina-v1-finish_23-11-26/lumina-v1-finish-umbrella_PLAN_23-11-26.md
 **Date**: 23-11-26 (supplemented 27-11-26)
-**Status**: COMPLETE with CI-only gaps (29-11-26) — Steps A–D implemented, every local gate green, EVL done, program archived; CI-only gates unobserved
+**Status**: COMPLETE, CI-VERIFIED (29-11-26) — Steps A–D implemented, every local gate green, EVL done, first CI run green on all four jobs, program archived; `docker compose up` and AC12 still open
 **Complexity**: COMPLEX (two Dockerfiles, two compose files, one workflow, four backend code changes, a new migrator and CLI, README)
-**Phase status:** ✅ EXECUTE complete (28-11-26), ✅ EVL complete (29-11-26), ✅ UPDATE PROCESS complete (29-11-26) — archived; CI-only gates await the first push
+**Phase status:** ✅ EXECUTE complete (28-11-26), ✅ EVL complete (29-11-26), ✅ UPDATE PROCESS complete (29-11-26), ✅ CI verified (run `46216925296`) — archived; only container boot and AC12 remain
 **Report destination:** process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_REPORT_23-11-26.md (flat in the program task folder)
 
 ---
@@ -311,7 +311,7 @@ And in CI only (`images` job): `docker compose -f docker-compose.yml -f docker-c
 - Last completed step: step 7 UPDATE PROCESS (29-11-26) — report, harness pack, backlog notes, registry, context and umbrella state done; program archived. Phase 06 is complete with CI-only gaps.
 - Validate-contract status: **CONDITIONAL PASS** — see `## Validate Contract`. 8 plan updates applied, 11 execute-agent instructions, 4 CI-only gates, 8 known gaps. One EXECUTE deviation: `TRUST_PROXY` rejects a hop count (Fastify 5 fails closed on hop-only trust); recorded in A2 and in the report.
 - Supporting context files loaded: `process/context/all-context.md`; `process/context/tests/all-tests.md`; `process/context/auth/jwt-cookie-flow.md`; `backend/src/{app.ts,config/env.ts,lib/refresh-tokens.ts,db/seed.ts,db/seed-guard.ts,db/migrations/meta/_journal.json,plugins/db.ts,routes/uploads.ts}`; `backend/{package.json,scripts/smoke.ts}`; `frontend/{package.json,next.config.ts,playwright.config.ts,playwright.demo.config.ts,e2e/serve.mjs}`; `README.md`; `node_modules/next/dist/docs/01-app/{02-guides/self-hosting.md,03-api-reference/05-config/01-next-config-js/output.md}`; backlog notes `trust-proxy-and-limiter-store`, `auth-rate-limit-config`, `default-account-password`, `production-first-admin-bootstrap`, `e2e-api-cache-quota`; `phase-blast-radius-registry.md`.
-- Next step for a fresh agent: nothing inside Phase 06. Record the first GitHub Actions run in `harness/phase-06-ci-and-docker-compose/verification.json` and the report when it exists, and close `backlog/compose-boot-verification_NOTE_27-11-26.md` on a Docker host. Do not claim a local container boot.
+- Next step for a fresh agent: nothing inside Phase 06. The first GitHub Actions run is recorded (run `46216925296`, green on all four jobs). Close `backlog/compose-boot-verification_NOTE_27-11-26.md` on a Docker host and do the AC12 clean-checkout walkthrough. Do not claim a local container boot.
 - Execute-agent start instruction: this phase is finished; do not re-implement. Docker is **not installed** — `docker compose config` and both image builds belong to the `images` CI job. Never run `db:reset`/`db:push`/`TRUNCATE`, never seed or migrate the dev `lumina` database destructively, and never send real mail (log/array mailers only).
 
 **Next instruction:** none for this phase. The program is archived; open a new plan if the CI-observation or container-boot follow-ups are to be tracked as work.

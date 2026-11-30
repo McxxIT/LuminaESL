@@ -16,9 +16,9 @@ Attach this file first when the task involves testing, verification, or test deb
 
 **BLUF:** The backend has automated tests (vitest, 131 tests, 15 files, no DB needed). The frontend has a
 Vitest unit runner (87 tests, 14 files, no DB or browser) and a committed browser parity suite (`@playwright/test`, 39 tests: 33 API mode + 6 demo) run by
-`npm run e2e`. `npm run smoke` is a separate hybrid per-domain API smoke (18 domains, 1071 checks). CI exists
-(`.github/workflows/ci.yml`, four jobs: `static` ∥ `integration` ∥ `e2e` ∥ `images`) but **no run has been observed
-yet**; authenticated business rules outside the parity suite are verified by `npm run smoke` or by hand against
+`npm run e2e`. `npm run smoke` is a separate hybrid per-domain API smoke (18 domains, 1071 checks). CI exists and is green
+(`.github/workflows/ci.yml`, four jobs: `static` ∥ `integration` ∥ `e2e` ∥ `images`; run #1 `46216925296` passed on
+29-11-26); authenticated business rules outside the parity suite are also verified by `npm run smoke` or by hand against
 seeded local Postgres.
 
 Do not load the whole `process/context/tests/` folder by default. Start here, then drill down.
@@ -105,11 +105,12 @@ Workflow-level `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX` and `INVITE_SEND_MAX_PER_
 raise `backend/scripts/smoke.ts` and `frontend/playwright.config.ts` apply locally, or the suites would hit 429.
 `MAIL_MAILER=log` everywhere; no `db:reset`/`db:push`/`TRUNCATE` in the workflow.
 
-**Status: unproven.** No run has been observed from the development machine (no `gh` CLI), so the workflow is valid
-YAML that reproduces locally but has never executed. The `images` job is the only Docker proof in the project — Docker
-is not installed locally, so `docker compose up` has never run anywhere
-(`process/features/launch-readiness/backlog/compose-boot-verification_NOTE_27-11-26.md`). Do not describe either as
-verified until a run is recorded in
+**Status: green.** Run #1 (`46216925296`, push to `developing`, head `b48a9b3`, 29-11-26) completed **success** on all
+four jobs — static 1.1 min, integration 1.2 min, e2e 2.8 min, images 2.5 min. The `images` job is the only Docker proof
+in the project, and it passed: the merged `docker compose config` interpolated, both images built, and the content
+assertions held. Docker is still not installed locally, so `docker compose up` has never run anywhere
+(`process/features/launch-readiness/backlog/compose-boot-verification_NOTE_27-11-26.md`) — the images are verified to
+*build*, not to *boot*. Runs are readable through the GitHub REST API (no `gh` CLI here); the record lives in
 `process/features/launch-readiness/completed/lumina-v1-finish_23-11-26/harness/phase-06-ci-and-docker-compose/verification.json`.
 
 ## 4-Tier Map
@@ -242,14 +243,16 @@ verified until a run is recorded in
   `0004`, now applied on default dev `lumina` as of Nov 23, 2026) and proved by `booking-collision.spec.ts`
   (five cases) plus a DB duplicate query after each run. Any new spec must still avoid a teacher/date/time
   that already has an active lesson, and cancel what it books in `finally`.
-- CI exists (`.github/workflows/ci.yml`, four jobs) but no run has been observed; backend "build" is typecheck only.
-  The parity suite's CI wiring (`e2e-ci-wiring_NOTE_18-11-26.md`) is done: the `e2e` job runs a `postgres:17-alpine`
-  service, `db:migrate`, `db:seed`, then `npm run e2e`.
+- CI exists and is green (`.github/workflows/ci.yml`, four jobs; run #1 `46216925296` passed 29-11-26); backend "build" is
+  typecheck only. The parity suite's CI wiring (`e2e-ci-wiring_NOTE_18-11-26.md`) is done and proven: the `e2e` job runs
+  a `postgres:17-alpine` service, `db:migrate`, `db:seed`, then `npm run e2e`.
 - The parity suite runs against a shared database and leaves fixture rows behind by design; until a
   disposable test database exists, residue is documented rather than cleaned. Today the nearest thing is
   `lumina_review`, a disposable clone used for migration and collision work.
 
 ## Last Verified Test Run
+
+2026-11-29 (Phase 06 CI & Docker Compose, EVL plus the first GitHub Actions run): local — `npm run typecheck` and `npm run lint` exit 0; backend vitest 15 files / **131 tests** (`app.test.ts` 6, `db-types.test.ts` 16, `bootstrap-admin.test.ts` 2); frontend vitest 14 files / 87 tests; `npm run build` green with `output: "standalone"`; `npm run build:bundle` emits three bundles and each boots; migrator 8/8 idempotent; bootstrap CLI creates an `invited` admin then refuses; `npm run smoke` 18/18 domains / **1071 checks**; `npm run e2e` API **33/33** on a fresh disposable seed + demo 6/6; three YAML files parse; `git diff --check` clean; migrations untouched (`0008` free). CI — run `46216925296` (run #1, `developing`, head `b48a9b3`) **success on all four jobs**: `static` 1.1 min, `integration` 1.2 min (migrate + seed + smoke), `e2e` 2.8 min (migrate + seed + Playwright, closing AC11), `images` 2.5 min (merged `docker compose config`, both `docker build`s, `.env.local` grep, image-content assertions — closing the Docker-build half of AC9/AC10/AC14). `docker compose up` still never executed; AC12 (clean-checkout walkthrough) still open. Risk pack 0 failures / 0 warnings; plan-inventory 0/0 (0 active, 18 completed); umbrella state 0/0; all-context 0/0.
 
 2026-11-27 (per-sender-invite-limit, pre-Phase-06 follow-up #3; EVL re-run with a per-process `DATABASE_URL` pointing at the local `lumina` DB, because `backend/.env` pointed at a remote pooler and the smoke guard correctly refuses non-local hosts): `npm run typecheck` and `npm run lint` exit 0 (lint needed the literal control-character range replaced with `\p{Cc}\p{Cf}`); backend vitest 14 files / **118 tests** (`invite-budget.test.ts` 3, `invites.test.ts` 11, `db-types.test.ts` 7); frontend vitest 14 files / 87 tests (unchanged); `npm run smoke` 18/18 domains, **1071 checks** (invites 139, auth 61, team-edits 224, library 170, credits 68); `npm run e2e` API 31/33 (the same two dev-data localStorage quota failures) + demo 6/6; low-cap live probe on a fresh backend at `PORT=4300` with `INVITE_SEND_MAX_PER_HOUR=2` and `MAIL_MAILER=log` → 201, 201, 429 `RATE_LIMITED` (`Too many invitations, retry in 3581 seconds`), listing exactly 2, both fixtures archived 200; `git diff --check` clean; `backend/src/db` and dependency diffs empty; plan artifact strict 0/0, plan-inventory `failures: []`, all-context clean, context-discovery and skills only the accepted `.agents/skills` deviation.
 
