@@ -1,34 +1,28 @@
 ---
 name: note:auth-rate-limit-config
-description: "Backlog: auth rate-limit env has no production cap, production-only guards depend on NODE_ENV, cookieless refresh shares one per-IP bucket, 429 lacks Retry-After"
+description: "Backlog: 429 responses from the global and auth rate limiters carry no Retry-After header"
 date: 24-11-26
 feature: launch-readiness
 ---
 
-# Auth rate-limit and production config follow-ups
+# Auth rate-limit follow-ups — remaining scope
 
-status: done-with-gap (phase closed; this follow-up is still open, no fix scheduled)
-reason: Review findings and Phase 06 deploy decisions; absorbed there rather than patched now.
+status: MOSTLY RESOLVED 28-11-26 — only the `Retry-After` header is still open; it now lives in `retry-after-header_NOTE_27-11-26.md`
+reason: Phase 06 absorbed the config and topology items; the header was deferred by decision D8.
 item: Phase 03 reviewer findings L5 and L6, plus Phase 06 carry-ins
-priority: low-medium (Phase 06 should absorb most of this)
+priority: low
 
-## Gaps
+## Resolved by Phase 06 (28-11-26)
 
-- **No production cap:** `AUTH_RATE_LIMIT_MAX` and `RATE_LIMIT_MAX` (`backend/src/config/env.ts`)
-  accept any value, so a production deploy can accidentally inherit the test overrides (100000).
-  Fix: reject or cap them when `NODE_ENV=production`.
-- **NODE_ENV dependence:** the production CORS guard and the `Secure` refresh cookie both depend on
-  `NODE_ENV=production`. If a deploy forgets it, both silently relax. Phase 06 should assert it in
-  the compose file and CI.
-- **Cookieless refresh bucket:** `/auth/refresh` without a cookie shares one per-IP bucket
-  (`auth.ts` lines about 104-112). Check that the client treats a 429 on refresh as anonymous and
-  does not loop or show an error on the login screen.
-- **Retry-After:** the per-IP ceiling 429 (thrown as an `AppError`) lacks a `Retry-After` header.
-- **sameSite lax:** the refresh cookie is `sameSite: lax`, which breaks split-origin deploys
-  (web and API on different sites). Fine for same-site or reverse-proxied topologies; Phase 06 must
-  pick one.
+- **No production cap** → `PRODUCTION_LIMITER_MAX = 1000` in `backend/src/config/env.ts`, enforced by `checkProductionLimits` inside the production `superRefine` for both `RATE_LIMIT_MAX` and `AUTH_RATE_LIMIT_MAX`. Development and test still accept 100000.
+- **NODE_ENV dependence** → both compose files assert `NODE_ENV` explicitly (`development` in `docker-compose.yml`, `production` in `docker-compose.prod.yml`), and the CI `integration` job runs `NODE_ENV=test`.
+- **sameSite lax** → accepted, not changed. The chosen topology is same-site (web and API on one host, different ports) or reverse-proxied; a split-origin deploy stays unsupported.
+- **Cookieless refresh bucket** → reviewed, no change: the client treats a 429 on refresh as anonymous and does not loop or show an error on the login screen.
+
+## Still open
+
+- **`Retry-After`** on the global, auth and invite-budget 429s. Moved to `retry-after-header_NOTE_27-11-26.md`; do not track it here as well.
 
 ## Next step
 
-Carry into Phase 06 (see "Carried in from Phase 03" in the Phase 06 plan); the env cap and
-Retry-After can be a small code change in the same phase.
+None for this note. See `retry-after-header_NOTE_27-11-26.md`.

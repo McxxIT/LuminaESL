@@ -284,4 +284,39 @@ describe("school contract", () => {
     expect(create.statusCode).toBe(401);
     expect(BOOTSTRAP_COLLECTION_KEYS).toHaveLength(18);
   });
+
+  it("keeps the public register URL but always refuses self-registration", async () => {
+    // The URL stays stable by contract; the route refuses every caller.
+    expect(app.hasRoute({ method: "POST", url: "/api/v1/auth/register" })).toBe(true);
+
+    const first = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: { name: "Nobody", email: "nobody@example.com", password: "Password123!" },
+    });
+    expect(first.statusCode).toBe(403);
+    expect(first.json()).toMatchObject({
+      error: {
+        code: "FORBIDDEN",
+        message: "Self-registration is disabled. Accounts are created by invitation only.",
+      },
+    });
+    expect(first.headers["set-cookie"]).toBeUndefined();
+    expect(first.json()).not.toHaveProperty("accessToken");
+    expect(first.json()).not.toHaveProperty("user");
+
+    // No payload at all (no JSON content-type): same refusal, not a parse error.
+    const empty = await app.inject({ method: "POST", url: "/api/v1/auth/register" });
+    expect(empty.statusCode).toBe(403);
+    expect(empty.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
+
+    // No duplicate-email oracle: a different address is byte-identical.
+    const second = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: { name: "Nobody", email: "someone-else@example.com", password: "Password123!" },
+    });
+    expect(second.statusCode).toBe(403);
+    expect(second.json()).toEqual(first.json());
+  });
 });

@@ -1,0 +1,129 @@
+{
+  "task": "per-sender-invite-limit — shared in-memory per-actor invite budget across create/resend/admin email-change + render-time display-name sanitiser",
+  "result": "PASS with two documented environmental gaps (e2e API local quota, two accepted validator exits)",
+  "environment": "Windows checkout; backend/.env DATABASE_URL points at a remote Supabase pooler, so every gate that needs a local database ran with a per-process DATABASE_URL override built from the pgpass 'localhost:5432:*:postgres' entry (backend/.env untouched). Local Postgres 17 on 5432, database lumina. MAIL_MAILER was log or array for every gate; no real mail was sent.",
+  "commands": [
+    {
+      "command": "npm run typecheck",
+      "result": "PASS",
+      "notes": "exit 0; frontend next typegen + tsc --noEmit, backend tsc --noEmit"
+    },
+    {
+      "command": "npm run lint",
+      "result": "PASS",
+      "notes": "exit 0; first attempt failed with 3 no-control-regex errors on the literal C0/C1 range in invite-email.ts, smoke.ts and invites.test.ts; rewritten to /[\\p{Cc}\\p{Cf}]/gu and re-run green"
+    },
+    {
+      "command": "npm run test --workspace @lumina/backend",
+      "result": "PASS",
+      "notes": "14 files / 118 tests passed (baseline 13 / 112; delta +1 file / +6 tests = invite-budget 3, invites +2, db-types +1)"
+    },
+    {
+      "command": "npm run test --workspace @lumina/frontend",
+      "result": "PASS",
+      "notes": "14 files / 87 tests passed, unchanged (no frontend source touched)"
+    },
+    {
+      "command": "npm run smoke",
+      "result": "PASS",
+      "notes": "18/18 domains, 1071 checks (baseline 1063 / invites 131; delta +8 checks / invites 139). auth 61, team-edits 224, invites 139. Settings restored at exit."
+    },
+    {
+      "command": "npm run e2e:api --workspace @lumina/frontend",
+      "result": "PARTIAL — known environmental gap",
+      "notes": "31 passed, 2 failed, 3.4m. Failures: (a) e2e/api/cache-keys.spec.ts 'API mode storage keys › keeps the local store untouched and captures it for import', (b) e2e/api/no-demo-seed.spec.ts 'API mode carries no demo data › boots over a stale cache with no demo seed records and no reset control'. Both are the accepted dev-database quota gap (dev lumina bootstrap ~5.64 MB vs ~5 MB localStorage quota) recorded in e2e-api-cache-quota_NOTE_26-11-26.md; neither touches invites, mail or users. Phase 06 CI must prove 33/33 on a fresh seeded database."
+    },
+    {
+      "command": "npm run e2e:demo --workspace @lumina/frontend",
+      "result": "PASS",
+      "notes": "6/6 demo tests passed, 20.3s"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS",
+      "notes": "exit 0, no whitespace errors"
+    },
+    {
+      "command": "git status --porcelain -- backend/src/db",
+      "result": "PASS",
+      "notes": "empty: no migration, no schema change"
+    },
+    {
+      "command": "git status --porcelain -- frontend",
+      "result": "PASS",
+      "notes": "only ' M frontend/playwright.config.ts' — the intended harness override"
+    },
+    {
+      "command": "git diff --stat -- package.json package-lock.json backend/package.json frontend/package.json",
+      "result": "PASS",
+      "notes": "empty: no dependency change"
+    },
+    {
+      "command": "netstat -ano | LISTENING | :3000 :3100 :4000 :4300",
+      "result": "PASS",
+      "notes": "no listener after the gates; the probe backend on 4300 was stopped explicitly"
+    },
+    {
+      "command": "node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs <plan> --strict",
+      "result": "PASS",
+      "notes": "0 failures, 0 warnings, 604 lines"
+    },
+    {
+      "command": "node .claude/skills/vc-audit-plans/scripts/validate-plan-inventory.mjs",
+      "result": "PASS",
+      "notes": "failures: []; 1 warning 'missingPhaseRules: 4 active files' (the umbrella + phase-01/02/06 plans, all pre-existing)"
+    },
+    {
+      "command": "node .claude/skills/vc-audit-context/scripts/validate-context-discovery.mjs",
+      "result": "PASS (accepted exit 1)",
+      "notes": "16 context docs, 266 concrete refs, 33 skills, 15 Claude agents, 15 Codex agents; single failure '.agents/skills does not resolve to .claude/skills' — the accepted Windows non-symlink deviation documented in AGENTS.md"
+    },
+    {
+      "command": "node .claude/skills/vc-generate-context/scripts/validate-all-context.mjs",
+      "result": "PASS",
+      "notes": "380 lines, 0 warnings, 0 failures"
+    },
+    {
+      "command": "node .claude/skills/vc-audit-vc/scripts/validate-skills.mjs",
+      "result": "PASS (accepted exit 1)",
+      "notes": "33 skills, 0 warnings, same single accepted .agents/skills failure"
+    },
+    {
+      "command": "node .claude/skills/vc-audit-plans/scripts/validate-umbrella-state.mjs <umbrella>",
+      "result": "PASS",
+      "notes": "0 warnings, 0 failures"
+    }
+  ],
+  "lowCapProbe": {
+    "tier": "agent-probe (AP), mandatory",
+    "setup": "fresh backend process, PORT=4300, INVITE_SEND_MAX_PER_HOUR=2, MAIL_MAILER=log, LOG_LEVEL=warn, local DATABASE_URL from pgpass; port 4300 verified free before start; /health 200 before the probe",
+    "actor": "seeded dev admin admin@lumina.school (login 200, bearer token)",
+    "transcript": [
+      "POST /api/v1/users (probe-budget-<ts>-1) -> 201",
+      "POST /api/v1/users (probe-budget-<ts>-2) -> 201",
+      "POST /api/v1/users (probe-budget-<ts>-3) -> 429 {\"error\":{\"code\":\"RATE_LIMITED\",\"message\":\"Too many invitations, retry in 3581 seconds\"}}",
+      "GET  /api/v1/users?q=probe-budget-<ts> -> 200, exactly 2 items",
+      "DELETE /api/v1/users/<id1> -> 200",
+      "DELETE /api/v1/users/<id2> -> 200"
+    ],
+    "rollbackEvidence": "the listing returned exactly 2 items after the 429, so the third create left no user row (the budget call throws inside the transaction after insertAccount)",
+    "headerObservation": "the 429 carries no Retry-After header (accepted residual R3, same as the existing per-IP ceiling); the TTL is in the message. x-ratelimit-limit: 300 / x-ratelimit-remaining: 290 on that response come from the global limiter, not the invite budget — cosmetic, pre-existing plugin behaviour",
+    "cleanup": "both fixtures archived through the API; backend process on 4300 stopped; port verified clear",
+    "noRealMail": "MAIL_MAILER=log — the invitation link is logged, never sent"
+  },
+  "claims": [
+    "A single shared bucket covers all three mail vectors: create, resend and the admin email change (users.ts:366, :410, :518).",
+    "A spent budget is a 429 RATE_LIMITED with the same vocabulary as the auth limiter (`Too many invitations, retry in N seconds`), thrown from inside the transaction so nothing commits and no mail is delivered.",
+    "A create with an admin-supplied password, a resend blocked by the recipient cooldown, a 403 and a 409 never consume a slot.",
+    "Buckets are per actor (invite:{sub}); the probe's a second actor is independent in the unit tests, and an unauthenticated request falls into one shared invite:anonymous bucket that no route can reach because all three paths are behind requireRole.",
+    "The invite greeting can no longer carry CR/LF, C1/invisible characters, or http(s)://, www. and mailto: tokens, is capped at 80 code points, and the HTML body still escapes markup; the subject is unchanged.",
+    "Stored names are not rewritten: the sanitiser runs at render time only (import and legacy rows untouched)."
+  ],
+  "notProven": [
+    "multi-replica behaviour (N API containers = N x the cap; per-process in-memory store)",
+    "restart persistence (the bucket resets when the process restarts)",
+    "real SMTP delivery and a specific mail client's header handling",
+    "legacy/import display-name cleanup — deliberately unchanged",
+    "a live 21st-invite 429 through the Playwright suite (the e2e backend runs with a raised cap); the low-cap probe is the end-to-end proof"
+  ]
+}

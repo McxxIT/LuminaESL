@@ -70,3 +70,35 @@ describe("Lumina API", () => {
     });
   });
 });
+
+describe("readiness probe", () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    // A closed local port fails with ECONNREFUSED immediately, so the probe
+    // exercises the real failure path without a mock or a slow timeout.
+    app = await buildApp({
+      env: {
+        ...env,
+        DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:1/lumina_unreachable",
+      },
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("keeps /health database-free", async () => {
+    const response = await app.inject({ method: "GET", url: "/health" });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ status: "ok" });
+  });
+
+  it("answers 503 without driver detail when the database is unreachable", async () => {
+    const response = await app.inject({ method: "GET", url: "/health/ready" });
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({ status: "unavailable" });
+  });
+});

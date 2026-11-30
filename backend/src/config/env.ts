@@ -64,16 +64,39 @@ export const envSchema = z
     MAIL_FROM_ADDRESS: optionalString,
     MAIL_FROM_NAME: optionalString,
     APP_URL: optionalString,
+    /**
+     * Trust `X-Forwarded-For`. Default `false`: without a proxy in front, a
+     * client could otherwise pick its own IP bucket for every IP-keyed limiter.
+     * Accepts `true`, `false`, a hop count, or a comma-separated CIDR list.
+     */
+    TRUST_PROXY: optionalString,
     /** Minimum seconds between two invitations for one user (resolved default 30). */
     INVITE_RESEND_COOLDOWN_SECONDS: z.preprocess(
       emptyToUndefined,
       z.coerce.number().int().nonnegative().optional(),
     ),
+    /** Maximum mail-sending invitations per actor per hour (resolved default 20). */
+    INVITE_SEND_MAX_PER_HOUR: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().positive().optional(),
+    ),
+  })
+  .superRefine((env, ctx) => {
+    const trustProxy = env.TRUST_PROXY?.trim();
+    if (trustProxy && /^\d+$/.test(trustProxy) && trustProxy !== "0") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["TRUST_PROXY"],
+        message:
+          "TRUST_PROXY does not accept a hop count: Fastify fails closed on hop-only trust. Use a comma-separated IP/CIDR list, true, or false.",
+      });
+    }
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
     checkProductionCors(env, ctx);
     checkProductionMail(env, ctx);
+    checkProductionLimits(env, ctx);
   });
 
 type ParsedEnv = z.infer<typeof envSchema>;
@@ -132,6 +155,50 @@ function checkProductionMail(env: ParsedEnv, ctx: z.RefinementCtx): void {
 }
 
 export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Hard ceiling for the IP-keyed limiter values in production. The test and
+ * smoke harnesses set both to 100000; without this guard a copied env file
+ * would silently disable rate limiting in a real deployment.
+ */
+export const PRODUCTION_LIMITER_MAX = 1000;
+
+/**
+ * A separate block from the CORS and mail checks so an early return in either
+ * can never skip the limiter guard.
+ */
+function checkProductionLimits(env: ParsedEnv, ctx: z.RefinementCtx): void {
+  const ceiling = (key: "RATE_LIMIT_MAX" | "AUTH_RATE_LIMIT_MAX", value: number) => {
+    if (value > PRODUCTION_LIMITER_MAX) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: `${key} must not exceed ${PRODUCTION_LIMITER_MAX} in production`,
+      });
+    }
+  };
+  ceiling("RATE_LIMIT_MAX", env.RATE_LIMIT_MAX);
+  ceiling("AUTH_RATE_LIMIT_MAX", env.AUTH_RATE_LIMIT_MAX);
+}
+
+/** Value accepted by Fastify's `trustProxy` option (no hop count: see below). */
+export type TrustProxy = boolean | string;
+
+/**
+ * Parse `TRUST_PROXY`. Absent, empty, `false` or `0` means no proxy is trusted.
+ * `true` trusts every hop. Anything else is passed through as an IP/CIDR list
+ * for Fastify's proxy-addr parser. A bare hop count is rejected by the env
+ * schema: Fastify 5 fails closed on hop-only trust, so accepting one would
+ * silently disable `X-Forwarded-For` handling.
+ */
+export function resolveTrustProxy(value: string | undefined): TrustProxy {
+  const trimmed = value?.trim() ?? "";
+  if (trimmed === "" || trimmed === "0") return false;
+  const lower = trimmed.toLowerCase();
+  if (lower === "false") return false;
+  if (lower === "true") return true;
+  return trimmed;
+}
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = envSchema.safeParse(source);

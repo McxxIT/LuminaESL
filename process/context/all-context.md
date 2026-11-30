@@ -124,7 +124,7 @@ For most substantial tasks:
 |---|---|
 | `process/features/backend-cutover/` | Frontend local-store to backend API cutover (Steps A-D, B3 domain slices) |
 | `process/features/curriculum/` | Courses, units, lesson plans, attachments; the Curriculum Library (built in launch-readiness Phase 04) is documented in the database, auth, and uxui groups |
-| `process/features/launch-readiness/` | 6-phase v1 finish program (Phases 01-04 done): dev DB 0004 alignment, upload scoping & staff credits, auth hardening, Curriculum Library; remaining polish/Vitest, CI & Docker Compose |
+| `process/features/launch-readiness/` | v1 finish program — **complete and archived** 29-11-26 (`completed/lumina-v1-finish_23-11-26/`): dev DB 0004 alignment, upload scoping & staff credits, auth hardening, Curriculum Library, polish/Vitest, CI & Docker Compose. Open carry-overs live in its `backlog/` |
 | `process/features/lessons-scheduling/` | Bookings, slot openings, lessons, ratings, room codes, homework/assignments, notifications |
 | `process/features/people-billing/` | Users/roles, managers, approvals/requests, enrollments, profiles, credits/billing |
 
@@ -178,7 +178,14 @@ When durable project knowledge changes:
 ```
 esl/                          -- npm workspaces monorepo "lumina-esl"
   package.json                -- root scripts: dev, build, typecheck, lint, test, db:*
+  docker-compose.yml          -- development profile: Postgres 17 + one-shot migrate + api + web
+  docker-compose.prod.yml     -- production overlay: NODE_ENV=production, `:?` required secrets, SMTP/TLS
+  .dockerignore               -- excludes **/.env* (frontend/.env.local must never reach an image build)
+  .env.example                -- every variable the Compose files consume (placeholders only)
+  .github/workflows/ci.yml    -- static / integration / e2e / images jobs
   frontend/                   -- @lumina/frontend (Next.js 16 App Router)
+    Dockerfile                -- standalone output, NEXT_PUBLIC_* build args, non-root
+    next.config.ts            -- output: "standalone"
     app/
       page.tsx, layout.tsx
       components/             -- LuminaApp.tsx shell + admin/ manager/ teacher/ student/ shared/
@@ -191,16 +198,18 @@ esl/                          -- npm workspaces monorepo "lumina-esl"
           api/                -- API-mode calls (bootstrap, bookings, credits, ...)
     ADMIN_PLAN.md, CUTOVER_PLAN.md, CUTOVER_PROGRESS.md, PROGRESS.md
   backend/                    -- @lumina/backend (Fastify 5, ESM)
+    Dockerfile                -- builder (esbuild bundle) + runtime (npm ci --omit=dev, non-root)
+    scripts/                  -- smoke.ts, bootstrap-admin.ts
     src/
-      index.ts, app.ts        -- entry + buildApp({env})
-      config/env.ts           -- Zod env schema
+      index.ts, app.ts        -- entry + buildApp({env}); GET /health (DB-free), GET /health/ready
+      config/env.ts           -- Zod env schema, TRUST_PROXY, PRODUCTION_LIMITER_MAX
       plugins/                -- db.ts, auth.ts
       routes/                 -- auth users students teachers courses enrollments lessons
                                  bookings requests assignments credits notifications
                                  uploads settings school library
       lib/                    -- errors, roles, scope, time, password, pagination, activity
-      db/                     -- schema.ts, migrations/, seed.ts, reset.ts
-    tests/                    -- app / contract / password vitest files
+      db/                     -- schema.ts, migrations/, seed.ts, reset.ts, migrate.ts (prod), bootstrap-guard.ts
+    tests/                    -- app / contract / password / db-types / bootstrap-admin vitest files
   process/
     context/                  -- this context system
     features/                 -- feature-scoped plans (4 folders)
@@ -218,10 +227,10 @@ esl/                          -- npm workspaces monorepo "lumina-esl"
 | DB | PostgreSQL 15+ (local), drizzle-orm 0.38, drizzle-kit 0.30, `postgres` 3.4 driver |
 | Validation | zod 3.24 (env, request bodies/query/params) |
 | Runtime | `tsx` runs backend TS directly (no emitted build; backend "build" = typecheck) |
-| Tests | vitest 3 (backend, `backend/tests`, 98 tests in 12 files; frontend, `frontend/tests`, 62 tests in 11 files, node env, drives the real local services on a memory store); Playwright 1.65 `@playwright/test` (browser parity suite in `frontend/e2e`: 30 API-mode tests + 5 demo regression tests, run by `npm run e2e`) |
+| Tests | vitest 3 (backend, `backend/tests`, 131 tests in 15 files; frontend, `frontend/tests`, 87 tests in 14 files, node env, drives the real local services on a memory store); Playwright 1.65 `@playwright/test` (browser parity suite in `frontend/e2e`: 33 API-mode tests + 6 demo regression tests, run by `npm run e2e`) |
 | TS config | Backend: strict, noUncheckedIndexedAccess, verbatimModuleSyntax, noImplicitOverride, ES2022. Frontend: strict, bundler resolution |
 | State (frontend) | `useState` + external store (`useSyncExternalStore`) + per-role hooks; no Redux/Zustand |
-| Hosting | None yet; local Windows dev. Vercel / VPS planned. No CI. First outside service: an SMTP server for invite emails (nodemailer; real SMTP delivery verified 26-11-26). |
+| Hosting | Local Windows dev; no cloud deploy yet (Vercel / VPS planned). **CI exists and is green**: `.github/workflows/ci.yml` runs four jobs (`static` ∥ `integration` ∥ `e2e` ∥ `images`) on push to `developing`/`main` and on PRs; run #1 (`46216925296`, 29-11-26) passed all four, including `docker compose config` and both image builds. **Container packaging exists**: `docker-compose.yml` (development profile) + `docker-compose.prod.yml` (production overlay) over multi-stage `backend/Dockerfile` and `frontend/Dockerfile` — but Docker is not installed here, so `docker compose up` has never run (see `backlog/compose-boot-verification_NOTE_27-11-26.md`). First outside service: an SMTP server for invite emails (nodemailer; real SMTP delivery verified 26-11-26). |
 
 ## Key Patterns and Conventions
 
@@ -276,8 +285,9 @@ esl/                          -- npm workspaces monorepo "lumina-esl"
 
 **Other gotchas:**
 
-- Auth lifecycle (Phase 03, Nov 24, 2026): the password policy is 10-128 characters (length only); a wrong current password on `POST /auth/change-password` is `400 INVALID_CURRENT_PASSWORD`, never 401; admin reset is admin-only with no self-reset; password change/reset/pause/archive revoke refresh tokens but an issued access token lives up to 15 minutes. Known open items (all in `process/features/launch-readiness/backlog/`): `trustProxy` is unconditional, and admin-on-admin reset has no step-up. See `auth/jwt-cookie-flow.md`. Account creation (Nov 25-26, 2026): admin- and manager-created accounts are `invited` (migration `0007`) and set their own password through an emailed single-use 72 h link; no shared default password remains. Only admins ever see a copyable link; managers create and invite teachers and students on their own team only. See `auth/jwt-cookie-flow.md`.
+- Auth lifecycle (Phase 03, Nov 24, 2026): the password policy is 10-128 characters (length only); a wrong current password on `POST /auth/change-password` is `400 INVALID_CURRENT_PASSWORD`, never 401; admin reset is admin-only with no self-reset; password change/reset/pause/archive revoke refresh tokens but an issued access token lives up to 15 minutes. Open item (in `process/features/launch-readiness/backlog/`): admin-on-admin reset has no step-up. See `auth/jwt-cookie-flow.md`. Account creation (Nov 25-26, 2026): admin- and manager-created accounts are `invited` (migration `0007`) and set their own password through an emailed single-use 72 h link; no shared default password remains. Only admins ever see a copyable link; managers create and invite teachers and students on their own team only. See `auth/jwt-cookie-flow.md`.
 
+- Self-registration is closed (public-self-register-disable fix, Nov 26, 2026): `POST /api/v1/auth/register` keeps its public URL but always answers `403 FORBIDDEN` (`Self-registration is disabled. Accounts are created by invitation only.`); the handler is a synchronous throw with no schema, body read, DB call, session or `Set-Cookie`, so there is no duplicate-email oracle. Accounts created through the old path before Nov 26, 2026 remain active, unmarked, with no manager and no enrollment — invisible to managers (backlog `legacy-self-registered-accounts_NOTE_26-11-26.md`). The admin-only `POST /users` optional-password path is unchanged and documented. Do not re-add anonymous sign-up: the school is invite-only.
 - Team-member edits (manager-team-edits fix, Nov 26, 2026): `PATCH /users/:id` is one transaction with the target row locked (`lockUserForInvite` then `managerOwnsInTx`) and a pure policy module (`backend/src/lib/user-edit-policy.ts`, `userPatchAccess` / `planUserPatchEffects`). Admin keeps full control; self keeps today's rules; a manager may change ONLY the name of a teacher/student on their own team and pause/reactivate them — email, avatar colour, role, team and archive stay admin-only, denied with 403 before any database read, and an archived member can never be mutated by a manager. Unknown ids and foreign ids answer the same 403 body (no oracle). An admin email change on an ACTIVE person revokes refresh tokens in the same transaction; on an INVITED person it expires the old invite and mails a new one (cooldown 0); an unchanged email is a no-op; duplicates are 409 even under a race. Activity `user.email_changed` never contains an address. Frontend: both branches refuse a manager email change (API branch reads `getSchoolSnapshot()`), and a two-call edit whose profile PATCH fails returns `{ invite?, warning? }` so the invite modal still opens. See `auth/roles-and-scope.md`, `auth/jwt-cookie-flow.md`, `uxui/school-data-layer.md`. Known gap: an issued access token lives up to 15 minutes (a paused manager keeps team-write authority that long).
 
 - `frontend/AGENTS.md` is auto-managed by `next dev` - do not edit or remove. Next 16 differs from training data; read `node_modules/next/dist/docs/` before writing Next code.
@@ -298,7 +308,7 @@ esl/                          -- npm workspaces monorepo "lumina-esl"
 
 **Env var names (never values):**
 
-- Backend: `NODE_ENV`, `HOST`, `PORT`, `LOG_LEVEL`, `DATABASE_URL` (required), `JWT_SECRET` (min 32 chars), `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS`, `CORS_ORIGIN` (comma list), `UPLOAD_DIR`, `RATE_LIMIT_MAX` (optional, default 300; raise only for smoke/load runs), `AUTH_RATE_LIMIT_MAX` (optional, default 30 per minute for login/refresh/change-password; smoke and Playwright set 100000; no production cap yet). In production `CORS_ORIGIN` must be an explicit http(s) list (empty, `*`, or non-http(s) fails startup). Mail and invite keys (names only): `MAIL_MAILER` (`smtp`|`log`|`array`), `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` (`ssl`|`tls`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `APP_URL` (invite link base, never taken from request headers), `INVITE_RESEND_COOLDOWN_SECONDS` (default 30). Production refuses to start unless `MAIL_MAILER=smtp` with host, from address, and `APP_URL` set; with no mail config non-production falls back to log; `smtp` is refused under `NODE_ENV=test`
+- Backend: `NODE_ENV`, `HOST`, `PORT`, `LOG_LEVEL`, `DATABASE_URL` (required), `JWT_SECRET` (min 32 chars), `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS`, `CORS_ORIGIN` (comma list), `UPLOAD_DIR`, `TRUST_PROXY` (optional, default `false`: `X-Forwarded-For` is ignored unless `true` or a comma-separated IP/CIDR list is set — a hop count is rejected because Fastify 5 fails closed on hop-only trust), `RATE_LIMIT_MAX` (optional, default 300; raise only for smoke/load runs), `AUTH_RATE_LIMIT_MAX` (optional, default 30 per minute for login/refresh/change-password; smoke and Playwright set 100000; `NODE_ENV=production` rejects either cap above `PRODUCTION_LIMITER_MAX` = 1000). In production `CORS_ORIGIN` must be an explicit http(s) list (empty, `*`, or non-http(s) fails startup). Mail and invite keys (names only): `MAIL_MAILER` (`smtp`|`log`|`array`), `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` (`ssl`|`tls`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `APP_URL` (invite link base, never taken from request headers), `INVITE_RESEND_COOLDOWN_SECONDS` (default 30), `INVITE_SEND_MAX_PER_HOUR` (optional, default 20 mail-sending invitations per actor per hour across create, resend and the admin email change; one shared in-memory bucket per actor, per process; smoke and Playwright set 100000). Production refuses to start unless `MAIL_MAILER=smtp` with host, from address, and `APP_URL` set; with no mail config non-production falls back to log; `smtp` is refused under `NODE_ENV=test`. Docker Compose consumes the same keys from a gitignored `.env` — see the root `.env.example` for the full list plus the Postgres and `NEXT_PUBLIC_*` values
 - Frontend: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_DEMO_MODE`, `NEXT_PUBLIC_DATA_SOURCE`
 
 **Mode flag semantics (`frontend/app/lib/auth/mode.ts`):**
@@ -311,7 +321,9 @@ esl/                          -- npm workspaces monorepo "lumina-esl"
 
 Demo accounts (`@lumina.school`): admin@, manager@, manager2@, teacher@, student@. API-mode password is documented in the seed/progress docs, not here.
 
-**Dev commands:** `npm run dev` (web + api), `npm run typecheck`, `npm run lint`, `npm run test --workspace @lumina/backend`, `npm run e2e` (browser parity suite, API + demo modes), `npm run db:migrate|generate|push|seed|reset|studio`, `npm run smoke` (per-domain API smoke; see `tests/all-tests.md`).
+**Dev commands:** `npm run dev` (web + api), `npm run typecheck`, `npm run lint`, `npm run test --workspace @lumina/backend`, `npm run e2e` (browser parity suite, API + demo modes), `npm run db:migrate|generate|push|seed|reset|studio`, `npm run db:migrate:runtime` (production-dependency migrator, used by the container), `npm run admin:bootstrap -- <email> [name]` (first admin; refuses when one exists, prints no secret), `npm run smoke` (per-domain API smoke; see `tests/all-tests.md`).
+
+**Container commands:** `docker compose up --build` (development profile: Postgres + one-shot migrate + api + web, `log` mailer), `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` (production overlay: requires `POSTGRES_PASSWORD`, `JWT_SECRET`, `CORS_ORIGIN`, `APP_URL` and the `MAIL_*` keys in a gitignored `.env`, and TLS termination in front of `web`). Docker is **not installed** on the development machine, so neither command has ever been executed here.
 
 ## Existing Planning Docs
 
@@ -327,8 +339,9 @@ These stay in place and remain the source of truth for cutover status.
 ## Workflow
 
 - Solo developer. Agents commit directly on the `developing` branch (`main` is the later merge target). This overrides the harness default of branching first; see `CLAUDE.md` and `process/development-protocols/implementation-standards.md`.
-- Local Windows dev only: local PostgreSQL 15+, Next.js, Node backend. No CI/CD, no external services beyond Postgres. Vercel/VPS deploy planned later.
-- Fully-automated gates: `npm run typecheck`, `npm run lint`, `npm run test --workspace @lumina/backend`, `npm run test --workspace @lumina/frontend`, `git diff --check`. Hybrid (needs Postgres + backend env file): `npm run db:migrate`, `npm run smoke` (17 domains, 835 checks; temp backend on 127.0.0.1:4100, local DB only, never resets), `npm run e2e` (Playwright parity suite: 30 API tests on :3000 + backend :4000, then 5 demo tests on :3100; ports 3000/3100/4000 must be free; see `tests/all-tests.md`).
+- Local Windows dev: local PostgreSQL 15+, Next.js, Node backend. No cloud deploy yet (Vercel/VPS planned). No Docker binary and no `gh` CLI on this machine. First outside service: an SMTP server for invite emails.
+- Fully-automated gates: `npm run typecheck`, `npm run lint`, `npm run test --workspace @lumina/backend`, `npm run test --workspace @lumina/frontend`, `npm run build`, `npm run build:bundle`, `git diff --check`. Hybrid (needs Postgres + backend env file): `npm run db:migrate`, `npm run smoke` (18 domains, 1071 checks; temp backend on 127.0.0.1:4100, local DB only, never resets), `npm run e2e` (Playwright parity suite: 33 API tests on :3000 + backend :4000, then 6 demo tests on :3100; ports 3000/3100/4000 must be free; see `tests/all-tests.md`).
+- CI (`.github/workflows/ci.yml`): four parallel jobs — `static` (typecheck, lint, root tests), `integration` (postgres:17-alpine service, migrate, seed, smoke), `e2e` (same service, migrate, seed, Playwright chromium, `npm run e2e`), `images` (merged `docker compose config`, both `docker build`s, `.env.local` grep, image-content assertions). Runs on push to `developing`/`main` and on PRs. **Green**: run #1 (`46216925296`, 29-11-26) passed all four jobs in ~3 minutes; read runs through the GitHub REST API since there is no `gh` CLI here.
 
 ## Validator Registry
 
@@ -356,19 +369,22 @@ Key files: `backend/src/app.ts`, `backend/src/db/schema.ts`, `backend/src/routes
 ## Open Questions / Outstanding Work
 
 - Cutover D1 (parity suite), D2 (one-time import) and D3 (demo-data removal, archived in `process/features/backend-cutover/completed/d3-fallback-removal_19-11-26/`) are done. D3 removed demo *leakage* rather than the store: `upgrade()` no longer seeds an API cache, `resetSchool()` is inert in API mode, the reset controls are hidden, and `lumina-account` is written only in demo mode. `NEXT_PUBLIC_DATA_SOURCE=local` stays as the documented rollback flag for one release.
-- No CI: the parity suite and `npm run smoke` are local-only; deferred wiring lives in `process/features/backend-cutover/backlog/`.
+- CI exists and is green (`.github/workflows/ci.yml`, four jobs; run #1 `46216925296` passed on 29-11-26). The parity suite, `npm run smoke`, the image builds and the fresh-seed e2e now all have a real remote gate. What is still missing is the *running* container: `docker compose up` has never executed (`backlog/compose-boot-verification_NOTE_27-11-26.md`), and the AC12 clean-checkout walkthrough is not done.
 - Booking credit races are closed (per-student advisory lock, Nov 20, 2026) and active-slot uniqueness
   (`lessons_active_teacher_date_time_uidx`, migration `0004`) plus debit-only refunds (`isLessonCharged`)
-  are applied and verified on default dev `lumina` (Nov 23, 2026). Active launch-readiness program:
-  `process/features/launch-readiness/active/lumina-v1-finish_23-11-26/` (Phases 01–05 done; Phase 06 covers
-  CI & Docker, preceded by three account-invites follow-ups). Phase 05 (Nov 25, 2026) made rebook accept any
+  are applied and verified on default dev `lumina` (Nov 23, 2026). Launch-readiness program:
+  **complete and archived** 29-11-26 in `process/features/launch-readiness/completed/lumina-v1-finish_23-11-26/`
+  (six phases: dev DB alignment, security & staff credits, auth hardening, Curriculum Library, polish + Vitest,
+  CI & Docker Compose). Phase 05 (Nov 25, 2026) made rebook accept any
   non-live lesson with a fresh room code and the next plan, relabelled hours to credits in the UI, fixed 390px
   material-chip overflow, and added the frontend Vitest runner. Phase 04 (Nov 24, 2026) built the Curriculum Library and closed a pre-existing
   plan-attach path-traversal file read. Phase 03 (Nov 24, 2026) added password change and admin
-  reset, refresh-token revocation and pruning, named auth rate limits, and the production CORS guard. Open
-  auth gaps live in `process/features/launch-readiness/backlog/`.
-- Account-invites fix (Nov 25-26, 2026, commit 1940ea6): shared default password replaced by emailed single-use set-password links (`invited` status, `auth_tokens`, SMTP mailer); independent EVL green, review approved-with-concerns; real SMTP delivery verified on 26-11-26 (Step F passed, user-confirmed, AC-19 met); archived in `process/features/launch-readiness/completed/account-invites_25-11-26/`. Manager team edits (Nov 26, 2026): managers now rename and pause/reactivate own-team teachers/students through `PATCH /users/:id` (email/archive stay admin-only), the route is one transaction, and admin email changes sign out an active person or re-invite an invited one; review N1/N2 fixed and committed (`68c9c30`, `fe0cc49`, `5ee5f9f`); archived in `process/features/launch-readiness/completed/manager-team-edits_26-11-26/`. Next: two account-invites follow-ups before Phase 06 (public self-register decision, per-sender invite limit), then Phase 06; production prerequisites: mail keys, no `db:seed`, first-admin bootstrap (backlog `production-first-admin-bootstrap_NOTE_25-11-26.md`).
-- Frontend unit tests exist (Vitest, 14 files / 87 tests; only the `createLibraryItem` happy path is uncovered, backlog `frontend-library-create-item-unit-test_NOTE_25-11-26.md`); no CI (Phase 06). Library follow-ups (legacy `storage_key` audit, upload write-path hardening, `POST /requests` attachment ownership, orphaned uploads) are in `process/features/launch-readiness/backlog/`.
+  reset, refresh-token revocation and pruning, named auth rate limits, and the production CORS guard. Phase 06
+  (Nov 28-29, 2026) added the two images, both compose profiles, the four-job workflow, `/health/ready`,
+  `TRUST_PROXY`, the production limiter ceiling, the runtime migrator and the first-admin CLI. Open
+  items live in `process/features/launch-readiness/backlog/`.
+- Account-invites fix (Nov 25-26, 2026, commit 1940ea6): shared default password replaced by emailed single-use set-password links (`invited` status, `auth_tokens`, SMTP mailer); independent EVL green, review approved-with-concerns; real SMTP delivery verified on 26-11-26 (Step F passed, user-confirmed, AC-19 met); archived in `process/features/launch-readiness/completed/account-invites_25-11-26/`. Manager team edits (Nov 26, 2026): managers now rename and pause/reactivate own-team teachers/students through `PATCH /users/:id` (email/archive stay admin-only), the route is one transaction, and admin email changes sign out an active person or re-invite an invited one; review N1/N2 fixed and committed (`68c9c30`, `fe0cc49`, `5ee5f9f`); archived in `process/features/launch-readiness/completed/manager-team-edits_26-11-26/`. Public self-registration disabled (Nov 26, 2026): `POST /auth/register` is retained but always `403 FORBIDDEN` (no schema, session or account), so the school is invite-only end to end; archived in `process/features/launch-readiness/completed/public-self-register-disable_26-11-26/`. Per-sender invite limit (Nov 27, 2026): one shared in-memory 20/hour per-actor budget across create, resend and the admin email change, consumed inside the transaction; archived in `completed/per-sender-invite-limit_26-11-26/`. Production prerequisites are now code, not backlog: mail keys, no `db:seed` in production, and `npm run admin:bootstrap` for the first admin.
+- Frontend unit tests exist (Vitest, 14 files / 87 tests; only the `createLibraryItem` happy path is uncovered, backlog `frontend-library-create-item-unit-test_NOTE_25-11-26.md`); the CI `static` job runs them. Remaining v1 gaps: the first CI run is unobserved, `docker compose up` has never executed (`backlog/compose-boot-verification_NOTE_27-11-26.md`), no `Retry-After` on 429 (`backlog/retry-after-header_NOTE_27-11-26.md`), and the limiter store is per-process (`backlog/invite-budget-in-memory_NOTE_26-11-26.md`). Library follow-ups (legacy `storage_key` audit, upload write-path hardening, `POST /requests` attachment ownership, orphaned uploads) are in `process/features/launch-readiness/backlog/`.
 
 ## Scan Metadata
 

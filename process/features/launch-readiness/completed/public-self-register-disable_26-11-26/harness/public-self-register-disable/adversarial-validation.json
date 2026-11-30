@@ -1,0 +1,70 @@
+{
+  "task": "public-self-register-disable — POST /api/v1/auth/register retained at its public URL but always refuses with 403 FORBIDDEN",
+  "scenarios": [
+    {
+      "scenario": "Anonymous caller creates a student account with a self-chosen password (the pre-change behavior)",
+      "ruled_out": true,
+      "rationale": "The handler is a synchronous throw before any body access. Contract test injects a realistic payload and asserts 403 FORBIDDEN; live curl against the real backend returns 403 in 0.7-3.1 ms (no DB round trip, versus 490 ms for the 5.64 MB bootstrap on the same process). Smoke then attempts login with the same credentials and asserts 401, so no usable account exists."
+    },
+    {
+      "scenario": "Duplicate-email oracle: an attacker learns which addresses already have accounts by comparing 409 vs 201",
+      "ruled_out": true,
+      "rationale": "The duplicate probe and the `conflict()` branch are deleted. Two distinct addresses produce deep-equal bodies in the contract test and byte-identical bodies over live HTTP. The single remaining enumeration surface is the authenticated POST /users 409 (admin/manager only), which was already accepted in account-invites_PLAN_25-11-26.md:219."
+    },
+    {
+      "scenario": "Session or cookie leakage from a refused call",
+      "ruled_out": true,
+      "rationale": "No `set-cookie` header on any refusal (asserted in the contract test and observed live on a real payload and on an empty body); the body has no `accessToken` or `user` keys; `issueSession` is no longer reachable from this route."
+    },
+    {
+      "scenario": "Body-shape probing: send an empty body, no content-type, or unknown keys to trigger a validation difference",
+      "ruled_out": true,
+      "rationale": "Empty body with no content-type answers 403 (contract test + live). Zod is not involved at all — `registerSchema` was deleted — so unknown keys, wrong types and missing fields cannot produce a distinguishable 400."
+    },
+    {
+      "scenario": "Probing with a syntactically invalid JSON body",
+      "ruled_out": false,
+      "rationale": "Not run. Fastify's JSON parser answers 400 before a handler when a body is declared JSON but is unparseable. This reveals nothing about accounts, creates nothing, and depends only on the caller's own bytes, so it is recorded as an accepted residual (plan Known Gaps 2) rather than gated. The rejected alternative was a route-level onRequest throw, declined for minimality."
+    },
+    {
+      "scenario": "Oversized body used to burn server resources on a refusing route",
+      "ruled_out": false,
+      "rationale": "Not run. Fastify's default bodyLimit (1 MiB) answers 413 before the handler; the handler itself does no work. Volume is bounded by the global RATE_LIMIT_MAX limiter (default 300/min/IP), unchanged by this task. Accepted residual: no route-level limiter was added on purpose because the handler performs no I/O."
+    },
+    {
+      "scenario": "Mass 403 attempts used as a cheap request amplifier or log flood",
+      "ruled_out": false,
+      "rationale": "Not empirically run (would require 300+ requests). The refusal is cheaper than a 404 lookup and is bounded by the existing global limiter; no new logging was added, so a refusal writes at most the standard request log line. Accepted as a low residual."
+    },
+    {
+      "scenario": "Timing side channel that distinguishes registered from unregistered addresses",
+      "ruled_out": true,
+      "rationale": "There is no branch on the input at all: the same constant is thrown before parsing, and observed response times are 0.73-3.12 ms with identical bodies. Nothing in the handler touches email, users or the database."
+    },
+    {
+      "scenario": "A future refactor silently re-enables self-registration or removes the route",
+      "ruled_out": true,
+      "rationale": "backend/tests/contract.test.ts locks `hasRoute(...) === true` plus the exact 403 body and the exact message literal; smoke locks 403 + FORBIDDEN + the subsequent 401 login. Both must be edited deliberately to change the behavior."
+    },
+    {
+      "scenario": "The dead `/auth/register` entry in the frontend public-path allowlist causes an auth loop or a refresh attempt",
+      "ruled_out": true,
+      "rationale": "The allowlist only decides whether the client refreshes on a 401 (frontend/app/lib/api/client.ts:52). Nothing calls the path (grep: no caller in frontend/app), so the entry is inert; it is kept because the URL is still public by contract."
+    },
+    {
+      "scenario": "An external integration still posts to /auth/register and now breaks silently",
+      "ruled_out": false,
+      "rationale": "Unprovable from the repo: no first-party caller exists (frontend API client, smoke, vitest, e2e all clean) and the user confirmed on 26-11-26 that nothing external posts to it. The mitigation is that the refusal is loud (403 + message) rather than a silent account creation."
+    },
+    {
+      "scenario": "Accounts created through the old path keep working after the closure",
+      "ruled_out": false,
+      "rationale": "Known and accepted gap: pre-26-11-26 self-registered rows are active students with no managerId and no enrollment. They can still sign in, are invisible to managers (team scope derives from managerId/enrollment) and visible to an admin. No marker exists to identify them, so cleanup would need a heuristic; user decision is to leave them and record the gap."
+    },
+    {
+      "scenario": "Self-service joining is impossible for a student who wants to enrol",
+      "ruled_out": false,
+      "rationale": "Intended product behavior, not a defect: the school is invite-only. A manager or admin creates the person through POST /users, which issues an emailed invitation; the invitee sets their own password via #set-password. If an inbound 'request to join' lane is wanted later it must be a new feature, not this endpoint."
+    }
+  ]
+}

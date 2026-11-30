@@ -1,0 +1,29 @@
+{
+  "task": "per-sender-invite-limit — shared in-memory per-actor invite budget + render-time display-name sanitiser",
+  "reviewer": "orchestrator self-review, in-session, against the full staged diff (git diff of backend/src, backend/tests, backend/scripts, backend/.env.example, frontend/playwright.config.ts) plus the harness pack. Model/agent substitution noted: subagent dispatch is unavailable in this environment (provider usage limit), so the planned independent vc-code-reviewer pass could not be run from a fresh context. This is a weaker guarantee than an independent review and is recorded as such.",
+  "reviewVerdict": "approved-with-concerns",
+  "decision": "approved",
+  "userDecision": "APPROVE — the user selected \"Approve — proceed to UPDATE PROCESS\" in the orchestrator session on 26-11-26 (recorded 27-11-26), accepting the six non-blocking findings (N1-N6) and the nine residuals (R1-R9) as written, including the substitution of an in-session self-review for the independent vc-code-reviewer pass (N6).",
+  "blockingFindings": [],
+  "nonBlockingFindings": [
+    "N1 (info, by design) — backend/src/lib/invite-budget.ts throws AppError without a Retry-After header, so a client cannot read the wait time from a standard header; the TTL is only in the message body. Matches the existing per-IP ceiling, recorded as residual R3 and carried into Phase 06 as a shared item for both limiters.",
+    "N2 (info) — the budget 429 also carries the global limiter's x-ratelimit-limit / x-ratelimit-remaining headers (observed 300 / 290), which describe the 300/min global ceiling and not the 20/hour invite cap. Exposing a larger limit than the one that rejected the request is mildly misleading; fixing it would mean stripping or overriding plugin headers on this route. Documented in verification.json, not fixed.",
+    "N3 (info) — the negative rule 'an admin password create never consumes a slot' is enforced by `if (account.token)` (users.ts:366) and proven by inspection only; there is no DB-free route test for it. The deterministic unit tests cover the helper, and smoke would not catch a regression here because it uses the invite path.",
+    "N4 (nit) — backend/scripts/smoke.ts:1681 bounds the greeting at <= 88 code points for an 80-code-point cap ('Hello ' + 80 + ','  = 87). Correct but one looser than necessary; a 90-code-point cap would pass.",
+    "N5 (nit) — inviteBudgetKey falls back to 'invite:anonymous', which no route can reach because all three call sites sit behind requireRole. The shared fallback bucket is defensive only; the unit test asserts it deliberately.",
+    "N6 (process) — this review is not independent (see reviewer field); the user decision is therefore the only external check on this pack before finalize."
+  ],
+  "residuals": [
+    "R1 — in-memory, per-process store: N replica containers multiply the cap by N and a restart clears it. Accepted for v1 (Phase 06 runs a single API container); durable note invite-budget-in-memory_NOTE_26-11-26.md names the Redis-store and ledger-migration upgrade paths.",
+    "R2 — bulk onboarding beyond 20 hand-sent invitations per actor per hour needs INVITE_SEND_MAX_PER_HOUR raised for that window. Accepted; the school importer sends no mail and is unaffected.",
+    "R3 — no Retry-After header on the budget 429. Accepted, consistent with the existing ceiling; carried to Phase 06.",
+    "R4 — a failed attempt that reaches the limiter (a create whose invite issued and then hit the budget, or any throw after the count) consumes a slot; the rollback removes the data but not the count. Bounded: the only post-count work is the activity insert, and the count is deliberately taken last.",
+    "R5 — per actor, not per recipient: 20 invitations/hour may go to 20 arbitrary addresses. This is the bound the previous change left open (manager-team-edits residual) and strictly improves it, but it is not a per-recipient ceiling.",
+    "R6 — the sanitiser is display-only; stored and imported names keep their original bytes, so a legacy name still renders unsanitised anywhere other than the invite greeting.",
+    "R7 — a bare domain without www. or a scheme, or a plain e-mail address in a name, is not treated as a link token and survives into the greeting.",
+    "R8 — no e2e 429 test: the Playwright backend runs with a raised cap for its own volume, so the low-cap probe is the end-to-end proof.",
+    "R9 — the greeting cap is 80 code points, not 80 grapheme clusters; an emoji ZWJ sequence can be cut mid-sequence. Cosmetic only."
+  ],
+  "notes": "Gates observed before this decision: typecheck 0, lint 0 (after the no-control-regex fix), backend 14 files / 118 tests, frontend 14 files / 87 tests, smoke 18/18 domains / 1071 checks (invites 139), e2e API 31/33 (2 accepted dev-DB quota failures), e2e demo 6/6, git diff --check clean, no db-dir or dependency change, all six harness validators at their expected exits, and the low-cap live probe PASS (2 x 201, 3rd 429 RATE_LIMITED, listing exactly 2, both archives 200). No hard-stop event occurred and no real mail was sent.",
+  "timestamp": "2026-11-26T14:20:00Z"
+}

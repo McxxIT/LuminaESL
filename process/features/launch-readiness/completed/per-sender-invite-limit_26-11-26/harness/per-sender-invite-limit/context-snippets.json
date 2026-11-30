@@ -1,0 +1,95 @@
+{
+  "task": "per-sender-invite-limit — shared in-memory per-actor invite budget + render-time display-name sanitiser",
+  "snippets": [
+    {
+      "file": "backend/src/lib/invite-budget.ts",
+      "lines": "1-48",
+      "description": "NEW. DEFAULT_INVITE_SEND_MAX_PER_HOUR = 20; resolveInviteSendMax(env) (env schema has no zod default so literal Env test objects keep compiling); inviteBudgetKey(request) -> invite:{user.sub} or invite:anonymous (total, never throws); createInviteBudget(app, max) wraps app.createRateLimit({max, timeWindow: '1 hour', keyGenerator}) and throws AppError(429, RATE_LIMITED, `Too many invitations, retry in ${ttlInSeconds} seconds`) only when !isAllowed && isExceeded"
+    },
+    {
+      "file": "backend/src/config/env.ts",
+      "lines": "72-77",
+      "description": "INVITE_SEND_MAX_PER_HOUR: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()) — optional, no default (code default 20), rejects 0 and negatives"
+    },
+    {
+      "file": "backend/src/routes/users.ts",
+      "lines": "21",
+      "description": "Import createInviteBudget / resolveInviteSendMax"
+    },
+    {
+      "file": "backend/src/routes/users.ts",
+      "lines": "227",
+      "description": "One limiter instance per plugin registration: createInviteBudget(app, resolveInviteSendMax(app.config)) — shared in-memory store with the global limiter, not subject to the plugin's rateLimitRan flag"
+    },
+    {
+      "file": "backend/src/routes/users.ts",
+      "lines": "335-367",
+      "description": "POST /users: account hoisted out of the try so the budget can be read after insertAccount; `if (account.token) await inviteBudget(request)` fires only for an invitation-creating create (an admin-supplied password sends no mail and costs no slot); the 429 throws inside the transaction so the account and its token roll back"
+    },
+    {
+      "file": "backend/src/routes/users.ts",
+      "lines": "407-419",
+      "description": "POST /users/:id/invite: issueInvite (cooldown, status, expiry checks) then inviteBudget then logActivity — a cooldown 429, a 403 or a 409 happens before the budget call and therefore never consumes a slot"
+    },
+    {
+      "file": "backend/src/routes/users.ts",
+      "lines": "515-519",
+      "description": "PATCH /users/:id: budget is called only in the effects.reinvite branch (admin changes an invited person's email), after issueInvite with cooldownSeconds 0; a 429 rolls the email change, the new token and both activity rows back"
+    },
+    {
+      "file": "backend/src/lib/invite-email.ts",
+      "lines": "23-41",
+      "description": "NEW. CONTROL_OR_INVISIBLE = /[\\p{Cc}\\p{Cf}]/gu (equivalent to the literal C0/C1/SHY/bidi/zero-width ranges, written as property classes because ESLint no-control-regex rejects the literal form); LINK_TOKEN = /(?:https?:\\/\\/|www\\.|mailto:)\\S*/gi; sanitizeDisplayName: NFKC -> strip -> strip links -> collapse whitespace -> trim -> cap at 80 code points via Array.from (surrogate-safe) -> empty becomes \"there\""
+    },
+    {
+      "file": "backend/src/lib/invite-email.ts",
+      "lines": "53-67",
+      "description": "renderInviteEmail: safeName computed once, used in the text greeting and in escapeHtml(safeName) for the HTML greeting; subject stays the static string"
+    },
+    {
+      "file": "backend/tests/invite-budget.test.ts",
+      "lines": "1-99",
+      "description": "NEW. 3 DB-free tests: (1) default 20, override 5, key by actor and anonymous; (2) direct helper at max 1 — first resolves, second rejects with statusCode 429 / code RATE_LIMITED / message regex, second actor still resolves; (3) injected HTTP route at max 2 — 200, 200, 429 with body assertion, actor B 200"
+    },
+    {
+      "file": "backend/tests/invites.test.ts",
+      "lines": "122-152",
+      "description": "2 new tests: hostile name (CRLF + Bcc, NUL, SHY, RLO, ZWSP, http://, www., mailto:, markup) is stripped and capped; the rendered greeting is sanitised, text has no CR, HTML still escapes <script>, subject unchanged"
+    },
+    {
+      "file": "backend/tests/db-types.test.ts",
+      "lines": "54-60",
+      "description": "1 new test: INVITE_SEND_MAX_PER_HOUR is undefined when absent or empty, parses 5, rejects 0 and -1"
+    },
+    {
+      "file": "backend/scripts/smoke.ts",
+      "lines": "71",
+      "description": "Smoke harness raises INVITE_SEND_MAX_PER_HOUR to 100000 alongside RATE_LIMIT_MAX / AUTH_RATE_LIMIT_MAX (the run sends ~30 invites from one actor)"
+    },
+    {
+      "file": "backend/scripts/smoke.ts",
+      "lines": "1663-1686",
+      "description": "Invites scenario step 10: create with a hostile display name (201), the array outbox captured it once, greeting starts with 'Hello Evil', no Cc/Cf character, no link token, <= 88 code points ('Hello ' + 80 + ','), HTML escaped, subject unchanged"
+    },
+    {
+      "file": "frontend/playwright.config.ts",
+      "lines": "49-58",
+      "description": "Playwright API-mode backend env raises INVITE_SEND_MAX_PER_HOUR to 100000 with a comment explaining the suite's invite volume, next to the existing RATE_LIMIT_MAX / AUTH_RATE_LIMIT_MAX overrides"
+    },
+    {
+      "file": "backend/.env.example",
+      "lines": "27-29",
+      "description": "Documents INVITE_SEND_MAX_PER_HOUR=20 with the bulk-onboarding note and the smoke/Playwright override"
+    },
+    {
+      "file": "process/context/auth/jwt-cookie-flow.md",
+      "lines": "46",
+      "description": "Durable context: the three covered vectors, bucket key, call-inside-transaction/rollback rule, 429 code, restart/per-process scope, harness override, and that the 30 s per-recipient cooldown still applies"
+    },
+    {
+      "file": "process/context/all-context.md",
+      "lines": "302",
+      "description": "Env-key documentation for INVITE_SEND_MAX_PER_HOUR next to INVITE_RESEND_COOLDOWN_SECONDS"
+    }
+  ]
+}

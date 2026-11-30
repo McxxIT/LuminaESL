@@ -1,0 +1,80 @@
+{
+  "task": "per-sender-invite-limit — shared in-memory per-actor invite budget + render-time display-name sanitiser",
+  "scenarios": [
+    {
+      "scenario": "Bypass the budget by rotating between the three mail vectors (create, resend, admin email change) so each path has its own counter",
+      "ruled_out": true,
+      "rationale": "All three call sites share ONE limiter instance created once at plugin registration (users.ts:227) with a total key (invite:{sub}), so the count is per actor, not per route. The EVL low-cap probe spends 2 slots through POST /users and the 3rd create on the same actor is rejected, proving the counter is shared state rather than per-request. The unit test at max 1 rejects the second call from the same actor."
+    },
+    {
+      "scenario": "One actor's volume throttles a different actor (collateral lockout)",
+      "ruled_out": true,
+      "rationale": "keyGenerator is invite:{user.sub}; the unit tests assert actor B still resolves after actor A is spent, both through the direct helper and over HTTP. Only an unauthenticated caller would share invite:anonymous, and no route reaches the budget without requireRole."
+    },
+    {
+      "scenario": "An admin create with an explicit password burns a slot (or is blocked although it sends no mail)",
+      "ruled_out": true,
+      "rationale": "The budget is guarded by `if (account.token)` (users.ts:366); insertAccount only returns a token when it issued an invitation. A password create therefore never calls the limiter and can never be 429'd by it. Ruled out by code inspection — there is no DB-free route test for this negative path."
+    },
+    {
+      "scenario": "A rejected attempt still consumes budget: a resend blocked by the 30 s recipient cooldown, a 403 from the role/scope guard, a 409 duplicate email, a 404 unknown id",
+      "ruled_out": true,
+      "rationale": "In both issueInvite paths the budget call comes AFTER issueInvite, which is what raises the cooldown/status errors, and after the unique-violation catch; the 403/404 are preHandler or pre-transaction. So those failures never reach the limiter. Smoke's existing invites domain still exercises those error paths green with the raised cap."
+    },
+    {
+      "scenario": "The 429 response leaves a partial write: a user row, an invite token, an email change or an activity row committed, and mail already sent",
+      "ruled_out": true,
+      "rationale": "The throw happens inside app.db.transaction, so the account, its auth_token, the email update and every logActivity row roll back together. Mail is delivered only after the transaction resolves (deliverInvite runs on the committed token), so a 429 sends nothing. The probe's listing returned exactly 2 items and both archives succeeded."
+    },
+    {
+      "scenario": "Header injection: a display name containing CR/LF adds a Bcc/Cc/Subject line to the outbound message",
+      "ruled_out": true,
+      "rationale": "sanitizeDisplayName strips every \\p{Cc} code point (CR, LF, NUL, C1) before the name is interpolated into the text body; the name is not used in any header. vitest feeds 'Evil\\r\\nBcc: x ...' and asserts the rendered text has no '\\r'; smoke asserts the captured greeting has no Cc/Cf character at all."
+    },
+    {
+      "scenario": "HTML injection: a name containing markup executes or renders in the HTML body",
+      "ruled_out": true,
+      "rationale": "The HTML greeting is escapeHtml(safeName); vitest and smoke both assert the body contains &lt;script&gt; and never a literal <script>. The sanitiser does not replace escaping — it is layered in front of it."
+    },
+    {
+      "scenario": "Invisible-character spoofing: a name uses bidi overrides, zero-width spaces or a soft hyphen to display as another person or to truncate visibly",
+      "ruled_out": true,
+      "rationale": "\\p{Cf} covers the bidi control block, zero-width space/joiners and the byte-order mark; U+00AD (soft hyphen) and \\p{Cc} cover the rest of the historical set. vitest feeds \\u0000, \\u00AD, \\u202E and \\u200B and asserts none survive; smoke asserts the same over the real rendered message."
+    },
+    {
+      "scenario": "Link-token variants slip through: uppercase HTTP://, a bare www., a mailto: address",
+      "ruled_out": true,
+      "rationale": "LINK_TOKEN is case-insensitive with the global flag and covers https?://, www. and mailto:. vitest asserts none of the three forms survive; smoke asserts the rendered greeting contains no link token."
+    },
+    {
+      "scenario": "A normal international name is damaged by the sanitiser",
+      "ruled_out": true,
+      "rationale": "NFKC keeps accented Latin, and the strip set is control/format only. vitest asserts 'Ana María O'Neill' and 'Zoë' round-trip unchanged; the 80-code-point cap uses Array.from so it never splits a surrogate pair."
+    },
+    {
+      "scenario": "The budget multiplies with replicas or resets on restart, silently raising the real cap",
+      "ruled_out": false,
+      "rationale": "Known and accepted (residual R1, backlog note invite-budget-in-memory_NOTE_26-11-26.md): the store is in-memory per process, so N containers = N x 20/hour and a restart empties the buckets. Phase 06's single API container makes this acceptable for v1; the upgrade paths are a Redis store or a migration-0008 ledger."
+    },
+    {
+      "scenario": "Legitimate bulk onboarding (a September intake of 100+ students) is blocked by a 20/hour cap",
+      "ruled_out": false,
+      "rationale": "Known and accepted (residual R2): the cap is per actor, so a bulk import is unaffected (the school import sends no mail) but hand-inviting more than 20 people in an hour needs INVITE_SEND_MAX_PER_HOUR raised for that window. This is the intended trade: the previous residual was unbounded mail."
+    },
+    {
+      "scenario": "The 429 tells a client how long to wait via a standard header",
+      "ruled_out": false,
+      "rationale": "Known and accepted (residual R3): no Retry-After header, consistent with the existing per-IP ceiling which also lacks one. The TTL is in the message body. Carried into Phase 06 as a shared item for both limiters."
+    },
+    {
+      "scenario": "An attacker with a stolen admin token stays under the mail bound by targeting many recipients slowly",
+      "ruled_out": false,
+      "rationale": "Out of scope and unchanged: 20/hour per actor is the bound this change adds, but there is still no per-recipient ceiling, so a compromised admin can send 480 invitations a day to arbitrary addresses. Documented (residual R5: per-actor, not per-recipient) rather than claimed as solved."
+    },
+    {
+      "scenario": "The sanitiser hides a stored XSS payload that another surface needs to render literally",
+      "ruled_out": true,
+      "rationale": "The sanitiser is display-only and only used by renderInviteEmail; stored names are never rewritten, so the admin UI and the importer keep their existing behaviour and their own escaping."
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "task": "lumina-v1-finish Phase 06 — CI & Docker Compose packaging",
+  "planPath": "process/features/launch-readiness/active/lumina-v1-finish_23-11-26/phase-06-ci-and-docker-compose_PLAN_23-11-26.md",
+  "riskLevel": "high",
+  "riskClasses": [
+    "deploy/runtime/container/proxy/gateway behavior",
+    "permission, secret, or trust-boundary logic",
+    "auth or identity"
+  ],
+  "riskClass": "deploy/runtime/container/proxy/gateway behavior",
+  "workDescription": "Ships the packaging layer of v1: two multi-stage images (esbuild-bundled Fastify API on production dependencies only, Next.js standalone web), .dockerignore, a development compose profile (Postgres 17 + one-shot migrate + api + web, log mailer) and a production overlay that requires every secret and refuses to start without SMTP/TLS/APP_URL, a four-job GitHub Actions workflow (static / integration / e2e / images), a production-dependency Drizzle migrator, a first-admin bootstrap CLI, and four backend behaviour changes: GET /health/ready, env-driven TRUST_PROXY (default false), a 1000 ceiling on the two limiter caps in production, and output: \"standalone\" in next.config.ts. No schema change, no migration, no new runtime dependency.",
+  "approver": "in-session self-review (subagent dispatch unavailable: provider usage limit); review-decision.json records the substitution and the user decision",
+  "mustStopBeforeFinalize": true,
+  "humanApprovalRequired": false,
+  "why": "The images decide which environment variables reach a production process, whether demo mode can be baked into the web bundle, and whether a production database can be reached with an admin at all. TRUST_PROXY changes who the rate limiters think the caller is, and the limiter ceiling decides whether a copied test env can disable rate limiting in production.",
+  "trustBoundaries": [
+    "browser -> web image (NEXT_PUBLIC_* inlined at build time; .env.local must never enter the build context)",
+    "web -> api (CORS_ORIGIN, refresh cookie Secure under NODE_ENV=production)",
+    "api -> Postgres (DATABASE_URL with a required password in the production overlay)",
+    "client -> api client IP (TRUST_PROXY decides whether X-Forwarded-For is believed)",
+    "operator -> database (admin:bootstrap is the only pre-UI account-creation path in production)"
+  ],
+  "secretsTouched": [
+    "POSTGRES_PASSWORD, JWT_SECRET, MAIL_HOST, MAIL_ENCRYPTION, MAIL_FROM_ADDRESS, CORS_ORIGIN, APP_URL — all read as ${VAR} with compose :? guards, none committed",
+    "the bootstrap CLI must never print the invite token, link or password"
+  ],
+  "deferred": [
+    "Retry-After header on both limiters (backlog retry-after-header_NOTE_27-11-26.md)",
+    "docker compose up has never been executed (backlog compose-boot-verification_NOTE_27-11-26.md)"
+  ]
+}

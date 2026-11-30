@@ -68,6 +68,7 @@ const env = loadEnv({
   LOG_LEVEL: "error",
   RATE_LIMIT_MAX: "100000",
   AUTH_RATE_LIMIT_MAX: "100000",
+  INVITE_SEND_MAX_PER_HOUR: "100000",
   UPLOAD_DIR: uploadDir,
   // Mail never leaves the process: in-memory outbox, short resend cooldown.
   MAIL_MAILER: "array",
@@ -1201,6 +1202,14 @@ async function activeTokenCount(userId: string): Promise<number> {
 }
 
 async function authScenario(): Promise<void> {
+  // Public self-registration is closed: the attempt is refused and creates no account.
+  const regEmail = emailFor("reg");
+  const reg = await call(null, "POST", "/auth/register", { name: "Smoke reg", email: regEmail, password });
+  expectStatus(reg, 403, "public register is refused");
+  check(errorCode(reg) === "FORBIDDEN", `public register code: ${JSON.stringify(reg.body)}`);
+  const regLogin = await call(null, "POST", "/auth/login", { email: regEmail, password });
+  expectStatus(regLogin, 401, "no account was created by a public register attempt");
+
   const email = emailFor("pwuser");
   const created = await call(tok("admin"), "POST", "/users", {
     name: `Smoke pwuser ${runId}`,
@@ -1650,6 +1659,31 @@ async function invitesScenario(): Promise<void> {
     .leftJoin(users, eq(users.id, authTokens.userId))
     .where(isNull(users.id));
   check(orphanTokens.length === 0, "no invite token survives a failed create");
+
+  // 10. Invite mail content: a hostile display name is sanitised, never markup or a link.
+  const hostileEmail = emailFor("inv-hostile");
+  const hostile = await call(tok("admin"), "POST", "/users", {
+    name: "Evil\r\nBcc: leak@example.test http://evil.example/path <script>alert(1)</script>",
+    email: hostileEmail,
+    role: "student",
+  });
+  expectStatus(hostile, 201, "create with a hostile display name");
+  const hostileMessages = outboxFor(hostileEmail);
+  check(hostileMessages.length === 1, "the hostile-name invite was captured once");
+  const hostileMessage = hostileMessages[0]!;
+  const greeting = hostileMessage.text.split("\n")[0] ?? "";
+  check(greeting.startsWith("Hello Evil"), `hostile greeting is sanitised: ${JSON.stringify(greeting)}`);
+  check(
+    !/[\p{Cc}\p{Cf}]/u.test(greeting),
+    "the greeting carries no control or invisible characters",
+  );
+  check(!/(?:https?:\/\/|www\.|mailto:)/i.test(greeting), "the greeting carries no link token");
+  check(Array.from(greeting).length <= 88, "the greeting is capped at 80 code points");
+  check(
+    hostileMessage.html.includes("&lt;script&gt;") && !hostileMessage.html.includes("<script>"),
+    "hostile markup is escaped in the HTML body",
+  );
+  check(hostileMessage.subject === "Set your Lumina ESL password", "the invite subject is unchanged");
 }
 
 // ---------------------------------------------------------------- team edits (manager-team-edits)

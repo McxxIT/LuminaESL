@@ -1,0 +1,85 @@
+{
+  "task": "lumina-v1-finish Phase 06 — CI & Docker Compose packaging",
+  "scenarios": [
+    {
+      "scenario": "frontend/.env.local (NEXT_PUBLIC_DEMO_MODE=true) is loaded by `next build` and demo mode is baked into the web image",
+      "ruled_out": true,
+      "rationale": "`.dockerignore` excludes `**/.env` and `**/.env.*` while keeping `**/.env.example`, so `.env.local` never enters the build context. The Dockerfile sets the three NEXT_PUBLIC_* values as ARG/ENV before the build. Belt and braces: the images job greps the build log for `Environments: .env.local` and fails the build if it appears, and asserts no `.env.local` exists in the image. Residual: this is CI-asserted only — no Docker locally, so the assertion has not yet executed."
+    },
+    {
+      "scenario": "The API is deployed behind a reverse proxy without TRUST_PROXY, so every client shares one rate-limit bucket",
+      "ruled_out": false,
+      "rationale": "Correct-by-default security traded for a deployment footgun: `TRUST_PROXY` defaults to `false` because the shipped Compose topology has no proxy, and believing X-Forwarded-For without one lets a client mint a fresh IP bucket per request. A proxied deployment that forgets to set it degrades to one shared bucket (rate limiting becomes stricter, never looser). Documented in backend/.env.example, the root .env.example, both compose files and the README. Accepted residual."
+    },
+    {
+      "scenario": "A copied test environment ships RATE_LIMIT_MAX=100000 into production and effectively disables rate limiting",
+      "ruled_out": true,
+      "rationale": "`checkProductionLimits` inside the env `superRefine` rejects either key above PRODUCTION_LIMITER_MAX (1000) when NODE_ENV=production, as a separate function so an early return in the CORS or mail check cannot skip it. Proven by four unit tests (1000 accepted, 1001 rejected for each key, development/test still accept 100000). Both compose files assert NODE_ENV explicitly."
+    },
+    {
+      "scenario": "`admin:bootstrap` runs twice (or runs against a database that already has an admin) and creates a second admin or a duplicate invite",
+      "ruled_out": true,
+      "rationale": "`assertBootstrapAllowed(adminCount)` refuses as soon as one admin exists, before any write; proven by a unit test on the pure guard and by a disposable-database probe where the second run exited 1 and created nothing. The email is also unique at the schema level, so a same-address rerun fails at the insert."
+    },
+    {
+      "scenario": "The bootstrap CLI leaks the invite token or link into logs/CI output",
+      "ruled_out": true,
+      "rationale": "The CLI prints only the address and whether the mail was sent. `deliverInvite` with the `log` mailer masks the address and never logs the link. The disposable-database probe captured stdout and found no token, link or password."
+    },
+    {
+      "scenario": "The migrator runs twice, or two API replicas migrate concurrently and corrupt the migrations table",
+      "ruled_out": true,
+      "rationale": "`migrate()` is idempotent (proven: second run of dist/migrate.mjs left 8 rows and exited 0) and Drizzle holds a transaction/advisory lock on the migrations table. The Compose topology runs it in a one-shot `migrate` service and gates `api` on `service_completed_successfully`, so replicas never race."
+    },
+    {
+      "scenario": "The uploads volume is not writable by the non-root container user, so the first upload fails with EACCES",
+      "ruled_out": true,
+      "rationale": "The runtime stage creates `/app/uploads` and `chown -R node:node /app` before `USER node`, and the named `uploads` volume mounts at `/app/uploads`. Residual: Docker volume ownership on first creation is exactly the kind of thing only a real container boot proves, and `docker compose up` has never been executed (backlog compose-boot-verification_NOTE_27-11-26.md)."
+    },
+    {
+      "scenario": "The production profile is booted without SMTP, so the API starts and then fails on the first invite",
+      "ruled_out": true,
+      "rationale": "`NODE_ENV=production` makes the env schema require MAIL_MAILER=smtp plus MAIL_HOST, MAIL_FROM_ADDRESS, MAIL_ENCRYPTION and APP_URL, so the process refuses to start. The prod overlay additionally uses compose `:?` guards on MAIL_HOST, MAIL_ENCRYPTION and MAIL_FROM_ADDRESS so `up` fails before a container is created."
+    },
+    {
+      "scenario": "The production refresh cookie cannot be stored because TLS is not terminated, so login silently fails",
+      "ruled_out": false,
+      "rationale": "`secure: NODE_ENV === \"production\"` means the cookie needs https. The README states TLS termination is mandatory and the overlay requires an https APP_URL/CORS_ORIGIN, but nothing enforces that TLS actually exists in front of the web service, and no gate exercises a real TLS login. Accepted residual, documented in the README and in the phase report's known gaps."
+    },
+    {
+      "scenario": "A secret is committed in the compose files, the workflow or the env templates",
+      "ruled_out": true,
+      "rationale": "Every credential is `${VAR}` with a compose `:?` guard; the dev profile uses an obviously fake default JWT secret and a `lumina`/`lumina` database password; the CI images job uses explicit `ci-placeholder` values; both `.env.example` files contain placeholders only and the real `.env` is gitignored. Grep of all new files found no hardcoded secret."
+    },
+    {
+      "scenario": "The CI workflow mutates a real database or sends real mail",
+      "ruled_out": true,
+      "rationale": "The integration and e2e jobs use a throwaway `postgres:17-alpine` service container, run `db:migrate` + `db:seed` (both refuse production) and set MAIL_MAILER=log. No `db:reset`, `db:push` or TRUNCATE appears anywhere in the workflow."
+    },
+    {
+      "scenario": "The rate limiters in CI return 429 and mask a real failure because the suites exceed the default caps",
+      "ruled_out": true,
+      "rationale": "Workflow-level RATE_LIMIT_MAX, AUTH_RATE_LIMIT_MAX and INVITE_SEND_MAX_PER_HOUR are all 100000, mirroring scripts/smoke.ts and playwright.config.ts. The production ceiling does not apply because the jobs run NODE_ENV=test or development."
+    },
+    {
+      "scenario": "GET /health/ready hangs or leaks driver detail when the database is unreachable",
+      "ruled_out": true,
+      "rationale": "The handler catches every throw, logs a warning and returns 503 `{status:\"unavailable\"}` with no driver text. The test points DATABASE_URL at closed port 127.0.0.1:1, where postgres.js fails with ECONNREFUSED in about 15 ms, so no timeout tuning was needed. /health stays DB-free and unchanged."
+    },
+    {
+      "scenario": "TRUST_PROXY is set to a bare hop count and X-Forwarded-For is silently ignored",
+      "ruled_out": true,
+      "rationale": "This was found during EXECUTE: Fastify 5 omits `number` from its `trustProxy` type and fails closed on hop-only trust. The env schema now rejects an all-digit value other than `0` with an explanatory message, and the docs say a hop count is rejected. Recorded as the phase's single EXECUTE deviation."
+    },
+    {
+      "scenario": "A production deployment keeps the default TRUST_PROXY=false behind a proxy and per-IP limits become one shared bucket",
+      "ruled_out": false,
+      "rationale": "Same residual as scenario 2 from the operator's side: fail-closed default. Rate limiting can only become stricter, never bypassed; documented in four places."
+    },
+    {
+      "scenario": "The standalone web image serves a stale or empty app because public/ and .next/static were not copied into the standalone tree",
+      "ruled_out": true,
+      "rationale": "The Dockerfile copies `.next/standalone` to `/app` and then `public` -> `/app/frontend/public` and `.next/static` -> `/app/frontend/.next/static`, matching this monorepo's traced layout where server.js sits at `frontend/server.js`. The images job asserts `/app/frontend/server.js` exists. Residual: an actual HTTP fetch from the built image is CI-only and has not run."
+    }
+  ]
+}

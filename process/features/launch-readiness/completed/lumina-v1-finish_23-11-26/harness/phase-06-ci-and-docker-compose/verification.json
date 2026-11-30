@@ -1,0 +1,217 @@
+{
+  "task": "lumina-v1-finish Phase 06 — CI & Docker Compose packaging",
+  "result": "PASS — every local gate green (executor 28-11-26, EVL 29-11-26) and the first GitHub Actions run (46216925296) green on all four jobs, including the authoritative Docker job (see ciGates and ciRuns)",
+  "environment": {
+    "docker": "not installed (docker, docker-compose, podman, nerdctl all absent)",
+    "gh": "not installed",
+    "node": "24.2.0 on Windows, npm workspaces",
+    "database": "disposable local PostgreSQL database built per gate from %APPDATA%\\postgresql\\pgpass.conf; backend/.env (remote pooler) untouched; no db:reset, db:push or TRUNCATE anywhere",
+    "mail": "log/array mailers only; no real SMTP in any gate"
+  },
+  "commands": [
+    {
+      "command": "npm run typecheck",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "exit 0 (next typegen + tsc --noEmit for both workspaces)"
+    },
+    {
+      "command": "npm run lint",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "exit 0 (eslint for frontend and backend/src tests scripts)"
+    },
+    {
+      "command": "npm run test",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "root run: frontend 14 files / 87 tests + backend 15 files / 131 tests. One earlier root run reported a single failed backend file (15 files, 14 passed) with the detail not captured; five subsequent runs (two root, three backend-only) were fully green, so it is recorded as an unreproduced flake, not a defect. Backend tests connect to the DATABASE_URL from backend/.env, so a transient network error against the remote pooler is the most plausible cause."
+    },
+    {
+      "command": "npm run build",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "Next 16 build green with output: \"standalone\"; emits .next/standalone/frontend/server.js and .next/standalone/node_modules in this monorepo layout"
+    },
+    {
+      "command": "node .next/standalone/frontend/server.js (free port, then stopped)",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "standalone server booted and answered / with 200; port verified free before start and after stop"
+    },
+    {
+      "command": "npm run build:bundle --workspace @lumina/backend",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "emits dist/index.mjs, dist/migrate.mjs, dist/bootstrap-admin.mjs (esbuild, --packages=external)"
+    },
+    {
+      "command": "node backend/dist/index.mjs (MAIL_MAILER=log, free PORT, disposable DATABASE_URL, then stopped)",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "bundled API booted on production-dependency semantics; GET /health 200, GET /health/ready 503 against an unreachable DB; 10/10 probe checks"
+    },
+    {
+      "command": "node backend/dist/migrate.mjs (twice, disposable empty database)",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "applied 8/8 migrations (0000-0007) with production dependencies only; second run idempotent at 8 rows in __drizzle_migrations"
+    },
+    {
+      "command": "node backend/dist/bootstrap-admin.mjs <email> (twice, MAIL_MAILER=log, disposable database)",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "first run created an `invited` admin with a !unset$ password hash, issued exactly one invite token, printed no token/link/password; second run refused with exit 1 and created nothing"
+    },
+    {
+      "command": "npm run smoke",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "18/18 domains, 1071 checks, against a disposable freshly migrated+seeded database"
+    },
+    {
+      "command": "npm run e2e",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "API suite 33/33 on a fresh disposable seed (closing the dev-data localStorage quota gap) plus demo 6/6; ports 3000/3100/4000/4100 verified free"
+    },
+    {
+      "command": "node -e \"require('js-yaml').load(...)\" for docker-compose.yml, docker-compose.prod.yml and .github/workflows/ci.yml",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "all three parse; the workflow parses to jobs static, integration, e2e, images"
+    },
+    {
+      "command": "git diff --check",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "clean"
+    },
+    {
+      "command": "git status --porcelain -- backend/src/db/migrations",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "empty; no migration added, 0008 stays free"
+    },
+    {
+      "command": "grep of every new file for db:reset, db:push, TRUNCATE, hardcoded secrets",
+      "environment": "local",
+      "result": "PASS",
+      "notes": "only documentation mentions; every credential is a ${VAR} with a compose :? guard; the CI images job uses explicit ci-placeholder values"
+    }
+  ],
+  "ciGates": [
+    {
+      "command": "docker compose -f docker-compose.yml -f docker-compose.prod.yml config",
+      "job": "images",
+      "status": "PASS",
+      "observedIn": "GitHub Actions run 46216925296, step 'Validate the merged Compose config'",
+      "notes": "The merged overlay interpolates with the CI placeholder secrets. Locally there is still no Docker binary; the pre-CI substitute was a js-yaml parse plus a manual reading of the overlay."
+    },
+    {
+      "command": "docker build -f backend/Dockerfile -t lumina-api:ci .",
+      "job": "images",
+      "status": "PASS",
+      "observedIn": "GitHub Actions run 46216925296, step 'Build the API image'",
+      "notes": "The image builds from the repository root context on ubuntu-latest."
+    },
+    {
+      "command": "docker build -f frontend/Dockerfile -t lumina-web:ci . (plus the .env.local grep and image-content assertions)",
+      "job": "images",
+      "status": "PASS",
+      "observedIn": "GitHub Actions run 46216925296, steps 'Build the web image' and 'Assert image contents'",
+      "notes": "AC14 is now proven in CI: the build log contains no `Environments: .env.local`, and the assertion step confirms no .env.local inside either image. The API image holds the three bundles plus dist/migrations; the web image holds frontend/server.js."
+    },
+    {
+      "command": "the workflow itself (static, integration, e2e, images)",
+      "job": "all",
+      "status": "PASS",
+      "observedIn": "GitHub Actions run 46216925296 (run #1, push to developing, head b48a9b3), conclusion success",
+      "notes": "All four jobs ran to success: static 1.1 min, integration 1.2 min, e2e 2.8 min, images 2.5 min. The e2e job ran migrate + seed + Playwright against a throwaway postgres:17-alpine service and `npm run e2e` passed, which closes AC11. The upload-artifact step was skipped because it is `if: failure()` and nothing failed."
+    }
+  ],
+  "ciRuns": [
+    {
+      "runId": 46216925296,
+      "runNumber": 1,
+      "event": "push",
+      "branch": "developing",
+      "headSha": "b48a9b3",
+      "conclusion": "success",
+      "observedAt": "2026-11-29T02:44:00Z",
+      "jobs": [
+        { "name": "Typecheck, lint, unit tests", "conclusion": "success", "durationMinutes": 1.1 },
+        { "name": "Migrate, seed, smoke", "conclusion": "success", "durationMinutes": 1.2 },
+        { "name": "Playwright (API + demo)", "conclusion": "success", "durationMinutes": 2.8 },
+        { "name": "Compose config and image builds", "conclusion": "success", "durationMinutes": 2.5 }
+      ],
+      "htmlUrl": "https://github.com/McxxIT/LuminaESL/actions/runs/46216925296"
+    },
+    {
+      "runId": null,
+      "runNumber": 2,
+      "event": "push",
+      "branch": "developing",
+      "headSha": "2cf6050",
+      "conclusion": "success",
+      "observedAt": "2026-11-30T00:00:00Z",
+      "notes": "Docs-only commit (this record). All four jobs green again, confirming run #1 was not a one-off. Later docs-only pushes are not individually recorded in this file.",
+      "jobs": [
+        { "name": "Typecheck, lint, unit tests", "conclusion": "success" },
+        { "name": "Migrate, seed, smoke", "conclusion": "success" },
+        { "name": "Playwright (API + demo)", "conclusion": "success" },
+        { "name": "Compose config and image builds", "conclusion": "success" }
+      ]
+    }
+  ],
+  "manualChecks": [
+    {
+      "check": "Compose dev profile boots with no secrets and no SMTP",
+      "result": "PASS (static reading)",
+      "notes": "x-api-env sets NODE_ENV=development and MAIL_MAILER=log with defaults for every credential; no service requires a value the file does not default"
+    },
+    {
+      "check": "Compose prod overlay cannot start without every secret",
+      "result": "PASS (static reading)",
+      "notes": "POSTGRES_PASSWORD, JWT_SECRET, CORS_ORIGIN, APP_URL, MAIL_HOST, MAIL_ENCRYPTION and MAIL_FROM_ADDRESS all use the `:?` form; MAIL_MAILER defaults to smtp; the api and migrate services share one anchor"
+    },
+    {
+      "check": "Migration ordering",
+      "result": "PASS (static reading)",
+      "notes": "api depends_on migrate: service_completed_successfully and db: service_healthy; migrate waits for db: service_healthy; web waits for api: service_healthy (Dockerfile HEALTHCHECK on /health/ready)"
+    },
+    {
+      "check": "Limiter caps in CI",
+      "result": "PASS",
+      "notes": "workflow-level 100000 for RATE_LIMIT_MAX, AUTH_RATE_LIMIT_MAX and INVITE_SEND_MAX_PER_HOUR, matching smoke.ts and playwright.config.ts"
+    },
+    {
+      "check": "No demo mode in the web image",
+      "result": "PASS locally for the build path, CI-asserted for the image",
+      "notes": ".dockerignore excludes **/.env* (keeping .env.example); the Dockerfile passes NEXT_PUBLIC_DEMO_MODE=false as a build arg; the images job greps the build log for `Environments: .env.local` and asserts no .env.local exists in the image"
+    }
+  ],
+  "evl": {
+    "runner": "in-session orchestrator (subagent dispatch unavailable: provider usage limit — recorded deviation)",
+    "date": "2026-11-29",
+    "result": "PASS — local gates green, then CI run 46216925296 green on all four jobs; remaining gaps are container boot (docker compose up) and the AC12 clean-checkout walkthrough",
+    "attempts": 2,
+    "commands": [
+      { "command": "npm run typecheck", "result": "PASS" },
+      { "command": "npm run lint", "result": "PASS" },
+      { "command": "npm run test (root)", "result": "PASS", "notes": "14/87 frontend + 15/131 backend; green twice after the single unreproduced flake" },
+      { "command": "npm run test --workspace @lumina/backend (x3)", "result": "PASS", "notes": "15 files / 131 tests each time" },
+      { "command": "npm run test --workspace @lumina/frontend", "result": "PASS", "notes": "14 files / 87 tests" },
+      { "command": "git diff --check", "result": "PASS" },
+      { "command": "executor gates reused for build / smoke / e2e / probes", "result": "PASS", "notes": "re-running smoke and e2e requires a fresh disposable database; both were green in the executor run on 28-11-26 and nothing in the tree changed since (git diff is byte-identical)" }
+    ]
+  },
+  "regression": {
+    "phase01": "npm run db:migrate against a disposable database applies 0004 and the later migrations (8/8) — PASS",
+    "phase02": "smoke uploads + credits domains and e2e uploads/booking/cancellation-refund/credit-concurrency specs — PASS in the executor run",
+    "phase03": "smoke auth domain (61 checks) and e2e auth.spec.ts — PASS; TRUST_PROXY now defaults to false, so a deployment behind a proxy must opt in (documented)",
+    "phase04": "smoke library domain and e2e curriculum-library.spec.ts — PASS",
+    "phase05": "smoke rebook domain and frontend vitest (bookings, credit copy) — PASS",
+    "pre06": "smoke team-edits and invites domains, e2e manager-team-edits/account-invites specs, demo regression 6/6 — PASS"
+  }
+}

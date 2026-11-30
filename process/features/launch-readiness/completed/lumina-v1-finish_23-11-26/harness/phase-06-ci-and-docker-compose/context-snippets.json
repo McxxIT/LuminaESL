@@ -1,0 +1,110 @@
+{
+  "task": "lumina-v1-finish Phase 06 — CI & Docker Compose packaging",
+  "snippets": [
+    {
+      "file": "backend/src/app.ts",
+      "lines": "39-42",
+      "description": "Fastify construction: `trustProxy: resolveTrustProxy(env.TRUST_PROXY)` replaces the previous unconditional `trustProxy: true`. Everything else in buildApp is untouched."
+    },
+    {
+      "file": "backend/src/app.ts",
+      "lines": "126-152",
+      "description": "`GET /health` is unchanged (no DB access, static payload). `GET /health/ready` runs `app.db.execute(sql`select 1`)` and returns 200 `{status:\"ready\"}` or, on any throw, logs a warning and returns 503 `{status:\"unavailable\"}` with no driver detail."
+    },
+    {
+      "file": "backend/src/config/env.ts",
+      "lines": "67-72",
+      "description": "`TRUST_PROXY: optionalString` added next to the mail keys; absent means the default."
+    },
+    {
+      "file": "backend/src/config/env.ts",
+      "lines": "84-93",
+      "description": "First `superRefine`: rejects an all-digit TRUST_PROXY other than `0`. Fastify 5 omits `number` from its `trustProxy` type and fails closed on hop-only trust, so accepting a hop count would silently disable X-Forwarded-For. This is the recorded EXECUTE deviation from the plan's A2 wording."
+    },
+    {
+      "file": "backend/src/config/env.ts",
+      "lines": "95-100",
+      "description": "Production `superRefine` now calls `checkProductionLimits` after the CORS and mail checks."
+    },
+    {
+      "file": "backend/src/config/env.ts",
+      "lines": "159-179",
+      "description": "`PRODUCTION_LIMITER_MAX = 1000` and `checkProductionLimits`, a separate function so an early return in the CORS or mail check can never skip the ceiling. Applies to both RATE_LIMIT_MAX and AUTH_RATE_LIMIT_MAX and only when NODE_ENV=production."
+    },
+    {
+      "file": "backend/src/config/env.ts",
+      "lines": "184-203",
+      "description": "`TrustProxy = boolean | string` and `resolveTrustProxy`: empty/`false`/`0` -> false, `true` -> true, anything else passed through as an IP/CIDR list for Fastify's proxy-addr parser."
+    },
+    {
+      "file": "backend/src/db/migrate.ts",
+      "lines": "1-36",
+      "description": "Production-safe migrator: `loadEnv()`, `migrationsFolder = fileURLToPath(new URL(\"./migrations\", import.meta.url))`, `postgres(env.DATABASE_URL, { max: 1, onnotice, types: pgTypes })`, `migrate(drizzle(client), { migrationsFolder })`, exit code 1 on failure, `client.end({ timeout: 5 })` in finally. Uses only production dependencies."
+    },
+    {
+      "file": "backend/src/db/bootstrap-guard.ts",
+      "lines": "1-12",
+      "description": "Pure `assertBootstrapAllowed(adminCount)` that throws when any admin exists. Kept pure so the refusal is unit-testable without a database (mirrors `seed-guard.ts`)."
+    },
+    {
+      "file": "backend/scripts/bootstrap-admin.ts",
+      "lines": "35-105",
+      "description": "First-admin CLI. Validates `<email> [name]` with zod, counts admins and calls assertBootstrapAllowed before writing, then inside one transaction inserts an `invited` admin with `unusablePasswordHash()` and `issueInvite(tx, id, { cooldownSeconds: 0 })`; `deliverInvite` runs after commit with the configured mailer. Prints the address and whether mail was sent — never the token, link or password."
+    },
+    {
+      "file": "backend/Dockerfile",
+      "lines": "1-36",
+      "description": "Two stages. Builder: root lockfile + both workspace manifests, `npm ci --workspace @lumina/backend --include-workspace-root`, then `build:bundle`. Runtime: `NODE_ENV=production`, `npm ci --omit=dev`, `/app/uploads` created and chowned to `node`, `dist/` plus `src/db/migrations` -> `dist/migrations`, `USER node`, HEALTHCHECK on `/health/ready`, `CMD node backend/dist/index.mjs`."
+    },
+    {
+      "file": "frontend/Dockerfile",
+      "lines": "1-37",
+      "description": "Builder installs the frontend workspace and runs `next build` with `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_DEMO_MODE=false` and `NEXT_PUBLIC_DATA_SOURCE=api` supplied as ARG/ENV before the build. Runtime copies `.next/standalone` to `/app`, `public/` and `.next/static/` into the standalone tree, runs as `node`, HEALTHCHECK on `/`, `CMD node frontend/server.js`."
+    },
+    {
+      "file": ".dockerignore",
+      "lines": "1-28",
+      "description": "Excludes `**/node_modules`, `**/.next`, `**/dist`, coverage and buildinfo; `**/.env` and `**/.env.*` with `!**/.env.example`; uploads and Playwright artifacts; `.git`, `.github`, `.claude`, `.agents`, `.codex`, `process`. The env exclusion is AC14: `frontend/.env.local` sets NEXT_PUBLIC_DEMO_MODE=true and `next build` loads it."
+    },
+    {
+      "file": "docker-compose.yml",
+      "lines": "1-88",
+      "description": "Development profile. `x-api-env` anchor: NODE_ENV=development, DATABASE_URL to the db service, TRUST_PROXY=false, MAIL_MAILER=log, limiter defaults 300/30. Services: `db` (postgres:17-alpine, pg_isready healthcheck, host port ${POSTGRES_PORT:-5433}), `migrate` (same image, `node backend/dist/migrate.mjs`, restart no, waits for db healthy), `api` (waits for db healthy AND migrate service_completed_successfully, uploads volume), `web` (NEXT_PUBLIC_* build args, waits for api healthy). Named volumes pgdata, uploads."
+    },
+    {
+      "file": "docker-compose.prod.yml",
+      "lines": "1-46",
+      "description": "Production overlay. `x-prod-env` sets NODE_ENV=production and uses compose `:?` guards on POSTGRES_PASSWORD, JWT_SECRET, CORS_ORIGIN, APP_URL, MAIL_HOST, MAIL_ENCRYPTION, MAIL_FROM_ADDRESS; MAIL_MAILER defaults to smtp, TRUST_PROXY to false. Applied to migrate and api (shared anchor) plus db password and restart policies. No literal secret anywhere."
+    },
+    {
+      "file": ".github/workflows/ci.yml",
+      "lines": "1-161",
+      "description": "Four jobs. Workflow-level caps RATE_LIMIT_MAX/AUTH_RATE_LIMIT_MAX/INVITE_SEND_MAX_PER_HOUR = 100000, `permissions: contents: read`, cancel-in-progress concurrency. `static` (npm ci, typecheck, lint, test, 15 min); `integration` (postgres:17-alpine service, migrate, seed, smoke, 30 min); `e2e` (same service, migrate, seed, playwright chromium, `npm run e2e`, report artifact on failure, 45 min); `images` (placeholder secrets, `docker compose -f docker-compose.yml -f docker-compose.prod.yml config`, both `docker build`, grep the web build log for `Environments: .env.local`, assert the API image holds the three bundles plus dist/migrations and the web image holds server.js and no .env.local, 30 min). No db:reset or db:push anywhere."
+    },
+    {
+      "file": ".env.example",
+      "lines": "1-48",
+      "description": "Root template for the Compose files: Postgres (password required by the overlay, host port default 5433), API (JWT_SECRET, CORS_ORIGIN, APP_URL, limiter values with the 1000 ceiling noted, TRUST_PROXY=false), web build-time NEXT_PUBLIC_API_URL, mail (all required by the overlay), and the optional invite budget. Placeholders only."
+    },
+    {
+      "file": "frontend/next.config.ts",
+      "lines": "4",
+      "description": "`output: \"standalone\"` added. Changes the build output shape only; `next dev` and `next start` are unaffected."
+    },
+    {
+      "file": "backend/package.json",
+      "lines": "10-20",
+      "description": "`build:bundle` now emits three bundles (index, migrate, bootstrap-admin); `db:migrate:runtime` (tsx src/db/migrate.ts) and `admin:bootstrap` (tsx scripts/bootstrap-admin.ts) added. `db:reset`, `db:push` and `db:migrate` are unchanged."
+    },
+    {
+      "file": "backend/tests/app.test.ts",
+      "lines": "73-104",
+      "description": "Readiness block: builds the app with DATABASE_URL on closed port 127.0.0.1:1 (ECONNREFUSED in ~15 ms, no mock, no connect_timeout needed), asserts /health stays 200 with no DB access and /health/ready answers 503 `{status:\"unavailable\"}`."
+    },
+    {
+      "file": "backend/tests/db-types.test.ts",
+      "lines": "production ceiling and trust-proxy blocks",
+      "description": "Four ceiling tests (1000 accepted, 1001 rejected for each key, development and test still accept 100000), four resolveTrustProxy tests (absent/empty/false/0 -> false, true -> true, CIDR list passthrough) and the hop-count rejection test."
+    }
+  ]
+}
