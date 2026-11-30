@@ -5,7 +5,7 @@ import type {
   SchoolSettings,
 } from "../../frontend/app/lib/school/types";
 import { SCHOOL_SCHEMA_VERSION as UI_SCHEMA_VERSION } from "../../frontend/app/lib/school/types";
-import { buildApp } from "../src/app";
+import { buildApp } from "../src/build-app";
 import type { Env } from "../src/config/env";
 import {
   BOOTSTRAP_COLLECTION_KEYS,

@@ -364,7 +364,7 @@ Behavior and artifact validators live in each skill's `scripts/` folder, with pa
 
 ## References
 
-Key files: `backend/src/app.ts`, `backend/src/db/schema.ts`, `backend/src/routes/index.ts`, `frontend/app/lib/auth/mode.ts`, `frontend/app/lib/school/services/result.ts`, `frontend/app/components/LuminaApp.tsx`.
+Key files: `backend/src/index.ts` (server/Vercel entrypoint), `backend/src/build-app.ts` (Fastify app factory), `backend/src/db/schema.ts`, `backend/src/routes/index.ts`, `frontend/app/lib/auth/mode.ts`, `frontend/app/lib/school/services/result.ts`, `frontend/app/components/LuminaApp.tsx`.
 
 ## Open Questions / Outstanding Work
 

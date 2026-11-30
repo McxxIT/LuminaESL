@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { buildApp } from "../src/app";
+import { buildApp } from "../src/build-app";
 import type { Env } from "../src/config/env";
 import {
   REFRESH_COOKIE_PATH,

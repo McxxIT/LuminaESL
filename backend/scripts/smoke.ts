@@ -21,7 +21,7 @@ import { and, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { FastifyInstance } from "fastify";
-import { buildApp } from "../src/app";
+import { buildApp } from "../src/build-app";
 import { loadEnv } from "../src/config/env";
 import * as schema from "../src/db/schema";
 import { attachments, authTokens, creditEntries, lessonPlans, lessons, libraryItems, refreshTokens, settings, users } from "../src/db/schema";
