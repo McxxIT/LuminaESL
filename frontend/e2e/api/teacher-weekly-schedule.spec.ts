@@ -260,6 +260,7 @@ test.describe.serial("Teacher weekly schedule (API mode)", () => {
     await inspector.getByRole("button", { name: "Cancel lesson" }).click();
     const modal = page.locator(".student-modal");
     await expect(modal.locator("form#teacher-cancel-form")).toBeVisible();
+    await expect(modal.locator(".teacher-cancel-privacy-note")).toHaveText("The reason you pick is shown to the student and family once the school decides. Your comment stays with the school.");
     const send = page.locator('button[form="teacher-cancel-form"]');
     await expect(send).toBeDisabled();
     await modal.getByRole("button", { name: "Keep lesson" }).click();

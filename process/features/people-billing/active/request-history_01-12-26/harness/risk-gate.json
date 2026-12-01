@@ -1,0 +1,11 @@
+{
+  "task": "request-history: student lessonDecisions projection + staff Recently resolved panel",
+  "planPath": "process/features/people-billing/active/request-history_01-12-26/request-history_PLAN_01-12-26.md",
+  "riskLevel": "high",
+  "riskClasses": [
+    "permission, secret, or trust-boundary logic"
+  ],
+  "mustStopBeforeFinalize": true,
+  "humanApprovalRequired": true,
+  "why": "Students gain a new bootstrap collection derived from requests rows that also hold the teacher comment, evidence attachment and reviewer identity. A leak would expose staff-only data to students and families."
+}

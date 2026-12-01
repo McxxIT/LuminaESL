@@ -5,7 +5,9 @@ import type {
   SchoolSettings,
 } from "../../frontend/app/lib/school/types";
 import { SCHOOL_SCHEMA_VERSION as UI_SCHEMA_VERSION } from "../../frontend/app/lib/school/types";
+import { STUDENT_VISIBLE_NOTE_SINCE as UI_NOTE_SINCE } from "../../frontend/app/lib/school/types";
 import { buildApp } from "../src/app";
+import { STUDENT_VISIBLE_NOTE_SINCE } from "../src/lib/lesson-decisions";
 import type { Env } from "../src/config/env";
 import {
   BOOTSTRAP_COLLECTION_KEYS,
@@ -77,12 +79,17 @@ describe("school contract", () => {
     expect(SCHOOL_SCHEMA_VERSION).toBe(UI_SCHEMA_VERSION);
   });
 
+  it("backend and frontend STUDENT_VISIBLE_NOTE_SINCE are equal", () => {
+    expect(STUDENT_VISIBLE_NOTE_SINCE).toBe(UI_NOTE_SINCE);
+    expect(Number.isFinite(Date.parse(STUDENT_VISIBLE_NOTE_SINCE))).toBe(true);
+  });
+
   it("keeps the bootstrap payload keys in sync with SchoolCollections", () => {
     // The tuple assignments above make the type checker reject any added or
     // removed collection/setting key; the runtime assertion keeps the test honest.
     expect(collectionContract).toBeNull();
     expect(settingsContract).toBeNull();
-    expect(BOOTSTRAP_COLLECTION_KEYS).toHaveLength(18);
+    expect(BOOTSTRAP_COLLECTION_KEYS).toHaveLength(19);
     expect(BOOTSTRAP_SETTINGS_KEYS).toHaveLength(7);
   });
 
@@ -282,7 +289,7 @@ describe("school contract", () => {
       payload: { name: "Nobody", email: "nobody@example.com", role: "student" },
     });
     expect(create.statusCode).toBe(401);
-    expect(BOOTSTRAP_COLLECTION_KEYS).toHaveLength(18);
+    expect(BOOTSTRAP_COLLECTION_KEYS).toHaveLength(19);
   });
 
   it("keeps the public register URL but always refuses self-registration", async () => {

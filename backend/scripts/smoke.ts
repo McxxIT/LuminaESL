@@ -24,7 +24,8 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
 import { loadEnv } from "../src/config/env";
 import * as schema from "../src/db/schema";
-import { attachments, authTokens, creditEntries, lessonPlans, lessons, libraryItems, refreshTokens, settings, users } from "../src/db/schema";
+import { attachments, authTokens, creditEntries, lessonPlans, lessons, libraryItems, refreshTokens, requests, settings, users } from "../src/db/schema";
+import { STUDENT_VISIBLE_NOTE_SINCE } from "../src/lib/lesson-decisions";
 import { createArrayMailer } from "../src/lib/mailer";
 import { hashPassword, unusablePasswordHash } from "../src/lib/password";
 import { hashToken } from "../src/lib/tokens";
@@ -747,6 +748,15 @@ async function requestsScenario(): Promise<void> {
   check((await download(tok("managerB"), attachmentId)).status === 403, "cross-team manager downloads request attachment");
   expectStatus(await call(tok("studentA"), "GET", `/uploads/${attachmentId}`), 403, "student reads teacher request attachment");
   check((await download(tok("studentA"), attachmentId)).status === 403, "student downloads teacher request attachment");
+  // Request history: a pending request is invisible to students and to another team.
+  expectStatus(await call(tok("studentA"), "GET", "/requests"), 403, "student lists requests");
+  const pendingStudent = await bootstrapOf("studentA");
+  check(!(cancelId in fieldRecord(pendingStudent, "lessonDecisions")), "student sees a pending cancellation decision");
+  check(Object.keys(fieldRecord(pendingStudent, "requests")).length === 0, "student bootstrap carries requests");
+  check(!(cancelId in fieldRecord(await bootstrapOf("studentB"), "lessonDecisions")), "other student sees a pending decision");
+  check(!(cancelId in fieldRecord(await bootstrapOf("managerB"), "requests")), "cross-team manager sees a pending request");
+  const usersBefore = Object.keys(fieldRecord(pendingStudent, "users")).sort();
+
   const before = await balance("studentA");
   expectStatus(await call(tok("managerA"), "POST", `/requests/${cancelId}/review`, { status: "approved" }), 200, "approve cancellation");
   check(near(await balance("studentA"), before + 1), "approve-cancel must refund exactly 1");
@@ -755,6 +765,7 @@ async function requestsScenario(): Promise<void> {
   check(second.status === 400 || second.status === 409, `second approval must fail, got ${second.status}`);
   check(near(await balance("studentA"), before + 1), "second approval refunded again");
   await expectOneActivity("request", cancelId, "request.approved");
+  await requestHistoryChecks({ cancelId, lessonId, attachmentId, usersBefore });
 
   // Already-cancelled lesson: approval resolves without a refund.
   const early = await bookFor("studentA", "teacherA", 12);
@@ -783,6 +794,83 @@ async function requestsScenario(): Promise<void> {
   // Foreign or unknown lesson.
   expectStatus(await call(tok("teacherB"), "POST", "/requests", { type: "lesson-cancellation", lessonId: done, reason: "x" }), 403, "request on another teacher's lesson");
   expectStatus(await call(tok("managerA"), "POST", "/requests", { type: "lesson-cancellation", teacherId: uid("teacherA"), lessonId: "00000000-0000-4000-8000-000000000000", reason: "x" }), 404, "request on unknown lesson");
+}
+
+function fieldRecord(collections: Record<string, Record<string, Record<string, unknown>>>, key: string): Record<string, Record<string, unknown>> {
+  const value = collections[key];
+  check(typeof value === "object" && value !== null && !Array.isArray(value), `bootstrap is missing the ${key} collection`);
+  return value ?? {};
+}
+
+const DECISION_KEYS = ["decidedAt", "id", "lessonId", "reason", "status"];
+
+/**
+ * Request history: decided requests stay visible to staff, and the student gets only the
+ * allow-listed `lessonDecisions` projection (no comment, attachment, reviewer or points).
+ */
+async function requestHistoryChecks(input: { cancelId: string; lessonId: string; attachmentId: string; usersBefore: string[] }): Promise<void> {
+  const { cancelId, lessonId, attachmentId, usersBefore } = input;
+
+  // After the approval: exactly one allow-listed row for the lesson's student.
+  const studentA = await bootstrapOf("studentA");
+  const decisions = fieldRecord(studentA, "lessonDecisions");
+  const row = decisions[cancelId];
+  check(Boolean(row), "student does not see the decided cancellation");
+  check(JSON.stringify(Object.keys(row ?? {}).sort()) === JSON.stringify(DECISION_KEYS), `student decision keys: ${JSON.stringify(Object.keys(row ?? {}))}`);
+  check(row?.status === "approved" && row?.lessonId === lessonId && row?.reason === "Smoke sick day", "student decision fields");
+  check(Object.values(decisions).filter((item) => item.lessonId === lessonId).length === 1, "student sees more than one row for the lesson");
+  check(Object.keys(fieldRecord(studentA, "requests")).length === 0, "student bootstrap gained requests");
+  check(JSON.stringify(Object.keys(fieldRecord(studentA, "users")).sort()) === JSON.stringify(usersBefore), "the decision added user rows to the student bootstrap");
+  check(!(cancelId in fieldRecord(await bootstrapOf("studentB"), "lessonDecisions")), "other student sees the decision");
+  check(!(cancelId in fieldRecord(await bootstrapOf("managerB"), "requests")), "cross-team manager sees the decided request");
+  for (const label of ["admin", "managerA"]) {
+    const staff = await bootstrapOf(label);
+    check(fieldRecord(staff, "requests")[cancelId]?.status === "approved", `${label} lost the decided request`);
+    check(Object.keys(fieldRecord(staff, "lessonDecisions")).length === 0, `${label} received lessonDecisions`);
+  }
+  expectStatus(await call(tok("studentA"), "GET", "/requests"), 403, "student lists requests after decision");
+  check((await download(tok("studentA"), attachmentId)).status === 403, "student downloads evidence after decision");
+
+  // Declined with a note and a sentinel comment: the note ships (decided after the cutoff),
+  // the comment, attachment and reviewer never do.
+  const sentinel = `SMOKE-COMMENT-${runId}`;
+  const declinedLesson = await bookFor("studentA", "teacherA", 14);
+  const evidence = await upload(tok("teacherA"), { name: "smoke-evidence.pdf", type: "application/pdf", bytes: new TextEncoder().encode(`%PDF-1.4 ${runId}`) });
+  expectStatus(evidence, 201, "upload declined-request evidence");
+  const evidenceId = str(evidence.body, "id");
+  const declinedReq = await call(tok("teacherA"), "POST", "/requests", { type: "lesson-cancellation", lessonId: declinedLesson, reason: "Teacher unavailable", comment: sentinel, attachmentId: evidenceId });
+  expectStatus(declinedReq, 201, "create request to decline");
+  const declinedId = str(declinedReq.body, "id");
+  expectStatus(await call(tok("managerA"), "POST", `/requests/${declinedId}/review`, { status: "rejected", reviewNote: "Please teach it" }), 200, "decline cancellation with note");
+  const afterDecline = await bootstrapOf("studentA");
+  const declined = fieldRecord(afterDecline, "lessonDecisions")[declinedId];
+  check(declined?.status === "rejected" && declined?.reviewNote === "Please teach it", "declined decision with note");
+  const decisionJson = JSON.stringify(fieldRecord(afterDecline, "lessonDecisions"));
+  const managerName = String(fieldRecord(await bootstrapOf("admin"), "users")[uid("managerA")]?.name ?? `Smoke managerA ${runId}`);
+  const forbidden = [sentinel, evidenceId, attachmentId, uid("managerA"), uid("teacherA"), managerName, emailFor("managerA"), "\"comment\"", "\"attachmentId\"", "\"reviewedBy\"", "\"points\""];
+  for (const value of forbidden) {
+    check(!decisionJson.includes(value), `lessonDecisions leaks ${value}`);
+  }
+
+  // D10: a decision reviewed before STUDENT_VISIBLE_NOTE_SINCE keeps outcome/date/reason but no note.
+  const preCutoff = new Date(Date.parse(STUDENT_VISIBLE_NOTE_SINCE) - 86_400_000);
+  await db.update(requests).set({ reviewedAt: preCutoff }).where(eq(requests.id, declinedId));
+  const old = fieldRecord(await bootstrapOf("studentA"), "lessonDecisions")[declinedId];
+  check(Boolean(old) && !("reviewNote" in (old ?? {})), "pre-cutoff decision shipped its note to the student");
+  check(old?.status === "rejected" && old?.reason === "Teacher unavailable" && old?.decidedAt === preCutoff.toISOString(), "pre-cutoff decision lost outcome/date/reason");
+  check(fieldRecord(await bootstrapOf("managerA"), "requests")[declinedId]?.reviewNote === "Please teach it", "staff lost the pre-cutoff note");
+
+  // Lesson deleted: the staff row survives with no lesson, the student row disappears.
+  const probe = await insertProbeLesson({ teacherLabel: "teacherA", studentLabel: "studentA", days: 15 });
+  const probeReq = await call(tok("teacherA"), "POST", "/requests", { type: "lesson-cancellation", lessonId: probe, reason: "Smoke deleted lesson" });
+  expectStatus(probeReq, 201, "request on probe lesson");
+  const probeReqId = str(probeReq.body, "id");
+  expectStatus(await call(tok("managerA"), "POST", `/requests/${probeReqId}/review`, { status: "rejected" }), 200, "decline probe request");
+  check(probeReqId in fieldRecord(await bootstrapOf("studentA"), "lessonDecisions"), "probe decision missing before delete");
+  await db.delete(lessons).where(eq(lessons.id, probe));
+  const staffRow = fieldRecord(await bootstrapOf("managerA"), "requests")[probeReqId];
+  check(staffRow?.status === "rejected" && staffRow?.lessonId === "", "staff row did not survive the lesson deletion");
+  check(!(probeReqId in fieldRecord(await bootstrapOf("studentA"), "lessonDecisions")), "student still sees a decision on a deleted lesson");
 }
 
 async function creditsScenario(): Promise<void> {

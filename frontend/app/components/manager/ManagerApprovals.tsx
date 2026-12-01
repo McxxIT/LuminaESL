@@ -10,6 +10,7 @@ import { formatLessonDate } from "../../lib/student";
 import type { SchoolUser } from "../../lib/school";
 import { downloadAttachmentFile, useAttachmentObjectUrl } from "../../lib/school/attachment-download";
 import type { TeacherLesson, TeacherLessonAttachment, TeacherSlotClosure } from "../../lib/types";
+import RequestHistoryPanel from "./RequestHistoryPanel";
 import type { useApprovals } from "./useApprovals";
 
 type Decision = "approved" | "rejected";
@@ -50,7 +51,7 @@ export default function ManagerApprovals({ user, approvals, onNotice }: {
   approvals: ReturnType<typeof useApprovals>;
   onNotice: (message: string) => void;
 }) {
-  const { loaded, closures, cancellations, reviewClosure, reviewCancellation } = approvals;
+  const { loaded, closures, cancellations, resolved, reviewClosure, reviewCancellation } = approvals;
   const [closureTarget, setClosureTarget] = useState<ClosureTarget | null>(null);
   const [cancellationTarget, setCancellationTarget] = useState<CancellationTarget | null>(null);
   const [note, setNote] = useState("");
@@ -135,6 +136,8 @@ export default function ManagerApprovals({ user, approvals, onNotice }: {
       </div>
     </section>
 
+    <RequestHistoryPanel rows={resolved} loaded={loaded} />
+
     {closureTarget && <Modal eyebrow="CLOSURE REVIEW" title={`${closureTarget.decision === "approved" ? "Approve" : "Decline"} closure for ${closureTarget.closure.time}?`} description={`${formatLessonDate(closureTarget.closure.date)} · ${closureTarget.closure.reason}`} onClose={() => setClosureTarget(null)}
       footer={<><button type="button" className="cancel-button" onClick={() => setClosureTarget(null)}>Keep pending</button><button type="submit" form="manager-closure-form" className={closureTarget.decision === "approved" ? "primary-button" : "danger-button"}>{closureTarget.decision === "approved" ? "Approve closure" : "Decline closure"}</button></>}>
       <form id="manager-closure-form" onSubmit={submitClosure}>
@@ -149,7 +152,7 @@ export default function ManagerApprovals({ user, approvals, onNotice }: {
         <div className="lesson-detail-section manager-review-reason"><span className="eyebrow">REASON</span><p><strong>{cancellationTarget.lesson.cancellation?.reason}</strong> · requested by {cancellationTarget.lesson.cancellation?.requestedBy ?? "Teacher"}</p></div>
         <div className="lesson-detail-section"><span className="eyebrow">TEACHER COMMENT</span><p>{cancellationTarget.lesson.cancellation?.comment}</p></div>
         {cancellationTarget.lesson.cancellation?.attachment && <CancellationAttachment attachment={cancellationTarget.lesson.cancellation.attachment} onNotice={onNotice} />}
-        <label className="student-field">Note to teacher (optional)<textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder={cancellationTarget.decision === "approved" ? "e.g. Approved. We will rebook the student." : "e.g. Please keep this lesson; we cannot cover it."} /></label>
+        <label className="student-field">Note (shown to the teacher and the student)<textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder={cancellationTarget.decision === "approved" ? "e.g. Approved. We will rebook the student." : "e.g. Please keep this lesson; we cannot cover it."} /></label>
         <div className={`lesson-callout ${cancellationTarget.decision === "approved" ? "" : "warning"}`}><Icon name={cancellationTarget.decision === "approved" ? "check" : "x"} size={16} /><div><strong>{cancellationTarget.decision === "approved" ? "The lesson will be cancelled" : "The lesson stays scheduled"}</strong><p>{cancellationTarget.decision === "approved" ? "The teacher and student both see it as cancelled." : "The teacher sees your note and keeps the lesson."}</p></div></div>
       </form>
     </Modal>}

@@ -80,6 +80,7 @@ export default function TeacherCancelRequestModal({ lesson, onSubmit, onClose, o
       <form id="teacher-cancel-form" className="student-form-grid" onSubmit={submitCancel}>
         {cancelIsOnTheSpot && <div className="lesson-callout warning full-field"><Icon name="clock" size={16} /><div><strong>On-the-spot cancellation</strong><p>This lesson starts in less than {onTheSpotHours} hours. If your manager approves it, {Math.abs(ON_THE_SPOT_CANCELLATION_POINTS)} points come off your performance score.</p></div></div>}
         <label>Reason<select value={cancelReason} onChange={(event) => setCancelReason(event.target.value)}><option>Schedule conflict</option><option>Student requested a change</option><option>Teacher unavailable</option><option>Technical issue</option><option>Other</option></select></label>
+        <p className="teacher-cancel-privacy-note full-field">The reason you pick is shown to the student and family once the school decides. Your comment stays with the school.</p>
         <label className="full-field">Comment<textarea rows={3} value={cancelComment} onChange={(event) => setCancelComment(event.target.value)} placeholder="Explain what happened and why this lesson cannot go ahead. At least 10 characters." required minLength={10} autoFocus /></label>
         <label className="full-field">Supporting attachment (image or PDF)<input type="file" accept="image/*,application/pdf" onChange={(event) => handleCancelAttachment(event.target.files?.[0])} /></label>
         {cancelAttachment && <div className="booking-summary full-field">

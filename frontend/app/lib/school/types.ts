@@ -7,6 +7,13 @@
 /** Bump when the stored shape changes and add a migration in `store.ts` `upgrade()`. */
 export const SCHOOL_SCHEMA_VERSION = 3;
 
+/**
+ * Students never see the school's `reviewNote` on a decision reviewed before this instant
+ * (those notes were written under the "Note to teacher" label). Mirrored by the backend
+ * constant in `backend/src/lib/lesson-decisions.ts`; compare instants with `Date.parse`.
+ */
+export const STUDENT_VISIBLE_NOTE_SINCE = "2026-12-01T09:52:55.882Z";
+
 /** YYYY-MM-DD */
 export type ISODate = string;
 /** HH:MM, 24-hour */
@@ -226,6 +233,24 @@ export type LessonCancellationRequest = RequestBase & {
 export type SchoolRequest = SlotClosureRequest | LessonCancellationRequest;
 export type SchoolRequestType = SchoolRequest["type"];
 
+/**
+ * Student-facing view of a decided lesson-cancellation request (approved or declined).
+ * Built server-side from an allow-list in API mode, derived from local requests in demo mode.
+ * Deliberately carries no reviewer, teacher comment, or evidence attachment.
+ */
+export type LessonDecision = {
+  /** The request id. */
+  id: string;
+  lessonId: string;
+  status: "approved" | "rejected";
+  /** `reviewedAt ?? requestedAt`. */
+  decidedAt: Timestamp;
+  /** The dropdown category the teacher picked; never the free-text comment. */
+  reason: string;
+  /** The school's note; omitted when empty or reviewed before `STUDENT_VISIBLE_NOTE_SINCE`. */
+  reviewNote?: string;
+};
+
 /** Recorded by a manager when the teacher missed a lesson the student attended. */
 export type TeacherAbsence = {
   id: string;
@@ -333,6 +358,8 @@ export type SchoolCollections = {
   activity: Record<string, ActivityEntry>;
   libraryItems: Record<string, LibraryItem>;
   lessonLibraryItems: Record<string, LessonLibraryLink>;
+  /** Student only (API mode): decided cancellations on the student's lessons. Empty otherwise. */
+  lessonDecisions: Record<string, LessonDecision>;
 };
 
 export type CollectionName = keyof SchoolCollections;

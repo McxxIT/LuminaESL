@@ -396,6 +396,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
         <div>
           <strong>{selected.cancellation.status === "pending" ? "Cancellation awaiting manager approval" : selected.cancellation.status === "approved" ? "Cancellation approved" : "Cancellation request declined"}</strong>
           <p>{selected.cancellation.reason} · {selected.cancellation.comment}</p>
+          {selected.cancellation.status !== "pending" && <p className="teacher-decided-by">Decided by {selected.cancellation.reviewedBy ?? "Staff member"}</p>}
           {selected.cancellation.reviewNote && <p><strong>Manager note:</strong> {selected.cancellation.reviewNote}</p>}
         </div>
       </div>}

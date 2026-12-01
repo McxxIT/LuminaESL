@@ -42,6 +42,7 @@ export default function StudentDashboard({ account, activeNav, onNavigate, onNot
     onRebookLesson={workspace.rebookLesson}
     onRateLesson={workspace.rateLesson}
     onNotice={onNotice}
+    decisions={workspace.lessonDecisions}
   />;
 
   if (activeNav === "Practice") return <StudentPractice

@@ -7,6 +7,7 @@ import { useSchool } from "../../lib/hooks/useSchool";
 import { isApiDataMode } from "../../lib/auth/mode";
 import {
   activeCourseProgress,
+  cancellationDecisionsForStudent,
   assignmentsForStudent,
   toStudentAssignmentView,
   creditBalance,
@@ -166,6 +167,7 @@ export default function useStudentWorkspace(account: Account) {
     lessons: studentId ? studentLessonsView(data, studentId) : [],
     assignments: studentId ? assignmentsForStudent(data, studentId).map((assignment) => toStudentAssignmentView(data, assignment)) : [],
     creditHours: studentId ? creditBalance(data, studentId) : 0,
+    decisions: studentId ? cancellationDecisionsForStudent(data, studentId) : [],
     transactions: studentId ? creditTransactionsView(data, studentId) : [],
     tutors: bookableTutors(data, studentId),
     course: (() => {
@@ -235,6 +237,8 @@ export default function useStudentWorkspace(account: Account) {
     state,
     hydrated,
     tutors: shared.tutors,
+    /** Decided cancellation requests on this student's lessons (no reviewer identity). */
+    lessonDecisions: shared.decisions,
     courseProgress: shared.course,
     getTutorSchedule,
     updateProfile,

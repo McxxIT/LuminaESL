@@ -285,6 +285,8 @@ export function createSeedSchool(now = new Date().toISOString()): SchoolData {
     // The demo library starts empty; staff add materials in the Library tab.
     libraryItems: {},
     lessonLibraryItems: {},
+    // Derived in demo mode from local requests; only API mode ships rows here.
+    lessonDecisions: {},
   };
 
   return { version: SCHOOL_SCHEMA_VERSION, seededAt: now, settings: defaultSchoolSettings(), collections };

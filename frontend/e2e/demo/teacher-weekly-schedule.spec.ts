@@ -76,7 +76,9 @@ test.describe("Teacher weekly schedule (demo mode)", () => {
     const inspector = await selectCell(page, tue, t2);
     await expect(inspector.locator('[data-testid="inspector-status"]')).toHaveText("CLOSED");
     const callout = inspector.locator('[data-testid="inspector-closure-approved"]');
-    await expect(callout).toContainText("Closed — approved by manager");
+    // The reviewer is named (this seed has the closure reviewed by the teacher account).
+    await expect(callout).toContainText(/Closed — approved by \S/);
+    await expect(callout).not.toContainText("approved by manager");
     await expect(callout.locator('[data-testid="inspector-closure-reason"]')).toHaveText("Doctor appointment");
     await expect(callout).toContainText("Approved");
     await expect(inspector.getByRole("button", { name: "Open slot" })).toBeVisible();
@@ -218,6 +220,7 @@ test.describe("Teacher weekly schedule (demo mode)", () => {
     await inspector.getByRole("button", { name: "Cancel lesson" }).click();
     const modal = page.locator(".student-modal");
     await expect(modal.locator("form#teacher-cancel-form")).toBeVisible();
+    await expect(modal.locator(".teacher-cancel-privacy-note")).toHaveText("The reason you pick is shown to the student and family once the school decides. Your comment stays with the school.");
     const send = page.locator('button[form="teacher-cancel-form"]');
     await expect(send).toBeDisabled();
     await modal.getByRole("button", { name: "Keep lesson" }).click();

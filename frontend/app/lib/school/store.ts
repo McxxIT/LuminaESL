@@ -41,6 +41,7 @@ export function createEmptySchool(): SchoolData {
       activity: {},
       libraryItems: {},
       lessonLibraryItems: {},
+      lessonDecisions: {},
     },
   };
 }

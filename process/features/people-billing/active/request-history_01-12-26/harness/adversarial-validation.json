@@ -1,0 +1,40 @@
+{
+  "task": "request-history: student lessonDecisions projection + staff Recently resolved panel",
+  "scenarios": [
+    {
+      "scenario": "Student reads teacher comment / attachment / reviewer via lessonDecisions",
+      "ruled_out": true,
+      "rationale": "fresh object from named fields; unit sentinel scan; smoke scan written (pending run)"
+    },
+    {
+      "scenario": "Student sees pending or slot-closure requests or another student's decisions",
+      "ruled_out": true,
+      "rationale": "explicit status equality, type check, lessonId must be in the student's own visibleLessonIds; unit tests"
+    },
+    {
+      "scenario": "D10 historic notes written under 'Note to teacher' exposed to students",
+      "ruled_out": true,
+      "rationale": "reviewNote omitted when reviewedAt is null or before 2026-12-01T09:52:55.882Z, compared as instants; backend + frontend tests"
+    },
+    {
+      "scenario": "Decision pulls reviewer into student users collection",
+      "ruled_out": true,
+      "rationale": "referencedUserIds unchanged; smoke asserts users id-set equality before/after (pending run)"
+    },
+    {
+      "scenario": "Direct-API free text in reason reaches students",
+      "ruled_out": false,
+      "rationale": "accepted residual: reason is free text up to 1000 chars; disclosed by the AC14 notice"
+    },
+    {
+      "scenario": "Paused/archived manager acts within the 15-minute access-token window",
+      "ruled_out": false,
+      "rationale": "pre-existing auth limitation, unchanged by this feature"
+    },
+    {
+      "scenario": "Student downloads evidence or lists requests",
+      "ruled_out": true,
+      "rationale": "GET /requests is staff-only; GET /uploads/:id/download returns 403 (existing smoke + new post-decision checks)"
+    }
+  ]
+}

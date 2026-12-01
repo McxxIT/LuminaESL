@@ -1,5 +1,6 @@
 import { get, list, query } from "./repositories";
-import type { Course, Lesson, LessonPlan, LibraryItem, SchoolData, SchoolRequest, SchoolRole, SchoolUser, StudentProfileRecord, TeacherProfileRecord } from "./types";
+import { STUDENT_VISIBLE_NOTE_SINCE } from "./types";
+import type { Course, Lesson, LessonDecision, LessonPlan, LibraryItem, SchoolData, SchoolRequest, SchoolRole, SchoolUser, StudentProfileRecord, TeacherProfileRecord } from "./types";
 
 /**
  * Read-only, scoped queries shared by every role. Screens use these through `useSchool`; services
@@ -83,6 +84,73 @@ export function pendingRequestsForUser(data: SchoolData, user: SchoolUser): Scho
   const teacherIds = new Set(teachersForUser(data, user).map((teacher) => teacher.id));
   return query(data, "requests", (request) => request.status === "pending" && teacherIds.has(request.teacherId))
     .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
+}
+
+/** `reviewedAt ?? requestedAt` as epoch ms (0 when unparseable), for ordering decisions. */
+export function requestDecidedTime(request: SchoolRequest): number {
+  const time = Date.parse(request.reviewedAt ?? request.requestedAt);
+  return Number.isFinite(time) ? time : 0;
+}
+
+/**
+ * Decided (approved or rejected) requests for the teachers this admin/manager oversees,
+ * newest decision first. Same scoping as `pendingRequestsForUser`; no time cutoff.
+ */
+export function resolvedRequestsForUser(data: SchoolData, user: SchoolUser): SchoolRequest[] {
+  if (user.role !== "admin" && user.role !== "manager") return [];
+  const teacherIds = new Set(teachersForUser(data, user).map((teacher) => teacher.id));
+  return query(
+    data,
+    "requests",
+    (request) => (request.status === "approved" || request.status === "rejected") && teacherIds.has(request.teacherId),
+  ).sort((a, b) => requestDecidedTime(b) - requestDecidedTime(a));
+}
+
+const NOTE_CUTOFF_MS = Date.parse(STUDENT_VISIBLE_NOTE_SINCE);
+
+/** True when a decision reviewed at `reviewedAt` may show its school note to a student. */
+export function noteVisibleToStudent(reviewedAt: string | undefined): boolean {
+  if (!reviewedAt) return false;
+  const time = Date.parse(reviewedAt);
+  return Number.isFinite(time) && time >= NOTE_CUTOFF_MS;
+}
+
+/**
+ * The student's decided lesson cancellations, newest first. Unions the server-built
+ * `lessonDecisions` collection (API mode) with a derivation from local requests (demo mode);
+ * the collection wins on a shared id. The derivation is an allow-list: it reads the
+ * dropdown `reason` only (never the teacher comment) and no reviewer identity.
+ */
+export function cancellationDecisionsForStudent(data: SchoolData, studentId: string): LessonDecision[] {
+  const decisions = new Map<string, LessonDecision>();
+  for (const request of list(data, "requests")) {
+    if (request.type !== "lesson-cancellation") continue;
+    const status = request.status;
+    if (status !== "approved" && status !== "rejected") continue;
+    if (!request.lessonId) continue;
+    const lesson = get(data, "lessons", request.lessonId);
+    if (!lesson || lesson.studentId !== studentId) continue;
+    const decision: LessonDecision = {
+      id: request.id,
+      lessonId: request.lessonId,
+      status: status === "approved" ? "approved" : "rejected",
+      decidedAt: request.reviewedAt ?? request.requestedAt,
+      reason: request.reason,
+    };
+    const note = request.reviewNote?.trim();
+    if (note && noteVisibleToStudent(request.reviewedAt)) decision.reviewNote = request.reviewNote;
+    decisions.set(decision.id, decision);
+  }
+  for (const decision of Object.values(data.collections.lessonDecisions ?? {})) {
+    const lesson = get(data, "lessons", decision.lessonId);
+    if (!lesson || lesson.studentId !== studentId) continue;
+    decisions.set(decision.id, decision);
+  }
+  const timeOf = (decision: LessonDecision) => {
+    const time = Date.parse(decision.decidedAt);
+    return Number.isFinite(time) ? time : 0;
+  };
+  return [...decisions.values()].sort((a, b) => timeOf(b) - timeOf(a));
 }
 
 export function requestsForTeacher(data: SchoolData, teacherId: string): SchoolRequest[] {

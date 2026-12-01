@@ -1,0 +1,59 @@
+{
+  "task": "request-history: student lessonDecisions projection + staff Recently resolved panel",
+  "commands": [
+    {
+      "command": "npm run test --workspace @lumina/backend",
+      "result": "PASS",
+      "notes": "16 files / 139 tests; lesson-decisions.test.ts sentinel scan, exact key set, exclusion matrix, cutoff before/at/after/null; contract.test.ts 19 keys + cutoff parity"
+    },
+    {
+      "command": "npm run test --workspace @lumina/frontend",
+      "result": "PASS",
+      "notes": "19 files / 142 tests; demo derivation never surfaces comment; demo==API shape; bootstrap compat; AC19 1000 rows = 299001 bytes < 409600"
+    },
+    {
+      "command": "npm run typecheck && npm run lint && npm run build && npm run build:bundle --workspace @lumina/backend && git diff --check",
+      "result": "PASS",
+      "notes": "all exit 0"
+    },
+    {
+      "command": "git diff --name-only e4f2a56 -- backend/src/routes/requests.ts backend/src/lib/credits.ts frontend/app/lib/scheduling.ts backend/src/db",
+      "result": "PASS",
+      "notes": "empty output; SCHOOL_SCHEMA_VERSION still 3; no new migration"
+    },
+    {
+      "command": "cd frontend && npx playwright test --config playwright.demo.config.ts e2e/demo/request-history.spec.ts e2e/demo/teacher-weekly-schedule.spec.ts e2e/demo/regression.spec.ts",
+      "result": "PASS",
+      "notes": "27/27; student detail/card/bell contain no manager name and no comment sentinel"
+    },
+    {
+      "command": "npm run smoke",
+      "result": "PENDING",
+      "notes": "DEFERRED: DB not confirmed local/throwaway. Written: per-role lessonDecisions shape, users id-set before/after, GET /requests 403, evidence download 403, pre-cutoff note omitted, deleted-lesson row"
+    },
+    {
+      "command": "npm run e2e (API leg: cancellation-refund, request-history, teacher-weekly-schedule)",
+      "result": "PENDING",
+      "notes": "DEFERRED: DB not confirmed. Specs typecheck and list."
+    }
+  ],
+  "manualChecks": [
+    {
+      "check": "390px screenshots of manager Recently resolved panel and student decision callout (demo)",
+      "result": "PASS",
+      "notes": "manager-resolved-390.png, student-decision-390.png in the task folder; no horizontal overflow"
+    },
+    {
+      "check": "Redacted student response sample (unit fixture output)",
+      "result": "PASS",
+      "notes": "{id:'req-1',lessonId:'lesson-own',status:'approved',decidedAt:'<iso>',reason:'Teacher illness',reviewNote:'We moved your lesson.'} - no other keys"
+    },
+    {
+      "check": "User review of this pack",
+      "result": "PENDING",
+      "notes": "required before finalize (mustStopBeforeFinalize)"
+    }
+  ],
+  "result": "partial - DB-free and demo gates pass; DB-backed smoke and API e2e pending user DB confirmation",
+  "rollback": "git revert the feature commit; or revert only backend/src/routes/school.ts + backend/src/lib/lesson-decisions.ts (frontend defaults the missing key to {})."
+}

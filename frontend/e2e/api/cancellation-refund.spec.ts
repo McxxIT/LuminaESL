@@ -116,8 +116,25 @@ test.describe("API mode cancellation and refund", () => {
     const downloadedEvidence = await downloadBytes(await downloadEvent);
     expect(downloadedEvidence.length).toBeGreaterThan(0);
 
+    // The cancellation note label says who sees it; the note lands in the history row.
+    const noteField = review.getByLabel("Note (shown to the teacher and the student)");
+    await expect(noteField).toBeVisible();
+    await noteField.fill(`Approved ${marker}`);
+
     await page.locator('button[form="manager-cancellation-form"]').click();
     await expectNotice(page, /Cancellation approved/i);
+
+    // Request history: the decision leaves the pending list and stays in "Recently resolved".
+    await expect(cancellations.locator(".admin-closure-row").filter({ hasText: marker })).toHaveCount(0);
+    const history = page.locator("section.panel.request-history-panel");
+    await expect(history.getByRole("heading", { name: "Recently resolved" })).toBeVisible();
+    const resolvedRow = history.locator(".request-history-row").filter({ hasText: `Approved ${marker}` });
+    await expect(resolvedRow).toHaveCount(1);
+    await expect(resolvedRow.locator(".request-history-badge")).toHaveText("Approved");
+    await expect(resolvedRow.locator(".request-history-badge")).toHaveAttribute("data-status", "approved");
+    await expect(resolvedRow).toContainText(/Approved by \S/);
+    // Newest decision first.
+    await expect(history.locator(".request-history-row").first()).toContainText(`Approved ${marker}`);
 
     const balanceRefunded = await creditBalance(adminToken, student.id);
     expect(balanceRefunded - balanceBooked).toBeCloseTo(1, 5);

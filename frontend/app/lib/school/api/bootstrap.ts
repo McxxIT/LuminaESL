@@ -41,6 +41,7 @@ const COLLECTION_KEYS = [
   "activity",
   "libraryItems",
   "lessonLibraryItems",
+  "lessonDecisions",
 ] as const satisfies readonly (keyof SchoolCollections)[];
 
 const SETTING_KEYS = [
@@ -108,6 +109,11 @@ export function parseSchoolData(value: unknown): SchoolData {
   }
   if (!isRecord(value.collections)) {
     throw new SchoolBootstrapError("School data has no collections.");
+  }
+  // `lessonDecisions` was added later: an older backend or cache simply has none yet.
+  // Only this key is defaulted; every other missing collection still fails below.
+  if (!("lessonDecisions" in value.collections)) {
+    value.collections.lessonDecisions = {};
   }
   for (const key of COLLECTION_KEYS) {
     if (!isRecord(value.collections[key])) {

@@ -1,9 +1,10 @@
 import { slotStartDate } from "../scheduling";
 import { isoDaysFromNow } from "../student";
-import { get, list, query } from "./repositories";
+import { get, query } from "./repositories";
 import {
   assignmentsForStudent,
   assignmentsForTeacher,
+  cancellationDecisionsForStudent,
   creditBalance,
   lessonPlanForLesson,
   lessonsForStudent,
@@ -11,6 +12,7 @@ import {
   lessonsForUser,
   pendingRequestsForUser,
   ratingsForLesson,
+  resolvedRequestsForUser,
   studentsForUser,
   teachersForUser,
 } from "./selectors";
@@ -60,6 +62,26 @@ function forManager(data: SchoolData, user: SchoolUser): SchoolNotification[] {
       ? { id: `req-${request.id}`, category: "approvals", icon: "check", title: "Slot closure to review", detail: `${teacher} · ${shortWhen(request.date, request.time)} · ${request.reason}`, nav: "Approvals", at: request.requestedAt }
       : { id: `req-${request.id}`, category: "approvals", icon: "check", title: "Cancellation to review", detail: `${teacher} · ${get(data, "lessons", request.lessonId)?.title ?? "Lesson"} · ${request.reason}`, nav: "Approvals", at: request.requestedAt });
   });
+  // Recent decisions on this team (last 7 days), so a decision does not vanish from the bell.
+  const decidedSince = Date.now() - 7 * 86_400_000;
+  resolvedRequestsForUser(data, user).forEach((request) => {
+    if (!request.reviewedAt) return;
+    const reviewedTime = Date.parse(request.reviewedAt);
+    if (!Number.isFinite(reviewedTime) || reviewedTime < decidedSince) return;
+    const approved = request.status === "approved";
+    const teacher = nameOf(data, request.teacherId, "A teacher");
+    const what = request.type === "slot-closure" ? `slot ${shortWhen(request.date, request.time)}` : get(data, "lessons", request.lessonId)?.title ?? "Lesson no longer exists";
+    const by = request.reviewedBy === user.id ? "you" : nameOf(data, request.reviewedBy, "Staff member");
+    items.push({
+      id: `decided-${request.id}`,
+      category: "approvals",
+      icon: approved ? "check" : "x",
+      title: `${request.type === "slot-closure" ? "Closure" : "Cancellation"} ${approved ? "approved" : "declined"}`,
+      detail: `${teacher} · ${what} · by ${by}`,
+      nav: "Approvals",
+      at: request.reviewedAt,
+    });
+  });
   studentsForUser(data, user).filter((student) => student.status === "active").forEach((student) => {
     const balance = creditBalance(data, student.id);
     if (balance < LOW_CREDIT_HOURS) items.push({ id: `credits-${student.id}-${balance.toFixed(2)}`, category: "credits", icon: "wallet", title: "Low credits", detail: `${student.name} has ${balance.toFixed(1)} credits left`, nav: "Students", at: new Date().toISOString() });
@@ -87,7 +109,7 @@ function forTeacher(data: SchoolData, user: SchoolUser): SchoolNotification[] {
   query(data, "requests", (request) => request.teacherId === user.id && request.status !== "pending" && Boolean(request.reviewedAt) && request.reviewedAt! >= since(7)).forEach((request) => {
     const approved = request.status === "approved";
     const what = request.type === "slot-closure" ? `slot ${shortWhen(request.date, request.time)}` : get(data, "lessons", request.lessonId)?.title ?? "lesson";
-    items.push({ id: `reviewed-${request.id}`, category: "requests", icon: approved ? "check" : "x", title: `${request.type === "slot-closure" ? "Closure" : "Cancellation"} ${approved ? "approved" : "declined"}`, detail: `${what}${request.reviewNote ? ` · "${request.reviewNote}"` : ""}`, nav: request.type === "slot-closure" ? "Booking slots" : "Lessons", at: request.reviewedAt! });
+    items.push({ id: `reviewed-${request.id}`, category: "requests", icon: approved ? "check" : "x", title: `${request.type === "slot-closure" ? "Closure" : "Cancellation"} ${approved ? "approved" : "declined"}`, detail: `${what}${request.reviewNote ? ` · "${request.reviewNote}"` : ""}${request.reviewedBy ? ` · by ${nameOf(data, request.reviewedBy, "Staff member")}` : ""}`, nav: request.type === "slot-closure" ? "Booking slots" : "Lessons", at: request.reviewedAt! });
   });
   assignmentsForTeacher(data, user.id).filter((assignment) => assignment.status === "submitted").forEach((assignment) => {
     items.push({ id: `hw-submitted-${assignment.id}`, category: "homework", icon: "book", title: "Homework to review", detail: `${nameOf(data, assignment.studentId)} · ${assignment.title}`, nav: "Students", at: assignment.submittedAt ?? assignment.createdAt });
@@ -110,8 +132,16 @@ function forStudent(data: SchoolData, user: SchoolUser): SchoolNotification[] {
   lessons.filter((lesson) => lesson.status === "completed" && lesson.attendance !== "no-show" && lesson.date >= isoDaysFromNow(-7) && !ratingsForLesson(data, lesson.id).some((rating) => rating.from === "student")).forEach((lesson) => {
     items.push({ id: `rate-${lesson.id}`, category: "feedback", icon: "star", title: "Rate your lesson", detail: `How was ${lesson.title} with ${nameOf(data, lesson.teacherId)}?`, nav: "Lessons", at: `${lesson.date}T${lesson.endTime}:00` });
   });
-  lessons.filter((lesson) => lesson.status === "cancelled" && lesson.date >= isoDaysFromNow(-1) && list(data, "requests").some((request) => request.type === "lesson-cancellation" && request.lessonId === lesson.id && request.status === "approved")).forEach((lesson) => {
-    items.push({ id: `cancelled-${lesson.id}`, category: "lessons", icon: "x", title: "Lesson cancelled by your teacher", detail: `${lesson.title} · ${shortWhen(lesson.date, lesson.time)} · credit returned`, nav: "Lessons", at: `${lesson.date}T${lesson.time}:00` });
+  // Decided cancellation requests on this student's lessons (last 7 days). No reviewer identity:
+  // the decision is always "your school".
+  const decisionSince = Date.now() - 7 * 86_400_000;
+  cancellationDecisionsForStudent(data, user.id).forEach((decision) => {
+    const decidedTime = Date.parse(decision.decidedAt);
+    if (!Number.isFinite(decidedTime) || decidedTime < decisionSince) return;
+    const lesson = get(data, "lessons", decision.lessonId);
+    if (!lesson) return;
+    const approved = decision.status === "approved";
+    items.push({ id: `decision-${decision.id}`, category: "lessons", icon: approved ? "x" : "calendar", title: approved ? "Cancellation approved" : "Cancellation declined", detail: `${lesson.title} · ${shortWhen(lesson.date, lesson.time)} · ${approved ? "your school cancelled this lesson" : "your lesson goes ahead"}`, nav: "Lessons", at: decision.decidedAt });
   });
   assignmentsForStudent(data, user.id).forEach((assignment) => {
     if (assignment.status === "assigned") items.push({ id: `hw-${assignment.id}`, category: "homework", icon: "book", title: "Homework to do", detail: `${assignment.title} · ${assignment.dueLabel}`, nav: "Assignments", at: assignment.createdAt });
@@ -256,6 +286,8 @@ export function activityNotification(entry: ActivityEntry, role: UserRole): Scho
 /** Derived ids that mirror a specific record, so activity rows for the same record do not repeat. */
 const DERIVED_TARGETS: [prefix: string, targetType: string][] = [
   ["reviewed-", "request"],
+  ["decided-", "request"],
+  ["decision-", "request"],
   ["req-", "request"],
   ["next-", "lesson"],
   ["booked-", "lesson"],

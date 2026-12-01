@@ -49,10 +49,10 @@ export default function TeacherSlotInspectorOpen({ cell, now, onOpenSlot, onRequ
 
   return <div className="teacher-week-inspector-body">
     {cell.status === "open" && !cell.rejected && <div className="lesson-callout"><Icon name="check" size={16} /><div><strong>Open for booking</strong><p>Students can book this 25-minute slot. Nothing booked yet.</p></div></div>}
-    {cell.rejected && <div className="lesson-callout warning"><Icon name="x" size={16} /><div><strong>Closure request declined</strong><p>{cell.closure?.reviewNote ?? cell.closure?.reason ?? "Your manager did not approve this closure."}</p></div></div>}
+    {cell.rejected && <div className="lesson-callout warning"><Icon name="x" size={16} /><div><strong>Declined by {cell.closure?.reviewedBy ?? "manager"}</strong><p>{cell.closure?.reviewNote ?? cell.closure?.reason ?? "Your manager did not approve this closure."}</p></div></div>}
     {cell.status === "closed" && (approved
       ? <div className="lesson-callout" data-testid="inspector-closure-approved"><Icon name="lock" size={16} /><div>
-        <strong>Closed — approved by manager</strong>
+        <strong>Closed — approved by {cell.closure?.reviewedBy ?? "manager"}</strong>
         <p data-testid="inspector-closure-reason">{cell.closure?.reason || "No reason provided"}</p>
         {cell.closure?.reviewedAt && <small>Approved {formatTimestamp(cell.closure.reviewedAt)}</small>}
       </div></div>

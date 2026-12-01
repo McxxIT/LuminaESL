@@ -1,0 +1,5 @@
+iteration	timestamp	gaps_found	fail_count	concern_count	applied	saturation_status	loop_status	notes
+0	2026-12-01	9	0	9	0	ACTIVE	baseline	PVL first pass Gate: CONDITIONAL (retry after a stalled validator); G1 student payload scan scope, G2 pre-release review notes (user chose hide), G3 bootstrap missing-key throw, G4 student touchpoints, G5 demo seed has resolved request, G6 build:bundle command, G7 AC19 evidence, G8 lesson-delete via db handle, G9 risk-pack artifacts
+1	2026-12-01	9	0	9	9	ACTIVE	CONTINUE	Supplement cycle 1 applied G1-G9 (G2 = user decision: hide pre-release review notes); re-validate from V1
+2	2026-12-01	0	0	0	0	SATURATED	HALTED_SUCCESS	Re-validation after cycle 1 returned Gate: PASS; 0 gaps
+evl-0	2026-12-02	0	0	1	0	ACTIVE	baseline	EVL confirmation (vc-tester): all DB-free + demo gates green (backend 139, frontend 142, demo 27/27, G-GUARD clean, risk validator clean); smoke + API e2e DEFERRED pending safe DB; LOW: smoke users id-set check cannot detect reviewedBy leak when reviewer is own manager

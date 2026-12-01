@@ -20,6 +20,7 @@ import {
   teacherProfiles,
   users,
 } from "../db/schema";
+import { studentLessonDecisions } from "../lib/lesson-decisions";
 import { adminIds } from "../lib/scope";
 import { lessonLibraryLinkRecord, libraryItemRecord } from "./library";
 
@@ -46,6 +47,7 @@ export const BOOTSTRAP_COLLECTION_KEYS = [
   "activity",
   "libraryItems",
   "lessonLibraryItems",
+  "lessonDecisions",
 ] as const;
 
 /** Settings keys, checked against `SchoolSettings` in `tests/contract.test.ts`. */
@@ -636,6 +638,12 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
           lessonLibraryItems: toRecord(
             visibleLessonLibraryRows.map(lessonLibraryLinkRecord),
           ),
+          // Student-only, allow-listed projection of decided lesson cancellations on the
+          // student's own lessons. Every other role gets an empty collection.
+          lessonDecisions:
+            actor.role === "student"
+              ? toRecord(studentLessonDecisions(requestRows, visibleLessonIds))
+              : {},
         },
       };
     },

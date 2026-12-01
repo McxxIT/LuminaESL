@@ -1,0 +1,30 @@
+{
+  "task": "request-history: student lessonDecisions projection + staff Recently resolved panel",
+  "snippets": [
+    {
+      "file": "backend/src/lib/lesson-decisions.ts",
+      "lines": "14",
+      "description": "STUDENT_VISIBLE_NOTE_SINCE = 2026-12-01T09:52:55.882Z (D10 cutoff)"
+    },
+    {
+      "file": "backend/src/lib/lesson-decisions.ts",
+      "lines": "52-78",
+      "description": "studentLessonDecisions allow-list: type === lesson-cancellation, explicit approved|rejected equality, lessonId in visibleLessonIds, fresh object from named fields, reviewNote only when reviewedAt >= cutoff; comment/attachmentId/reviewedBy/requestedBy/teacherId never read"
+    },
+    {
+      "file": "backend/src/routes/school.ts",
+      "lines": "BOOTSTRAP_COLLECTION_KEYS + lessonDecisions return key",
+      "description": "lessonDecisions: actor.role === 'student' ? toRecord(studentLessonDecisions(requestRows, visibleLessonIds)) : {}; referencedUserIds unchanged"
+    },
+    {
+      "file": "frontend/app/lib/school/selectors.ts",
+      "lines": "cancellationDecisionsForStudent",
+      "description": "demo derivation mirrors the allow-list (reason only, cutoff applied); union with lessonDecisions scoped by lesson.studentId"
+    },
+    {
+      "file": "frontend/app/lib/school/api/bootstrap.ts",
+      "lines": "parseSchoolData",
+      "description": "defaults ONLY a missing lessonDecisions to {} (old backend / cache compat); any other missing key still throws"
+    }
+  ]
+}

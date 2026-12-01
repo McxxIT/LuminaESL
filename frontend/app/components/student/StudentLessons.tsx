@@ -9,6 +9,7 @@ import type { RateLessonInput, ServiceCall } from "../../lib/school/services";
 import { buildDaySlots, canJoinLesson, findNextOpenSlot } from "../../lib/scheduling";
 import { downloadAttachmentFile } from "../../lib/school/attachment-download";
 import { downloadTextFile, formatLessonDate, formatLongDate, isoDaysFromNow, todayISO } from "../../lib/student";
+import type { LessonDecision } from "../../lib/school";
 import type { LessonLibraryMaterial, StudentLesson, TeacherLesson, TeacherSlotClosure, TeacherSlotOpening } from "../../lib/types";
 
 type TutorSchedule = { closedSlots: TeacherSlotClosure[]; openedSlots: TeacherSlotOpening[]; lessons: TeacherLesson[] };
@@ -26,7 +27,17 @@ type LessonsProps = {
   onRebookLesson: (id: string, date: string, time: string) => ServiceCall<StudentLesson>;
   onRateLesson: (id: string, input: RateLessonInput) => ServiceCall<unknown>;
   onNotice: (message: string) => void;
+  /** Decided cancellation requests on this student's lessons, newest first. */
+  decisions?: LessonDecision[];
 };
+
+/** Decisions are always attributed to the school, never to a named reviewer. */
+const SCHOOL_LABEL = "Your school";
+
+function formatDecisionDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "an unknown date" : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
 
 const tabs = [
   { key: "upcoming", label: "Upcoming" },
@@ -66,7 +77,13 @@ function formatSize(size: number) {
   return size > 1048576 ? `${(size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-export default function StudentLessons({ lessons, creditHours, tutors: bookableTutors, getTutorSchedule, onBookLesson, onRescheduleLesson, onCancelLesson, onRebookLesson, onRateLesson, onNotice }: LessonsProps) {
+export default function StudentLessons({ lessons, creditHours, tutors: bookableTutors, getTutorSchedule, onBookLesson, onRescheduleLesson, onCancelLesson, onRebookLesson, onRateLesson, onNotice, decisions = [] }: LessonsProps) {
+  const decisionsByLesson = useMemo(() => {
+    const map = new Map<string, LessonDecision[]>();
+    for (const decision of decisions) map.set(decision.lessonId, [...(map.get(decision.lessonId) ?? []), decision]);
+    return map;
+  }, [decisions]);
+
   async function downloadMaterial(item: LessonLibraryMaterial) {
     try {
       if (await downloadAttachmentFile({ id: item.attachmentId, name: item.fileName, storageKey: item.storageKey })) onNotice(`Downloaded ${item.fileName}.`);
@@ -289,7 +306,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
             <div className="lesson-date-block"><strong>{formatLessonDate(lesson.date)}</strong><span>{lesson.time}–{lesson.endTime}</span></div>
             <div className={`avatar avatar-${lesson.tutorColor}`}>{lesson.tutorInitials}</div>
             <div className="lesson-card-copy">
-              <div className="lesson-card-title"><strong>{lesson.title}</strong>{lesson.roomCode && <span className="lesson-room">{lesson.roomCode}</span>}</div>
+              <div className="lesson-card-title"><strong>{lesson.title}</strong>{lesson.roomCode && <span className="lesson-room">{lesson.roomCode}</span>}{lesson.status !== "cancelled" && decisionsByLesson.get(lesson.id)?.[0]?.status === "rejected" && <span className="student-decision-chip">Cancellation declined</span>}</div>
               <small>{lesson.tutor}</small>
               <div className="lesson-tags">{lesson.focus.map((focus) => <span key={focus}>{focus}</span>)}</div>
             </div>
@@ -364,6 +381,18 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
         {selectedLesson.corrections && selectedLesson.corrections.length > 0 && <div className="lesson-detail-section"><span className="eyebrow">TARGET CORRECTIONS</span><div className="correction-list">{selectedLesson.corrections.map((item) => <span key={item.from}><s>{item.from}</s> → <strong>{item.to}</strong></span>)}</div></div>}
       </>}
       {selectedLesson.status === "cancelled" && <div className="lesson-callout warning"><Icon name="clock" size={16} /><div><strong>Cancellation note</strong><p>{selectedLesson.cancelReason ?? "This lesson was cancelled."}</p></div></div>}
+      {(decisionsByLesson.get(selectedLesson.id) ?? []).length > 0 && <div className="lesson-detail-section student-decision-history" data-testid="student-lesson-decisions">
+        <span className="eyebrow">CANCELLATION REQUESTS</span>
+        {(decisionsByLesson.get(selectedLesson.id) ?? []).map((decision) => <div className={`lesson-callout ${decision.status === "approved" ? "" : "warning"}`} key={decision.id}>
+          <Icon name={decision.status === "approved" ? "check" : "x"} size={16} />
+          <div>
+            <strong>{SCHOOL_LABEL} {decision.status === "approved" ? "approved" : "declined"} this on {formatDecisionDate(decision.decidedAt)}</strong>
+            <p>Reason: {decision.reason}</p>
+            {decision.reviewNote && <p>Note: {decision.reviewNote}</p>}
+            {decision.status === "rejected" && selectedLesson.status !== "cancelled" && <p>Your lesson goes ahead as scheduled.</p>}
+          </div>
+        </div>)}
+      </div>}
     </StudentModal>}
 
     {bookingOpen && <StudentModal eyebrow="SCHEDULE A SESSION" title="Book a lesson" description="Pick a tutor, date, and one of the open 25-minute slots." onClose={() => setBookingOpen(false)}
