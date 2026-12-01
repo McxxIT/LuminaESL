@@ -19,6 +19,7 @@ BLUF: `frontend/app/page.tsx` + `layout.tsx` mount `frontend/app/components/Lumi
 ## Component folders (`frontend/app/components/`)
 
 - `admin/` (AdminManagers, AdminSettings), `manager/` (~14: Approvals, Curriculum, Schedule, Students, Teachers, Profile, forms, `useApprovals.ts`), `teacher/` (~9: Lessons, Students, BookingSlots, `useTeacherWorkspace.ts`), `student/` (~13: Lessons, Assignments, Billing, LessonRating, `useStudentWorkspace.ts`), `shared/Modal`.
+- Schedule (manager/admin, 01-12-26): `manager/ManagerSchedule.tsx` is now a per-teacher week grid (no "All teachers" mode): shared `shared/WeekToolbar.tsx` (extracted from the teacher screen), `teacher/TeacherWeekGrid.tsx` (new `openFootLabel` prop), `manager/ManagerSlotInspector.tsx` (side inspector holding every manager action), `manager/ManagerBookOnBehalfModal.tsx`, a cancelled-this-week list and a team summary strip. Fed by `teacherScheduleView(data, teacherId)`. The grid timezone label reads "Local time" (the store has no teacher timezone). Old `.schedule-item*`/`.schedule-week` CSS in `globals.css` is unused (cleanup candidate). Frontend only, no API change.
 - Top level: `LoginScreen.tsx`, `Icon.tsx`, `NotificationPanel.tsx`.
 - Conventions: role-prefixed PascalCase components, `useX.ts` hooks, `@/*` alias -> `frontend/`.
 

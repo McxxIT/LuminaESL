@@ -15,7 +15,7 @@ Last updated: 2026-11-29
 Attach this file first when the task involves testing, verification, or test debugging.
 
 **BLUF:** The backend has automated tests (vitest, 131 tests, 15 files, no DB needed). The frontend has a
-Vitest unit runner (87 tests, 14 files, no DB or browser) and a committed browser parity suite (`@playwright/test`, 39 tests: 33 API mode + 6 demo) run by
+Vitest unit runner (142 tests, 19 files, no DB or browser) and a committed browser parity suite (`@playwright/test`, API 50 + demo 31 tests) run by
 `npm run e2e`. `npm run smoke` is a separate hybrid per-domain API smoke (18 domains, 1071 checks). CI exists and is green
 (`.github/workflows/ci.yml`, four jobs: `static` ∥ `integration` ∥ `e2e` ∥ `images`; run #1 `46216925296` passed on
 29-11-26); authenticated business rules outside the parity suite are also verified by `npm run smoke` or by hand against
@@ -75,7 +75,7 @@ the browser in both data modes. There is no jest. CI runs all of it in four para
 | root | `npm run build:bundle --workspace @lumina/backend` | No | esbuild emits `dist/{index,migrate,bootstrap-admin}.mjs`; `node dist/index.mjs` boots the API on production dependencies |
 | backend | `npm run db:migrate:runtime` | Yes | Production-dependency migrator (`src/db/migrate.ts`); the container runs `dist/migrate.mjs` |
 | backend | `npm run admin:bootstrap -- <email> [name]` | Yes | First admin only; refuses when an admin exists; prints no token, link or password |
-| frontend | `npm run test --workspace @lumina/frontend` | No | `vitest run`: 14 files / 87 tests in `frontend/tests/` (node env, `@` alias, `helpers/{school,fixtures}.ts` build a seeded memory store); covers credits, bookings and rebook, approvals, homework, quality, notifications, permissions, library guards, upload validation, the manager team-edit rules (`people-edit-rules.test.ts`, `people-api-guard.test.ts`, `people-api-edit.test.ts`), and `credit-copy.test.ts` (guards "hours" wording in a fixed file list; extend it with new screens) |
+| frontend | `npm run test --workspace @lumina/frontend` | No | `vitest run`: 19 files / 142 tests in `frontend/tests/` (node env, `@` alias, `helpers/{school,fixtures}.ts` build a seeded memory store); covers credits, bookings and rebook, approvals, homework, quality, notifications, permissions, library guards, upload validation, the manager team-edit rules (`people-edit-rules.test.ts`, `people-api-guard.test.ts`, `people-api-edit.test.ts`), and `credit-copy.test.ts` (guards "hours" wording in a fixed file list; extend it with new screens) |
 | backend | `npm run typecheck --workspace @lumina/backend` | No | `tsc --noEmit` |
 | backend | `npm run lint --workspace @lumina/backend` | No | `eslint src tests scripts` |
 | frontend | `npm run typecheck --workspace @lumina/frontend` | No | |
@@ -151,7 +151,7 @@ assertions held. Docker is still not installed locally, so `docker compose up` h
 - Guards: never resets/pushes/truncates; refuses `NODE_ENV=production`, non-local DB hosts (unless `SMOKE_ALLOW_REMOTE=1`), and port 4000; restores settings in `finally`/SIGINT; archives its users. Fixture rows stay behind in the dev DB (backlog: `smoke-ci-and-fixtures_NOTE_18-11-26.md`).
 - Not in CI. Port 4100 must be free. Next 16 allows one dev server per project folder, so browser checks cannot run next to `npm run dev` (use a temporary frontend copy inside the repo root).
 
-## Parity Suite (`frontend/e2e`, 39 tests: 33 API + 6 demo)
+## Parity Suite (`frontend/e2e`, 81 tests: 50 API + 31 demo)
 
 - Command: `npm run e2e` (root alias) = `e2e:api` then `e2e:demo`. Needs local Postgres, the backend
   env file, and a seeded DB; ports 3000, 3100, and 4000 must be free (the API config reuses an
@@ -182,6 +182,7 @@ assertions held. Docker is still not installed locally, so `docker compose up` h
 | `e2e/api/manager-team-edits.spec.ts` | 3 | Manager edits and pauses/reactivates a team teacher, then a team student (locked Email with `email-locked-note`, `PATCH /users/:id` body carries only `["name"]`, status polled through the admin bootstrap); an admin changing an invited teacher's email sees the invite-result modal and the old link is dead. Fixtures via `apiPost('/users', adminToken, ...)`, `archiveUser` in `finally` |
 | `e2e/demo/regression.spec.ts` | 6 | Demo login with any password, local snapshot present, IndexedDB upload + byte-identical download, bell read state and mute survive reload, zero `/api/v1/` requests; an older local snapshot still gains the seeded `assignments`; Settings still resets the demo school and re-seeds `v1`; invitation links are ignored with no invite controls; a demo manager edits a team member with the Email locked and the admin-only note |
 
+| `e2e/api/manager-weekly-schedule.spec.ts`, `e2e/demo/manager-weekly-schedule.spec.ts` | api+demo | 01-12-26: manager/admin per-teacher week grid, slot inspector actions, book-on-behalf modal, cancelled list and team summary (AC1/2/4/5/8). Also teacher-weekly specs cover the shared WeekToolbar |**Known gap (01-12-26): the API e2e suite is not idempotent on the shared dev DB.** Killed or timed-out runs leave residue (open slots, booked lessons) and can drain Mia Chen's credits (restore via admin API `setCreditBalance`, seeded 12). Run `e2e:api` and `e2e:demo` separately and never let a tool timeout kill a run. At 01-12-26 `e2e:api` had 12 unattributed failures on the dev DB (2xx write not visible to next read; baseline not run): see `process/general-plans/backlog/manager-week-calendar-e2e-pending_NOTE_01-12-26.md` and `e2e-spec-residue-hardening_NOTE_01-12-26.md`.
 - Safety: the suite never migrates, seeds, resets, truncates, or pushes. `e2e/support/preconditions.ts`
   verifies `/health`, the seeded admin login, the four seeded accounts, and a non-empty lesson
   collection, then fails loudly with the command a human should run (probe: point `E2E_API_URL` at a

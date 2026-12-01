@@ -1,0 +1,7 @@
+iteration	timestamp	gaps_found	fail_count	concern_count	applied	saturation_status	loop_status	notes
+0	2026-12-01T21:00:00	8	0	3	0	ACTIVE	baseline	first-pass CONDITIONAL: 0 fails, 3 concerns, 5 structural validator failures
+1	2026-12-01T21:30:00	0	0	0	8	SATURATED	HALTED_SUCCESS	cycle 1 re-validate: Gate PASS; 8 supplement gaps verified resolved; 7 non-blocking observations carried as execute instructions E6-E12; report manager-week-calendar-pvl-iteration-001
+2	2026-12-01T21:20:00	0	0	0	0	SATURATED	HALTED_SUCCESS	EVL: all non-e2e gates pass; e2e known gap: port 3000 busy (user dev server PID 36980)
+3	2026-12-01T22:30:00	15	15	0	0	ACTIVE	CONTINUE	EVL e2e: API 21 pass/15 fail/14 skip, demo not run; likely drained student credits (env); manager-weekly-schedule API PASS; see manager-week-calendar-evl-iteration-001
+4	2026-12-01T23:30:00	12	12	0	0	ACTIVE	CONTINUE	EVL cycle 2: demo 31/31 pass; API 24 pass/12 fail after residue repair; manager-weekly+curriculum+cancellation pass on rerun; teacher-weekly:139 and request-history:67 unresolved; see manager-week-calendar-evl-iteration-002
+5	2026-12-02T00:00:00	12	12	0	0	PLATEAU	HALTED_USER_ACCEPTED	close-out: user accepted e2e:api gap (12 failures unattributed, baseline not run); demo 31/31 and manager-weekly api pass; backlog notes filed
