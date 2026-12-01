@@ -93,14 +93,17 @@ test.describe("API mode Curriculum Library", () => {
         "the Library tab shows the creator display name",
       ).toContainText(`by ${createdBody.createdByName}`);
 
-      // 2. Manager attaches it from the Schedule lesson dialog.
+      // 2. Manager attaches it from the Schedule inspector (teacher week grid).
       await nav(page, "Schedule");
-      const lessonButton = page.locator(".schedule-item.lesson").filter({ hasText: title });
-      for (let week = 0; week < 3 && !(await lessonButton.count()); week += 1) {
+      await page.locator('select[aria-label="Teacher"]').selectOption({ label: teacher.name });
+      const lessonCell = page.locator(`[data-testid="teacher-week-cell"][data-date="${date}"][data-time="${time}"]`);
+      for (let week = 0; week < 3 && !(await lessonCell.count()); week += 1) {
         await page.locator('button[aria-label="Next week"]').click();
       }
-      await lessonButton.first().click();
-      await page.locator('.modal-footer button:has-text("Materials")').click();
+      await expect(lessonCell).toHaveAttribute("data-status", "booked");
+      await lessonCell.click();
+      const inspector = page.getByTestId("manager-slot-inspector");
+      await inspector.locator('button:has-text("Materials")').click();
       const picker = page.locator("#library-picker-form");
       await expect(picker).toBeVisible();
       await picker.locator('select[aria-label="Library item"]').selectOption({ label: `${title} · E2E worksheets` });
@@ -110,9 +113,8 @@ test.describe("API mode Curriculum Library", () => {
       await expectNotice(page, /attached/i);
       await expect(picker.locator(".manager-mini-list")).toContainText(title);
       await page.locator('.modal-footer button:has-text("Done")').click();
-      await expect(page.getByTestId("manager-lesson-materials")).toContainText(title);
-      await page.keyboard.press("Escape");
       await expect(page.locator(".modal-backdrop")).toHaveCount(0);
+      await expect(inspector.getByTestId("manager-lesson-materials")).toContainText(title);
       await signOut(page);
 
       // 3. The student sees and downloads identical bytes.

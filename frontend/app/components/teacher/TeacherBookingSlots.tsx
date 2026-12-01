@@ -5,10 +5,11 @@ import Icon from "../Icon";
 import TeacherSlotInspector from "./TeacherSlotInspector";
 import TeacherUpcomingToday from "./TeacherUpcomingToday";
 import TeacherWeekGrid, { type SlotSelection } from "./TeacherWeekGrid";
+import WeekToolbar from "../shared/WeekToolbar";
 import type { CancelLessonRequestInput, CompleteLessonInput } from "./useTeacherWorkspace";
 import type { ServiceCall } from "../../lib/school/services";
 import { todayISO } from "../../lib/student";
-import { buildWeekSlots, deriveWeek, formatWeekRange, shiftWeek, weekDates, weekStartOf } from "../../lib/teacherWeek";
+import { buildWeekSlots, deriveWeek, shiftWeek, weekDates, weekStartOf } from "../../lib/teacherWeek";
 import type {
   TeacherLesson,
   TeacherSlotClosure,
@@ -97,15 +98,8 @@ export default function TeacherBookingSlots({ lessons, students, timezone, close
     <section className="teacher-week-page">
       <div className="teacher-week-split">
         <div className="panel teacher-week-panel">
-          <div className="teacher-week-toolbar">
-            <div className="teacher-slot-nav">
-              <button type="button" aria-label="Previous week" onClick={() => goToWeek(shiftWeek(weekStart, -1))}><Icon name="chevronLeft" size={15} /></button>
-              <button type="button" className="teacher-week-today" onClick={goToday}>Today</button>
-              <button type="button" aria-label="Next week" onClick={() => goToWeek(shiftWeek(weekStart, 1))}><Icon name="chevronRight" size={15} /></button>
-            </div>
-            <strong className="teacher-week-range-label" data-testid="week-range">{formatWeekRange(weekStart)}</strong>
-            <label className="teacher-slot-date"><Icon name="calendar" size={15} /><input type="date" value={jumpDate} onChange={(event) => jumpTo(event.target.value)} aria-label="Booking slot date" /></label>
-          </div>
+          <WeekToolbar weekStart={weekStart} jumpDate={jumpDate} onPrev={() => goToWeek(shiftWeek(weekStart, -1))} onNext={() => goToWeek(shiftWeek(weekStart, 1))}
+            onToday={goToday} onJump={jumpTo} dateAriaLabel="Booking slot date" />
           <TeacherWeekGrid week={week} selection={selection} timezone={timezone} now={now} onSelect={select} />
         </div>
 

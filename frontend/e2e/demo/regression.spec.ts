@@ -257,16 +257,23 @@ test.describe("Demo mode regression", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".modal-backdrop")).toHaveCount(0);
 
-    // A completed lesson offers no Materials action.
+    // A completed lesson offers no Materials action (checked in the Schedule inspector).
     await nav(page, "Schedule");
-    const completed = page.locator(".schedule-item.lesson.status-completed");
-    for (let week = 0; week < 3 && !(await completed.count()); week += 1) {
-      await page.locator('button[aria-label="Previous week"]').click();
+    const teacherSelect = page.locator('select[aria-label="Teacher"]');
+    const teacherNames = await teacherSelect.locator("option").allInnerTexts();
+    const completed = page.locator('[data-testid="teacher-week-cell"].kind-completed');
+    for (const name of teacherNames) {
+      await teacherSelect.selectOption({ label: name });
+      await page.locator("button.teacher-week-today").click();
+      for (let week = 0; week < 3 && !(await completed.count()); week += 1) {
+        await page.locator('button[aria-label="Previous week"]').click();
+      }
+      if (await completed.count()) break;
     }
     await completed.first().click();
-    await expect(page.locator(".modal-footer")).toBeVisible();
-    await expect(page.locator('.modal-footer button:has-text("Materials")')).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    const inspector = page.getByTestId("manager-slot-inspector");
+    await expect(inspector).toHaveAttribute("data-kind", "completed");
+    await expect(inspector.locator('button:has-text("Materials")')).toHaveCount(0);
     await expect(page.locator(".modal-backdrop")).toHaveCount(0);
     await demoSignOut();
 

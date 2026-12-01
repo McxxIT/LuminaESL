@@ -14,6 +14,8 @@ type WeekGridProps = {
   timezone: string;
   now: Date;
   onSelect: (selection: SlotSelection) => void;
+  /** Footer text of an open cell; defaults to the teacher wording. */
+  openFootLabel?: string;
 };
 
 export const kindLabels: Record<WeekCellKind, string> = {
@@ -35,7 +37,9 @@ function cellLabel(cell: WeekCell) {
   return `${dayLabel(cell.date)}, ${cell.time} to ${cell.endTime}, ${kindLabels[cell.kind]}${who}${cell.past ? ", past" : ""}`;
 }
 
-function CellBody({ cell, now }: { cell: WeekCell; now: Date }) {
+const DEFAULT_OPEN_FOOT = "Available - Click to manage";
+
+function CellBody({ cell, now, openFootLabel }: { cell: WeekCell; now: Date; openFootLabel: string }) {
   const lesson = cell.lesson;
   if (lesson && (cell.kind === "booked" || cell.kind === "next-class" || cell.kind === "live" || cell.kind === "completed")) {
     const badge = cell.kind === "completed" ? "DONE" : cell.kind === "next-class" ? "NEXT CLASS" : cell.kind === "live" ? "LIVE" : "BOOKED";
@@ -68,11 +72,11 @@ function CellBody({ cell, now }: { cell: WeekCell; now: Date }) {
   return <>
     <span className="teacher-week-open-title"><Icon name="plus" size={12} /> Open Slot</span>
     <small className="teacher-week-unit">{cell.rejected ? "Closure declined" : "1:1 · 25 min"}</small>
-    <small className="teacher-week-foot">Available - Click to manage</small>
+    <small className="teacher-week-foot">{openFootLabel}</small>
   </>;
 }
 
-export default function TeacherWeekGrid({ week, selection, timezone, now, onSelect }: WeekGridProps) {
+export default function TeacherWeekGrid({ week, selection, timezone, now, onSelect, openFootLabel = DEFAULT_OPEN_FOOT }: WeekGridProps) {
   const [focus, setFocus] = useState<{ day: number; row: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const latest = useRef({ week, now });
@@ -152,7 +156,7 @@ export default function TeacherWeekGrid({ week, selection, timezone, now, onSele
               onClick={() => { setFocus({ day: dayIndex, row }); onSelect({ date: cell.date, time: cell.time }); }}
               onKeyDown={(event) => moveFocus(event, dayIndex, row)}>
               {selected && <span className="teacher-week-select-pill">SELECT</span>}
-              <CellBody cell={cell} now={now} />
+              <CellBody cell={cell} now={now} openFootLabel={openFootLabel} />
             </div>;
           })}
         </div>)}
