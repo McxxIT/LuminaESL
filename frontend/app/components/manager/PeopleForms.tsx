@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import Icon from "../Icon";
+import { PasswordInput } from "../shared/PasswordInput";
 import Modal from "../shared/Modal";
 import Spinner from "../shared/Spinner";
 import { teacherLevelOptions } from "../../lib/data";
@@ -233,8 +234,8 @@ export function ResetPasswordModal({ person, onSubmit, onClose }: { person: Scho
       if (password !== confirm) return { ok: false, error: "The passwords do not match." };
       return onSubmit(password);
     }}>
-    <label>New password<input type="password" name="new-password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} maxLength={128} autoFocus /><small>At least 10 characters. Share it with them privately.</small></label>
-    <label>Confirm new password<input type="password" name="confirm-password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} maxLength={128} /></label>
+    <label>New password<PasswordInput name="new-password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} maxLength={128} autoFocus /><small>At least 10 characters. Share it with them privately.</small></label>
+    <label>Confirm new password<PasswordInput name="confirm-password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} maxLength={128} /></label>
     <div className="lesson-callout warning full-field"><Icon name="lock" size={16} /><div>
       <strong>Their old password stops working right away</strong>
       <p>Devices where they are already signed in lose access within 15 minutes, when their current session expires. They then sign in with the new password.</p>

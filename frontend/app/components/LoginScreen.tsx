@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Icon from "./Icon";
+import { PasswordInput } from "./shared/PasswordInput";
 import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
 import { isDemoMode } from "../lib/auth/mode";
@@ -51,7 +52,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (account: Account) =
     <div className="auth-heading"><p className="eyebrow">WELCOME BACK</p><h1>Sign in to your workspace</h1><p>Manage lessons, students, and progress in one focused place.</p></div>
     <form className="auth-form" onSubmit={submit}>
       <label>Email address<input type="email" placeholder="you@lumina.school" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-      <label>Password<input type="password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+      <label>Password<PasswordInput placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
       <div className="auth-options"><label className="checkbox-label"><input type="checkbox" /> Remember me</label><button type="button" className="text-button" onClick={() => setError("Password reset instructions will be sent to your registered email.")}>Forgot password?</button></div>
       {error && <p className="auth-error" role="alert">{error}</p>}
       <button type="submit" className="primary-button auth-submit" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? <><Spinner />Signing in…</> : <>Sign in <Icon name="arrow" size={16} /></>}</button>

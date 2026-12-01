@@ -1820,3 +1820,10 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 1.8s; } }
 [aria-busy="true"] { cursor: progress; }
 .primary-button[aria-busy="true"], .secondary-button[aria-busy="true"], .danger-button[aria-busy="true"], .cancel-button[aria-busy="true"] { cursor: progress; opacity: .72; }
+
+/* Password show/hide toggle (shared/PasswordInput.tsx). [type] lifts specificity over form input rules. */
+.password-field { display: block; position: relative; width: 100%; }
+.password-field input[type] { padding-right: 58px; width: 100%; }
+.password-toggle { background: transparent; border: 0; border-radius: 4px; color: #4f46e5; cursor: pointer; font-size: 11px; font-weight: 600; padding: 4px 8px; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.password-toggle:hover { background: #eef2ff; }
+.password-toggle:focus-visible { box-shadow: 0 0 0 3px rgba(79,70,229,.25); outline: 0; }

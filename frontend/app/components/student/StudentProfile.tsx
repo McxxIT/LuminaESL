@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import { PasswordInput } from "../shared/PasswordInput";
 import type { BookableTutor } from "./useStudentWorkspace";
 import type { Account, StudentProfile } from "../../lib/types";
 
@@ -118,9 +119,9 @@ export default function StudentProfile({ account, profile, tutor, onSaveProfile,
         <section className="panel student-panel">
           <div className="panel-header"><div><h2>Password & security</h2><p>Use a strong password you do not reuse elsewhere</p></div><span className="metric-icon green"><Icon name="shield" /></span></div>
           <form className="student-form-grid" onSubmit={updatePassword}>
-            <label className="full-field">Current password<input type="password" value={passwords.current} onChange={(event) => setPasswords({ ...passwords, current: event.target.value })} autoComplete="current-password" /></label>
-            <label>New password<input type="password" value={passwords.next} onChange={(event) => setPasswords({ ...passwords, next: event.target.value })} autoComplete="new-password" placeholder="At least 8 characters" /></label>
-            <label>Confirm new password<input type="password" value={passwords.confirm} onChange={(event) => setPasswords({ ...passwords, confirm: event.target.value })} autoComplete="new-password" /></label>
+            <label className="full-field">Current password<PasswordInput value={passwords.current} onChange={(event) => setPasswords({ ...passwords, current: event.target.value })} autoComplete="current-password" /></label>
+            <label>New password<PasswordInput value={passwords.next} onChange={(event) => setPasswords({ ...passwords, next: event.target.value })} autoComplete="new-password" placeholder="At least 8 characters" /></label>
+            <label>Confirm new password<PasswordInput value={passwords.confirm} onChange={(event) => setPasswords({ ...passwords, confirm: event.target.value })} autoComplete="new-password" /></label>
             <div className="full-field student-form-actions"><button type="submit" className="secondary-button"><Icon name="lock" size={15} /> Update password</button></div>
           </form>
         </section>

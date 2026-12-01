@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Icon from "./Icon";
+import { PasswordInput } from "./shared/PasswordInput";
 import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
 import { setPasswordWithToken } from "../lib/api/auth";
@@ -65,8 +66,8 @@ export default function SetPasswordScreen({ token, onDone }: { token: string; on
       <>
         <div className="auth-heading"><p className="eyebrow">WELCOME</p><h1>Set your password</h1><p>Choose a password with {MIN_LENGTH} to {MAX_LENGTH} characters to activate your account.</p></div>
         <form className="auth-form" onSubmit={submit} data-testid="set-password-form">
-          <label>New password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-          <label>Confirm password<input type="password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} required /></label>
+          <label>New password<PasswordInput autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          <label>Confirm password<PasswordInput autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} required /></label>
           {error && <p className="auth-error" role="alert" data-testid="set-password-error">{error}</p>}
           <button type="submit" className="primary-button auth-submit" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? <><Spinner />Saving…</> : <>Set password <Icon name="arrow" size={16} /></>}</button>
         </form>

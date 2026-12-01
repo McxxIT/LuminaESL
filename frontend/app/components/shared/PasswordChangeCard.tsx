@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import { PasswordInput } from "./PasswordInput";
 import Spinner from "./Spinner";
 import { changePassword } from "../../lib/api/auth";
 import { ApiError } from "../../lib/api/client";
@@ -68,9 +69,9 @@ function PasswordChangeForm({ onNotice }: { onNotice: (message: string) => void 
   return <section className="panel student-panel student-settings-card" data-testid="password-change-card">
     <div className="panel-header"><div><h2>Password</h2><p>Change the password you use to sign in</p></div></div>
     <form className="student-form-grid" style={{ padding: "16px 20px" }} onSubmit={submit} noValidate aria-label="Change password">
-      <label className="full-field">Current password<input type="password" name="current-password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} maxLength={MAX_LENGTH} /></label>
-      <label>New password<input type="password" name="new-password" autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} maxLength={MAX_LENGTH} /><small>At least {MIN_LENGTH} characters.</small></label>
-      <label>Confirm new password<input type="password" name="confirm-password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} maxLength={MAX_LENGTH} /></label>
+      <label className="full-field">Current password<PasswordInput name="current-password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} maxLength={MAX_LENGTH} /></label>
+      <label>New password<PasswordInput name="new-password" autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} maxLength={MAX_LENGTH} /><small>At least {MIN_LENGTH} characters.</small></label>
+      <label>Confirm new password<PasswordInput name="confirm-password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} maxLength={MAX_LENGTH} /></label>
       {error && <p className="form-error full-field" role="alert"><Icon name="x" size={14} /> {error}</p>}
       <p className="student-form-note full-field" style={{ margin: 0 }}>You stay signed in here. Other devices are signed out within 15 minutes.</p>
       <div className="full-field"><button type="submit" className="primary-button" disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : <><Icon name="lock" size={15} /> Change password</>}</button></div>
