@@ -25,11 +25,16 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
 
   if (activeNav === "Booking slots") return <TeacherBookingSlots
     lessons={state.lessons}
+    students={state.students}
+    timezone={state.profile.timezone}
     closedSlots={state.closedSlots}
     openedSlots={state.openedSlots}
     onRequestSlotClosure={workspace.requestSlotClosure}
     onCancelSlotClosureRequest={workspace.cancelSlotClosureRequest}
     onOpenSlot={workspace.openSlot}
+    onCompleteLesson={workspace.completeLesson}
+    onRequestLessonCancellation={workspace.requestLessonCancellation}
+    onWithdrawLessonCancellationRequest={workspace.withdrawLessonCancellationRequest}
     onNavigate={onNavigate}
     onNotice={onNotice}
   />;

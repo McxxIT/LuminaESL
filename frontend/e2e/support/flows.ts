@@ -91,16 +91,17 @@ export async function openTeacherSlot(
   await dateInput.fill(date);
   await dateInput.blur();
 
-  const closedRows = page.locator(".teacher-slot-row.status-closed");
-  await expect(closedRows.first()).toBeVisible();
-  const row = closedRows.last();
+  const cell = page
+    .locator(`[data-testid="teacher-week-cell"][data-date="${date}"][data-status="closed"][data-past="false"]`)
+    .last();
+  await expect(cell).toBeVisible();
+  await cell.click();
 
-  const time = (await row.locator(".teacher-slot-time strong").innerText()).trim();
-  const endTime = (await row.locator(".teacher-slot-time span").innerText())
-    .replace(/^to\s+/i, "")
-    .trim();
+  const inspector = page.locator('[data-testid="slot-inspector"]');
+  const time = (await inspector.locator('[data-testid="inspector-start"]').innerText()).trim();
+  const endTime = (await inspector.locator('[data-testid="inspector-end"]').innerText()).trim();
 
-  await row.locator('button:has-text("Open slot")').click();
+  await inspector.getByRole("button", { name: "Open slot", exact: true }).click();
   await expectNotice(page, /opened for bookings/i);
   return { time, endTime };
 }
