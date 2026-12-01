@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
+import Spinner from "./shared/Spinner";
 import LoginScreen from "./LoginScreen";
 import SetPasswordScreen from "./SetPasswordScreen";
 import ManagerWorkspace from "./manager/ManagerWorkspace";
@@ -35,6 +36,7 @@ export default function LuminaApp() {
   const [studentCredits, setStudentCredits] = useState(24);
   const [openPopover, setOpenPopover] = useState<"notifications" | null>(null);
   const [modal, setModal] = useState<ModalName>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const { user: authUser } = useAuth();
   const apiData = isApiDataMode();
   const authEmail = authUser?.email ?? null;
@@ -178,6 +180,7 @@ export default function LuminaApp() {
   }
 
   function logout() {
+    if (signingOut) return;
     const finish = () => {
       setAccount(null);
       setActiveNav("Overview");
@@ -185,6 +188,7 @@ export default function LuminaApp() {
       window.localStorage.removeItem("lumina-account");
       setOpenPopover(null);
       setModal(null);
+      setSigningOut(false);
       if (apiData) {
         clearSchoolSnapshot();
         setSchoolStatus("idle");
@@ -196,6 +200,7 @@ export default function LuminaApp() {
       finish();
       return;
     }
+    setSigningOut(true);
     void signOut().finally(finish);
   }
 
@@ -235,7 +240,7 @@ export default function LuminaApp() {
     if (schoolStatus === "error") return <main className="auth-shell"><section className="auth-card">
       <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
       <div className="auth-heading"><p className="eyebrow">CONNECTION LOST</p><h1>Could not load your school</h1><p>The Lumina API did not return your school data. Check that the backend is running, then try again.</p></div>
-      <div className="auth-form"><button type="button" className="primary-button" onClick={() => { setSchoolStatus("loading"); setSchoolAttempt((attempt) => attempt + 1); }}>Try again</button><button type="button" className="cancel-button" onClick={logout}>Log out</button></div>
+      <div className="auth-form"><button type="button" className="primary-button" onClick={() => { setSchoolStatus("loading"); setSchoolAttempt((attempt) => attempt + 1); }}>Try again</button><button type="button" className="cancel-button" onClick={logout} disabled={signingOut} aria-busy={signingOut || undefined}>{signingOut ? <><Spinner />Logging out…</> : "Log out"}</button></div>
     </section></main>;
     return <main className="auth-shell"><section className="auth-card">
       <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
@@ -293,7 +298,7 @@ export default function LuminaApp() {
     {modal && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(null); }}>
       <section className="general-modal" role="dialog" aria-modal="true">
         {modal === "help" && <><div className="modal-header"><div><p className="eyebrow">SUPPORT</p><h2>Help center</h2><p>Find a quick answer or contact the Lumina team.</p></div><button type="button" className="icon-button bordered" aria-label="Close help dialog" onClick={() => setModal(null)}><Icon name="x" /></button></div><div className="help-options"><button type="button" onClick={() => { setModal(null); showNotice("Getting started guide opened."); }}>Getting started <Icon name="arrow" size={14} /></button><button type="button" onClick={() => { setModal(null); showNotice("Support request form opened."); }}>Contact support <Icon name="arrow" size={14} /></button><button type="button" onClick={() => { setModal(null); navigate("Settings"); }}>Preferences <Icon name="arrow" size={14} /></button></div></>}
-        {modal === "logout" && <><div className="modal-header"><div><p className="eyebrow">SIGN OUT</p><h2>Log out of Lumina?</h2><p>You can sign back in at any time with your account.</p></div><button type="button" className="icon-button bordered" aria-label="Close logout dialog" onClick={() => setModal(null)}><Icon name="x" /></button></div><div className="modal-footer"><button type="button" className="cancel-button" onClick={() => setModal(null)}>Stay signed in</button><button type="button" className="danger-button" onClick={logout}>Log out</button></div></>}
+        {modal === "logout" && <><div className="modal-header"><div><p className="eyebrow">SIGN OUT</p><h2>Log out of Lumina?</h2><p>You can sign back in at any time with your account.</p></div><button type="button" className="icon-button bordered" aria-label="Close logout dialog" onClick={() => setModal(null)} disabled={signingOut}><Icon name="x" /></button></div><div className="modal-footer"><button type="button" className="cancel-button" onClick={() => setModal(null)} disabled={signingOut}>Stay signed in</button><button type="button" className="danger-button" onClick={logout} disabled={signingOut} aria-busy={signingOut || undefined}>{signingOut ? <><Spinner />Logging out…</> : "Log out"}</button></div></>}
       </section>
     </div>}
   </div>;

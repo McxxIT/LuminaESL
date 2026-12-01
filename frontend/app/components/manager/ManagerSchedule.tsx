@@ -3,6 +3,8 @@
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import Modal from "../shared/Modal";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import { PlanPickerModal } from "./CurriculumForms";
 import { LibraryPickerModal } from "./LibraryForms";
 import { AbsenceModal } from "./PeopleForms";
@@ -58,6 +60,7 @@ function BookOnBehalfModal({ user, initial, teachers, onBooked, onClose }: {
   const [title, setTitle] = useState(teacherFocusOptions[0]);
   const [studentId, setStudentId] = useState("");
   const [error, setError] = useState("");
+  const [booking, setBooking] = useState(false);
 
   const select = useCallback((data: SchoolData) => {
     const students = studentsForUser(data, user).filter((student) => student.status === "active").map((student) => ({
@@ -73,16 +76,23 @@ function BookOnBehalfModal({ user, initial, teachers, onBooked, onClose }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (booking) return;
     if (!chosenStudent) return setError("No active students on your team.");
     if (!chosenTime) return setError("Choose a day with an open slot.");
-    const result = await bookLessonOnBehalf(user.id, { teacherId, studentId: chosenStudent.student.id, date, time: chosenTime, title, focus: [title.split(" ")[0], "Tutoring"] });
-    if (!result.ok) return setError(result.error);
-    onBooked(`${title} booked for ${chosenStudent.student.name} with ${teachers.find((teacher) => teacher.id === teacherId)?.name} on ${formatLessonDate(date)} at ${chosenTime}.`);
-    onClose();
+    setBooking(true);
+    setError("");
+    try {
+      const result = await bookLessonOnBehalf(user.id, { teacherId, studentId: chosenStudent.student.id, date, time: chosenTime, title, focus: [title.split(" ")[0], "Tutoring"] });
+      if (!result.ok) return setError(result.error);
+      onBooked(`${title} booked for ${chosenStudent.student.name} with ${teachers.find((teacher) => teacher.id === teacherId)?.name} on ${formatLessonDate(date)} at ${chosenTime}.`);
+      onClose();
+    } finally {
+      setBooking(false);
+    }
   }
 
   return <Modal eyebrow="BOOK ON BEHALF" title="Book a lesson for a student" description="Uses the student's credits and attaches the next plan from their course." onClose={onClose}
-    footer={<><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" form="book-behalf-form" className="primary-button" disabled={!chosenTime || !chosenStudent}><Icon name="calendarAdd" size={14} /> Book lesson</button></>}>
+    footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={booking}>Cancel</button><button type="submit" form="book-behalf-form" className="primary-button" disabled={!chosenTime || !chosenStudent || booking} aria-busy={booking || undefined}>{booking ? <><Spinner />Booking…</> : <><Icon name="calendarAdd" size={14} /> Book lesson</>}</button></>}>
     <form id="book-behalf-form" className="student-form-grid" onSubmit={submit} noValidate>
       <label>Teacher<select value={teacherId} onChange={(event) => setTeacherId(event.target.value)}>{teachers.filter((teacher) => teacher.status === "active").map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></label>
       <label>Student<select value={chosenStudent?.student.id ?? ""} onChange={(event) => setStudentId(event.target.value)}>
@@ -193,10 +203,10 @@ export default function ManagerSchedule({ user, onNotice }: { user: SchoolUser; 
       {extras.materials.length > 0 && <div className="lesson-detail-section" data-testid="manager-lesson-materials"><span className="eyebrow">LIBRARY MATERIALS</span>
         <div className="manager-mini-list">
           {extras.materials.map((item) => <div key={item.id}><strong>{item.title}<small className="manager-plan-line">{item.category}{item.status === "archived" ? " · archived" : ""}</small></strong>
-            {extras.canAttachLibrary && <button type="button" className="secondary-button compact-button" aria-label={`Remove ${item.title}`} onClick={async () => {
+            {extras.canAttachLibrary && <AsyncButton className="secondary-button compact-button" pendingLabel="Removing…" aria-label={`Remove ${item.title}`} onAction={async () => {
               const result = await detachLibraryItem(user.id, dialog.item.lesson.id, item.id);
               onNotice(result.ok ? `${item.title} removed from the lesson.` : result.error);
-            }}>Remove</button>}
+            }}>Remove</AsyncButton>}
           </div>)}
         </div>
       </div>}

@@ -70,6 +70,7 @@ export default function ManagerTeachers({ user, onNotice }: { user: SchoolUser; 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [inviteResult, setInviteResult] = useState<InviteResult>(null);
+  const [moving, setMoving] = useState(false);
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -111,8 +112,14 @@ export default function ManagerTeachers({ user, onNotice }: { user: SchoolUser; 
   }
 
   async function moveTeacher(row: TeacherRow, managerId: string) {
-    const result = await assignTeacherToManager(user.id, row.teacher.id, managerId || null);
-    onNotice(result.ok ? `${row.teacher.name} now reports to ${managers.find((manager) => manager.id === managerId)?.name ?? "no manager"}${result.value.studentsMoved ? ` (${result.value.studentsMoved} student${result.value.studentsMoved === 1 ? "" : "s"} moved too)` : ""}.` : result.error);
+    if (moving) return;
+    setMoving(true);
+    try {
+      const result = await assignTeacherToManager(user.id, row.teacher.id, managerId || null);
+      onNotice(result.ok ? `${row.teacher.name} now reports to ${managers.find((manager) => manager.id === managerId)?.name ?? "no manager"}${result.value.studentsMoved ? ` (${result.value.studentsMoved} student${result.value.studentsMoved === 1 ? "" : "s"} moved too)` : ""}.` : result.error);
+    } finally {
+      setMoving(false);
+    }
   }
 
   return <div className="role-workspace">
@@ -175,7 +182,7 @@ export default function ManagerTeachers({ user, onNotice }: { user: SchoolUser; 
       </div>
       {isAdmin && <div className="lesson-detail-section">
         <span className="eyebrow">MANAGER</span>
-        <label className="student-select manager-inline-select"><Icon name="shield" size={15} /><select value={selected.managerId ?? ""} onChange={(event) => moveTeacher(selected, event.target.value)} aria-label="Manager">
+        <label className="student-select manager-inline-select"><Icon name="shield" size={15} /><select value={selected.managerId ?? ""} onChange={(event) => moveTeacher(selected, event.target.value)} aria-label="Manager" disabled={moving} aria-busy={moving || undefined}>
           {managers.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
           <option value="">No manager</option>
         </select></label>

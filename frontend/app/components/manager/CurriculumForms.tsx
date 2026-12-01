@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import Modal from "../shared/Modal";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import { teacherLevelOptions } from "../../lib/data";
 import type { AttachmentMeta, LessonPlan, LessonPlanSection } from "../../lib/school";
 import { DEFAULT_PLAN_SECTIONS, type ServiceCall, type ServiceResult } from "../../lib/school/services";
@@ -16,15 +18,23 @@ export function CourseFormModal({ initial, onSubmit, onClose }: {
 }) {
   const [form, setForm] = useState<CourseFormValues>(initial ?? { title: "", level: "B1 Intermediate", summary: "", objectives: "" });
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = await onSubmit(form);
-    if (result.ok) onClose();
-    else setError(result.error);
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await onSubmit(form);
+      if (result.ok) onClose();
+      else setError(result.error);
+    } finally {
+      setSaving(false);
+    }
   }
   const levels = Array.from(new Set(["All levels", "A2-C1", ...teacherLevelOptions, form.level]));
   return <Modal eyebrow={initial ? "EDIT COURSE" : "NEW COURSE"} title={initial ? `Edit ${initial.title}` : "Create a course"} description={initial ? undefined : "Courses start as drafts. Add units and lesson plans, then publish."} onClose={onClose}
-    footer={<><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" form="course-form" className="primary-button">{initial ? "Save changes" : "Create course"}</button></>}>
+    footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" form="course-form" className="primary-button" disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />{initial ? "Saving…" : "Creating…"}</> : initial ? "Save changes" : "Create course"}</button></>}>
     <form id="course-form" className="student-form-grid" onSubmit={submit} noValidate>
       <label className="full-field">Title<input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="e.g. Travel English essentials" autoFocus /></label>
       <label className="full-field">Level<select value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })}>{levels.map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
@@ -54,7 +64,7 @@ export function LessonPlanModal({ unitTitle, plan, files, readOnly = false, onSa
   onSave: (values: { title: string; focus: string; summary: string; sections: LessonPlanSection[] }) => ServiceCall<LessonPlan>;
   onUpload: (planId: string, file: File) => Promise<ServiceResult<unknown>>;
   onRemoveFile: (planId: string, attachmentId: string) => ServiceCall<unknown>;
-  onDownload: (file: AttachmentMeta) => void;
+  onDownload: (file: AttachmentMeta) => void | Promise<void>;
   onClose: () => void;
 }) {
   const [savedPlanId, setSavedPlanId] = useState(plan?.id);
@@ -67,18 +77,39 @@ export function LessonPlanModal({ unitTitle, plan, files, readOnly = false, onSa
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [removingFileId, setRemovingFileId] = useState<string | null>(null);
 
   async function save(closeAfter: boolean) {
-    const result = await onSave({ title, focus, summary, sections: sections.map((section) => ({ heading: section.heading, items: section.items.split("\n") })) });
-    if (!result.ok) {
-      setError(result.error);
-      return false;
-    }
+    if (saving) return false;
+    setSaving(true);
     setError("");
-    setSavedPlanId(result.value.id);
-    if (closeAfter) onClose();
-    else setNotice("Saved. You can now attach files.");
-    return true;
+    setNotice("");
+    try {
+      const result = await onSave({ title, focus, summary, sections: sections.map((section) => ({ heading: section.heading, items: section.items.split("\n") })) });
+      if (!result.ok) {
+        setError(result.error);
+        return false;
+      }
+      setSavedPlanId(result.value.id);
+      if (closeAfter) onClose();
+      else setNotice("Saved. You can now attach files.");
+      return true;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeFile(attachmentId: string) {
+    if (!savedPlanId || removingFileId) return;
+    setRemovingFileId(attachmentId);
+    setError("");
+    try {
+      const result = await onRemoveFile(savedPlanId, attachmentId);
+      if (!result.ok) setError(result.error);
+    } finally {
+      setRemovingFileId(null);
+    }
   }
 
   async function upload(fileList: FileList | null) {
@@ -98,7 +129,7 @@ export function LessonPlanModal({ unitTitle, plan, files, readOnly = false, onSa
   }
 
   return <Modal eyebrow={`LESSON PLAN · ${unitTitle.toUpperCase()}`} title={readOnly ? plan?.title ?? "Lesson plan" : plan ? `Edit ${plan.title}` : "New lesson plan"} description={readOnly ? "View only. Duplicate the course to make your own editable version." : "Every plan is one 25-minute lesson. Teachers download it; students see the summary before class."} onClose={onClose} size="wide"
-    footer={<><button type="button" className="cancel-button" onClick={onClose}>Close</button>{!readOnly && <button type="button" className="primary-button" onClick={() => save(true)}><Icon name="save" size={14} /> Save plan</button>}</>}>
+    footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={saving}>Close</button>{!readOnly && <button type="button" className="primary-button" onClick={() => void save(true)} disabled={saving || uploading} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : <><Icon name="save" size={14} /> Save plan</>}</button>}</>}>
     <fieldset className="plan-fieldset" disabled={readOnly}>
     <div className="student-form-grid">
       <label className="full-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Ordering food and drinks" autoFocus /></label>
@@ -120,13 +151,13 @@ export function LessonPlanModal({ unitTitle, plan, files, readOnly = false, onSa
     </fieldset>
 
     <div className="plan-files">
-      {!readOnly && !savedPlanId && <button type="button" className="secondary-button compact-button plan-save-first" onClick={() => save(false)}><Icon name="save" size={14} /> Save plan to attach files</button>}
+      {!readOnly && !savedPlanId && <button type="button" className="secondary-button compact-button plan-save-first" onClick={() => void save(false)} disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : <><Icon name="save" size={14} /> Save plan to attach files</>}</button>}
       <div className="plan-sections-head"><span className="eyebrow">FILES FOR TEACHERS</span><span className="manager-help">PDF, images, Word or PowerPoint · up to 5 MB each</span></div>
       {files.map((file) => <div className="plan-file" key={file.id}>
         <Icon name="file" size={16} />
-        <button type="button" className="plan-file-name" onClick={() => onDownload(file)}>{file.name}</button>
+        <AsyncButton className="plan-file-name" onAction={() => onDownload(file)}>{file.name}</AsyncButton>
         <small>{formatSize(file.size)}</small>
-        {!readOnly && savedPlanId && <button type="button" className="icon-button" aria-label={`Remove ${file.name}`} onClick={async () => { const result = await onRemoveFile(savedPlanId, file.id); if (!result.ok) setError(result.error); }}><Icon name="trash" size={15} /></button>}
+        {!readOnly && savedPlanId && <button type="button" className="icon-button" aria-label={`Remove ${file.name}`} disabled={removingFileId === file.id} aria-busy={removingFileId === file.id || undefined} onClick={() => void removeFile(file.id)}>{removingFileId === file.id ? <Spinner /> : <Icon name="trash" size={15} />}</button>}
       </div>)}
       {readOnly && files.length === 0 && <p className="manager-help">No files attached.</p>}
       {!readOnly && <label className={`plan-upload ${uploading ? "is-busy" : ""} ${savedPlanId ? "" : "is-disabled"}`}>
@@ -152,15 +183,23 @@ export function PlanPickerModal({ lessonLabel, groups, currentPlanId, preferredC
 }) {
   const [planId, setPlanId] = useState(currentPlanId ?? "");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const ordered = [...groups].sort((a, b) => Number(b.course.id === preferredCourseId) - Number(a.course.id === preferredCourseId));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = await onSubmit(planId || null);
-    if (result.ok) onClose();
-    else setError(result.error);
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await onSubmit(planId || null);
+      if (result.ok) onClose();
+      else setError(result.error);
+    } finally {
+      setSaving(false);
+    }
   }
   return <Modal eyebrow="LESSON PLAN" title="Change the plan for this lesson" description={lessonLabel} onClose={onClose}
-    footer={<><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" form="plan-picker-form" className="primary-button">Save plan</button></>}>
+    footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" form="plan-picker-form" className="primary-button" disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : "Save plan"}</button></>}>
     <form id="plan-picker-form" className="student-form-grid" onSubmit={submit} noValidate>
       <label className="full-field">Plan<select value={planId} onChange={(event) => setPlanId(event.target.value)} autoFocus>
         <option value="">No plan</option>

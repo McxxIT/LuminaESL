@@ -1,6 +1,6 @@
 import "dotenv/config";
 import postgres from "postgres";
-import { loadEnv } from "../config/env";
+import { loadEnv } from "../config/env.js";
 
 const TABLES = [
   "activity",

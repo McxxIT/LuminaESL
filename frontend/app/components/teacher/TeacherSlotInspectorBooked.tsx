@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import TeacherCancelRequestModal from "./TeacherCancelRequestModal";
 import type { InspectorActions } from "./TeacherSlotInspector";
 import type { CompleteLessonInput } from "./useTeacherWorkspace";
@@ -26,6 +28,7 @@ function fileSize(size: number) {
 export default function TeacherSlotInspectorBooked({ lesson, kind, students, now, onCompleteLesson, onRequestLessonCancellation, onWithdrawLessonCancellationRequest, onNotice }: BookedProps) {
   const [completeOpen, setCompleteOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<CompleteLessonInput>({ attendance: "attended", feedback: "", homework: lesson.homework ?? "" });
 
   const student = lesson.studentId ? students.find((item) => item.id === lesson.studentId) : undefined;
@@ -56,13 +59,19 @@ export default function TeacherSlotInspectorBooked({ lesson, kind, students, now
 
   async function submitComplete(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = await onCompleteLesson(lesson.id, form);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    if (saving) return;
+    setSaving(true);
+    try {
+      const result = await onCompleteLesson(lesson.id, form);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setCompleteOpen(false);
+      onNotice(form.attendance === "attended" ? `${lesson.title} marked complete.` : `${lesson.title} marked as a no-show.`);
+    } finally {
+      setSaving(false);
     }
-    setCompleteOpen(false);
-    onNotice(form.attendance === "attended" ? `${lesson.title} marked complete.` : `${lesson.title} marked as a no-show.`);
   }
 
   async function withdrawCancellation() {
@@ -89,9 +98,9 @@ export default function TeacherSlotInspectorBooked({ lesson, kind, students, now
       {lesson.material?.courseTitle && <small>{lesson.material.position ? `Plan ${lesson.material.position} of ${lesson.material.total} · ` : ""}{lesson.material.courseTitle}</small>}
       {!lesson.material && <small>No lesson plan assigned yet.</small>}
       {files.length > 0 && <div className="lesson-material-files" data-testid="inspector-materials">
-        {files.map((file) => <button type="button" className="lesson-material-file" key={`${file.id}-${file.label}`} onClick={() => void download(file)}>
+        {files.map((file) => <AsyncButton className="lesson-material-file" key={`${file.id}-${file.label}`} onAction={() => download(file)}>
           <Icon name="file" size={14} /><span>{file.label}</span><small>{fileSize(file.size)}</small><Icon name="download" size={14} />
-        </button>)}
+        </AsyncButton>)}
       </div>}
     </div>
 
@@ -112,7 +121,7 @@ export default function TeacherSlotInspectorBooked({ lesson, kind, students, now
     {!completed && lesson.status !== "cancelled" && <div className="teacher-week-actions">
       <button type="button" className="secondary-button compact-button" onClick={() => setCompleteOpen((open) => !open)} aria-expanded={completeOpen}><Icon name="check" size={14} /> Mark Completed</button>
       {cancellable && (lesson.cancellation?.status === "pending"
-        ? <button type="button" className="danger-outline-button compact-button" onClick={() => void withdrawCancellation()}>Withdraw cancellation request</button>
+        ? <AsyncButton className="danger-outline-button compact-button" pendingLabel="Withdrawing…" onAction={withdrawCancellation}>Withdraw cancellation request</AsyncButton>
         : <button type="button" className="danger-outline-button compact-button" aria-label="Cancel lesson" onClick={() => setCancelOpen(true)}>Cancel</button>)}
     </div>}
 
@@ -120,7 +129,7 @@ export default function TeacherSlotInspectorBooked({ lesson, kind, students, now
       <label>Attendance<select aria-label="Attendance" value={form.attendance} onChange={(event) => setForm({ ...form, attendance: event.target.value as TeacherAttendance })}><option value="attended">Attended</option><option value="no-show">No-show</option></select></label>
       <label>Evaluation<textarea aria-label="Feedback" rows={3} value={form.feedback} onChange={(event) => setForm({ ...form, feedback: event.target.value })} placeholder="What went well? What should the student practise next?" /></label>
       <label>Homework<textarea aria-label="Homework" rows={2} value={form.homework} onChange={(event) => setForm({ ...form, homework: event.target.value })} placeholder="Optional prep task for the student." /></label>
-      <button type="submit" className="primary-button compact-button"><Icon name="check" size={14} /> Save report</button>
+      <button type="submit" className="primary-button compact-button" disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : <><Icon name="check" size={14} /> Save report</>}</button>
     </form>}
 
     {cancelOpen && <TeacherCancelRequestModal key={lesson.id} lesson={lesson} onSubmit={onRequestLessonCancellation} onClose={() => setCancelOpen(false)} onNotice={onNotice} />}

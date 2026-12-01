@@ -3,6 +3,7 @@
 import { useCallback, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import Modal from "../shared/Modal";
+import Spinner from "../shared/Spinner";
 import { useSchool } from "../../lib/hooks/useSchool";
 import { can, libraryForLesson, libraryItemsFor, type LibraryItem, type SchoolData, type SchoolUser } from "../../lib/school";
 import { attachLibraryItem, detachLibraryItem, type ServiceCall } from "../../lib/school/services";
@@ -35,17 +36,22 @@ export function LibraryItemFormModal({ initial, categories, onSubmit, onClose }:
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     if (creating && !file) return setError("Choose a file to upload.");
     setSaving(true);
-    const result = await onSubmit(form, file);
-    setSaving(false);
-    if (result.ok) onClose();
-    else setError(result.error);
+    setError("");
+    try {
+      const result = await onSubmit(form, file);
+      if (result.ok) onClose();
+      else setError(result.error);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return <Modal eyebrow={creating ? "NEW MATERIAL" : "EDIT MATERIAL"} title={initial ? `Edit ${initial.title}` : "Add to the library"}
     description={creating ? "One file per item: PDF, image, Word, or PowerPoint, up to 5 MB." : "To replace the file, archive this item and add a new one."} onClose={onClose}
-    footer={<><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" form="library-item-form" className="primary-button" disabled={saving}>{creating ? "Add to library" : "Save changes"}</button></>}>
+    footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" form="library-item-form" className="primary-button" disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />{creating ? "Uploading…" : "Saving…"}</> : creating ? "Add to library" : "Save changes"}</button></>}>
     <form id="library-item-form" className="student-form-grid" onSubmit={submit} noValidate>
       {creating && <label className="full-field">File<input type="file" accept=".pdf,image/*,.doc,.docx,.ppt,.pptx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>}
       <label className="full-field">Title<input value={form.title} maxLength={200} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="e.g. Airport vocabulary worksheet" autoFocus /></label>
@@ -85,32 +91,46 @@ export function LibraryPickerModal({ user, lessonId, lessonLabel, lessonOpen, on
   const { attached, available, allowed } = useSchool(select);
   const [itemId, setItemId] = useState("");
   const [error, setError] = useState("");
+  const [attaching, setAttaching] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const chosen = available.some((item) => item.id === itemId) ? itemId : available[0]?.id ?? "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!chosen) return;
-    const result = await attachLibraryItem(user.id, lessonId, chosen);
-    if (!result.ok) return setError(result.error);
+    if (!chosen || attaching) return;
+    setAttaching(true);
     setError("");
-    setItemId("");
-    onNotice(`${available.find((item) => item.id === chosen)?.title ?? "Material"} attached. The teacher and student see it now.`);
+    try {
+      const result = await attachLibraryItem(user.id, lessonId, chosen);
+      if (!result.ok) return setError(result.error);
+      setItemId("");
+      onNotice(`${available.find((item) => item.id === chosen)?.title ?? "Material"} attached. The teacher and student see it now.`);
+    } finally {
+      setAttaching(false);
+    }
   }
 
   async function detach(item: LibraryItem) {
-    const result = await detachLibraryItem(user.id, lessonId, item.id);
-    if (!result.ok) return setError(result.error);
-    onNotice(`${item.title} removed from the lesson.`);
+    if (removingId) return;
+    setRemovingId(item.id);
+    setError("");
+    try {
+      const result = await detachLibraryItem(user.id, lessonId, item.id);
+      if (!result.ok) return setError(result.error);
+      onNotice(`${item.title} removed from the lesson.`);
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   return <Modal eyebrow="LESSON MATERIALS" title="Library materials for this lesson" description={lessonLabel} onClose={onClose}
-    footer={<><button type="button" className="cancel-button" onClick={onClose}>Done</button>{lessonOpen && allowed && <button type="submit" form="library-picker-form" className="primary-button" disabled={!chosen}><Icon name="plus" size={14} /> Attach</button>}</>}>
+    footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={attaching}>Done</button>{lessonOpen && allowed && <button type="submit" form="library-picker-form" className="primary-button" disabled={!chosen || attaching} aria-busy={attaching || undefined}>{attaching ? <><Spinner />Attaching…</> : <><Icon name="plus" size={14} /> Attach</>}</button>}</>}>
     <form id="library-picker-form" className="student-form-grid" onSubmit={submit} noValidate>
       <div className="full-field lesson-detail-section">
         <span className="eyebrow">ATTACHED</span>
         <div className="manager-mini-list">
           {attached.map((item) => <div key={item.id}><strong>{item.title}<small className="manager-plan-line">{item.category}{item.status === "archived" ? " · archived" : ""}</small></strong>
-            {allowed && <button type="button" className="secondary-button compact-button" onClick={() => void detach(item)} aria-label={`Remove ${item.title}`}>Remove</button>}
+            {allowed && <button type="button" className="secondary-button compact-button" onClick={() => void detach(item)} disabled={removingId === item.id} aria-busy={removingId === item.id || undefined} aria-label={`Remove ${item.title}`}>{removingId === item.id ? <><Spinner />Removing…</> : "Remove"}</button>}
           </div>)}
           {attached.length === 0 && <p>No library materials on this lesson yet.</p>}
         </div>

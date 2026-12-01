@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { Env } from "../config/env";
-import { AppError } from "./errors";
-import type { TokenPayload } from "../types/fastify";
+import type { Env } from "../config/env.js";
+import { AppError } from "./errors.js";
+import type { TokenPayload } from "../types/fastify.js";
 
 export const DEFAULT_INVITE_SEND_MAX_PER_HOUR = 20;
 

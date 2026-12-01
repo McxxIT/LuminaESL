@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import Spinner from "../shared/Spinner";
 import { DEFAULT_STAFF_PREFERENCES, staffPreferencesKey, type StaffPreferences } from "../../lib/hooks/useNotifications";
 import { usePersonalValue } from "../../lib/hooks/usePersonalValue";
 import { useSchool } from "../../lib/hooks/useSchool";
@@ -35,6 +36,7 @@ export default function ManagerProfile({ user, account, onUpdateAccount, onNavig
   const [prefs, setPrefs] = usePersonalValue<StaffPreferences>(staffPreferencesKey(user.email), DEFAULT_STAFF_PREFERENCES);
   const [draft, setDraft] = useState({ name: user.name, title: prefs.title, phone: prefs.phone, bio: prefs.bio });
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const select = useCallback((data: SchoolData) => selectScope(data, user), [user]);
   const scope = useSchool(select);
   const changed = draft.name !== user.name || draft.title !== prefs.title || draft.phone !== prefs.phone || draft.bio !== prefs.bio;
@@ -42,12 +44,18 @@ export default function ManagerProfile({ user, account, onUpdateAccount, onNavig
 
   async function save(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    const result = await updateMyName(user.id, draft.name);
-    if (!result.ok) return setError(result.error);
+    if (saving) return;
+    setSaving(true);
     setError("");
-    setPrefs((current) => ({ ...current, title: draft.title.trim(), phone: draft.phone.trim(), bio: draft.bio.trim() }));
-    onUpdateAccount({ ...account, name: draft.name.trim().replace(/\s+/g, " ") });
-    onNotice("Profile saved. Your name is updated everywhere in the school.");
+    try {
+      const result = await updateMyName(user.id, draft.name);
+      if (!result.ok) return setError(result.error);
+      setPrefs((current) => ({ ...current, title: draft.title.trim(), phone: draft.phone.trim(), bio: draft.bio.trim() }));
+      onUpdateAccount({ ...account, name: draft.name.trim().replace(/\s+/g, " ") });
+      onNotice("Profile saved. Your name is updated everywhere in the school.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return <div className="role-workspace student-page">
@@ -55,7 +63,7 @@ export default function ManagerProfile({ user, account, onUpdateAccount, onNavig
       <div><p className="eyebrow">MY PROFILE</p><h1>Profile</h1><p className="subheading">How teachers, students, and other managers see you.</p></div>
       <div className="page-heading-actions">
         <button type="button" className="secondary-button" onClick={() => onNavigate("Settings")}><Icon name="settings" size={15} /> Settings</button>
-        <button type="button" className="primary-button" onClick={() => save()} disabled={!changed}><Icon name="save" size={15} /> Save changes</button>
+        <button type="button" className="primary-button" onClick={() => void save()} disabled={!changed || saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : <><Icon name="save" size={15} /> Save changes</>}</button>
       </div>
     </section>
 
@@ -81,7 +89,7 @@ export default function ManagerProfile({ user, account, onUpdateAccount, onNavig
             <label className="full-field">About you<textarea rows={3} value={draft.bio} onChange={(event) => setDraft({ ...draft, bio: event.target.value })} placeholder="A short introduction for your teachers." /></label>
           </div>
           {error && <p className="form-error manager-profile-error" role="alert"><Icon name="x" size={14} /> {error}</p>}
-          <div className="student-form-actions"><button type="button" className="cancel-button" onClick={() => setDraft({ name: user.name, title: prefs.title, phone: prefs.phone, bio: prefs.bio })} disabled={!changed}>Discard changes</button><button type="submit" className="primary-button" disabled={!changed}>Save profile</button></div>
+          <div className="student-form-actions"><button type="button" className="cancel-button" onClick={() => setDraft({ name: user.name, title: prefs.title, phone: prefs.phone, bio: prefs.bio })} disabled={!changed || saving}>Discard changes</button><button type="submit" className="primary-button" disabled={!changed || saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : "Save profile"}</button></div>
         </form>
 
         <section className="panel student-panel danger-zone">

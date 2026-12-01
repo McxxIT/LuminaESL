@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import StudentModal from "../student/StudentModal";
+import Spinner from "../shared/Spinner";
 import { downloadTextFile, formatLessonDate, todayISO } from "../../lib/student";
 import type { ServiceCall } from "../../lib/school/services";
 import type { TeacherHomework, TeacherLesson, TeacherStudent } from "../../lib/types";
@@ -37,6 +38,7 @@ export default function TeacherStudents({ students, lessons, onAddNote, onAssign
   const [homeworkForm, setHomeworkForm] = useState({ title: "", dueLabel: "Due in 3 days" });
   const [reviewTarget, setReviewTarget] = useState<TeacherHomework | null>(null);
   const [reviewForm, setReviewForm] = useState({ feedback: "", grade: "" });
+  const [busy, setBusy] = useState<"homework" | "review" | null>(null);
 
   const selected = students.find((student) => student.id === selectedId) ?? null;
   const homeworkTarget = students.find((student) => student.id === homeworkTargetId) ?? null;
@@ -91,18 +93,23 @@ export default function TeacherStudents({ students, lessons, onAddNote, onAssign
 
   async function submitHomework(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!homeworkTarget) return;
+    if (!homeworkTarget || busy) return;
     if (!homeworkForm.title.trim()) {
       onNotice("Give the homework a clear title.");
       return;
     }
-    const result = await onAssignHomework(homeworkTarget.id, homeworkForm.title, homeworkForm.dueLabel);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setBusy("homework");
+    try {
+      const result = await onAssignHomework(homeworkTarget.id, homeworkForm.title, homeworkForm.dueLabel);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setHomeworkTargetId(null);
+      onNotice(`Homework assigned to ${homeworkTarget.name}. It's on their Assignments page now.`);
+    } finally {
+      setBusy(null);
     }
-    setHomeworkTargetId(null);
-    onNotice(`Homework assigned to ${homeworkTarget.name}. It's on their Assignments page now.`);
   }
 
   function openReview(homework: TeacherHomework) {
@@ -112,14 +119,19 @@ export default function TeacherStudents({ students, lessons, onAddNote, onAssign
 
   async function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!reviewTarget) return;
-    const result = await onReviewHomework(reviewTarget.id, reviewForm.feedback, reviewForm.grade);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    if (!reviewTarget || busy) return;
+    setBusy("review");
+    try {
+      const result = await onReviewHomework(reviewTarget.id, reviewForm.feedback, reviewForm.grade);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      onNotice(`${reviewTarget.title} reviewed. The student can see your feedback.`);
+      setReviewTarget(null);
+    } finally {
+      setBusy(null);
     }
-    onNotice(`${reviewTarget.title} reviewed. The student can see your feedback.`);
-    setReviewTarget(null);
   }
 
   function downloadRoster() {
@@ -249,7 +261,7 @@ export default function TeacherStudents({ students, lessons, onAddNote, onAssign
     </StudentModal>}
 
     {homeworkTarget && <StudentModal eyebrow="HOMEWORK" title={`Assign homework to ${homeworkTarget.name}`} description="The task will appear in the student's assignment list." onClose={() => setHomeworkTargetId(null)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setHomeworkTargetId(null)}>Cancel</button><button type="submit" form="teacher-homework-form" className="primary-button"><Icon name="book" size={15} /> Assign homework</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setHomeworkTargetId(null)} disabled={busy === "homework"}>Cancel</button><button type="submit" form="teacher-homework-form" className="primary-button" disabled={busy === "homework"} aria-busy={busy === "homework" || undefined}>{busy === "homework" ? <><Spinner />Assigning…</> : <><Icon name="book" size={15} /> Assign homework</>}</button></>}>
       <form id="teacher-homework-form" className="student-form-grid" onSubmit={submitHomework}>
         <label className="full-field">Task title<input value={homeworkForm.title} onChange={(event) => setHomeworkForm({ ...homeworkForm, title: event.target.value })} placeholder="e.g. Record a 2-minute product pitch" required /></label>
         <label className="full-field">Due date<select value={homeworkForm.dueLabel} onChange={(event) => setHomeworkForm({ ...homeworkForm, dueLabel: event.target.value })}><option>Due tomorrow</option><option>Due in 2 days</option><option>Due in 3 days</option><option>Due in 5 days</option><option>Due next lesson</option></select></label>
@@ -257,7 +269,7 @@ export default function TeacherStudents({ students, lessons, onAddNote, onAssign
       </form>
     </StudentModal>}
     {reviewTarget && <StudentModal eyebrow="REVIEW HOMEWORK" title={reviewTarget.title} description={`Assigned ${reviewTarget.assignedAt} · ${reviewTarget.dueLabel}`} onClose={() => setReviewTarget(null)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setReviewTarget(null)}>Cancel</button><button type="submit" form="teacher-review-form" className="primary-button"><Icon name="check" size={14} /> Mark reviewed</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setReviewTarget(null)} disabled={busy === "review"}>Cancel</button><button type="submit" form="teacher-review-form" className="primary-button" disabled={busy === "review"} aria-busy={busy === "review" || undefined}>{busy === "review" ? <><Spinner />Saving…</> : <><Icon name="check" size={14} /> Mark reviewed</>}</button></>}>
       <form id="teacher-review-form" className="student-form-grid" onSubmit={submitReview}>
         <div className="lesson-detail-section full-field"><span className="eyebrow">STUDENT ANSWER</span><p>{reviewTarget.response ?? "No answer submitted yet. You can still mark it reviewed."}</p></div>
         <label className="full-field">Feedback for the student<textarea rows={3} value={reviewForm.feedback} onChange={(event) => setReviewForm({ ...reviewForm, feedback: event.target.value })} placeholder="What went well, and one thing to improve." autoFocus /></label>

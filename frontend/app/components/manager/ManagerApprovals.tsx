@@ -5,6 +5,8 @@ import Image from "next/image";
 
 import Icon from "../Icon";
 import Modal from "../shared/Modal";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import { formatTimestamp, slotEnd } from "../../lib/scheduling";
 import { formatLessonDate } from "../../lib/student";
 import type { SchoolUser } from "../../lib/school";
@@ -42,7 +44,7 @@ function CancellationAttachment({ attachment, onNotice }: {
           ? <Image src={href} alt={attachment.name} width={240} height={160} unoptimized style={{ width: 240, height: 160, objectFit: "contain", borderRadius: 8 }} />
           : <><Icon name="file" size={14} /> {attachment.name}</>}
       </a>
-      : <button type="button" className="icon-text-button" onClick={download}><Icon name="file" size={14} /> {attachment.name}</button>}
+      : <AsyncButton className="icon-text-button" pendingLabel="Downloading…" onAction={download}><Icon name="file" size={14} /> {attachment.name}</AsyncButton>}
   </div>;
 }
 
@@ -55,6 +57,7 @@ export default function ManagerApprovals({ user, approvals, onNotice }: {
   const [closureTarget, setClosureTarget] = useState<ClosureTarget | null>(null);
   const [cancellationTarget, setCancellationTarget] = useState<CancellationTarget | null>(null);
   const [note, setNote] = useState("");
+  const [reviewing, setReviewing] = useState(false);
 
   function openClosure(closure: TeacherSlotClosure, decision: Decision) {
     setNote("");
@@ -68,26 +71,36 @@ export default function ManagerApprovals({ user, approvals, onNotice }: {
 
   async function submitClosure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!closureTarget) return;
-    const result = await reviewClosure(closureTarget.closure.id, closureTarget.decision, note);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    if (!closureTarget || reviewing) return;
+    setReviewing(true);
+    try {
+      const result = await reviewClosure(closureTarget.closure.id, closureTarget.decision, note);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      onNotice(closureTarget.decision === "approved" ? "Slot closure approved. The slot is now closed." : "Slot closure declined. The slot stays open for booking.");
+      setClosureTarget(null);
+    } finally {
+      setReviewing(false);
     }
-    onNotice(closureTarget.decision === "approved" ? "Slot closure approved. The slot is now closed." : "Slot closure declined. The slot stays open for booking.");
-    setClosureTarget(null);
   }
 
   async function submitCancellation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!cancellationTarget) return;
-    const result = await reviewCancellation(cancellationTarget.lesson.id, cancellationTarget.decision, note);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    if (!cancellationTarget || reviewing) return;
+    setReviewing(true);
+    try {
+      const result = await reviewCancellation(cancellationTarget.lesson.id, cancellationTarget.decision, note);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      onNotice(cancellationTarget.decision === "approved" ? "Cancellation approved. The lesson is cancelled and the student refunded." : "Cancellation declined. The lesson stays scheduled.");
+      setCancellationTarget(null);
+    } finally {
+      setReviewing(false);
     }
-    onNotice(cancellationTarget.decision === "approved" ? "Cancellation approved. The lesson is cancelled and the student refunded." : "Cancellation declined. The lesson stays scheduled.");
-    setCancellationTarget(null);
   }
 
   const total = closures.length + cancellations.length;
@@ -139,7 +152,7 @@ export default function ManagerApprovals({ user, approvals, onNotice }: {
     <RequestHistoryPanel rows={resolved} loaded={loaded} />
 
     {closureTarget && <Modal eyebrow="CLOSURE REVIEW" title={`${closureTarget.decision === "approved" ? "Approve" : "Decline"} closure for ${closureTarget.closure.time}?`} description={`${formatLessonDate(closureTarget.closure.date)} · ${closureTarget.closure.reason}`} onClose={() => setClosureTarget(null)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setClosureTarget(null)}>Keep pending</button><button type="submit" form="manager-closure-form" className={closureTarget.decision === "approved" ? "primary-button" : "danger-button"}>{closureTarget.decision === "approved" ? "Approve closure" : "Decline closure"}</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setClosureTarget(null)} disabled={reviewing}>Keep pending</button><button type="submit" form="manager-closure-form" className={closureTarget.decision === "approved" ? "primary-button" : "danger-button"} disabled={reviewing} aria-busy={reviewing || undefined}>{reviewing ? <><Spinner />Saving…</> : closureTarget.decision === "approved" ? "Approve closure" : "Decline closure"}</button></>}>
       <form id="manager-closure-form" onSubmit={submitClosure}>
         <label className="student-field">Note to teacher (optional)<textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder={closureTarget.decision === "approved" ? "e.g. Approved, take care." : "e.g. We need this slot covered this week."} /></label>
         <div className={`lesson-callout ${closureTarget.decision === "approved" ? "" : "warning"}`}><Icon name={closureTarget.decision === "approved" ? "check" : "x"} size={16} /><div><strong>{closureTarget.decision === "approved" ? "The slot closes immediately" : "The slot stays open"}</strong><p>{closureTarget.decision === "approved" ? "Students will no longer see this time when booking." : "The teacher keeps the slot and sees your note."}</p></div></div>
@@ -147,7 +160,7 @@ export default function ManagerApprovals({ user, approvals, onNotice }: {
     </Modal>}
 
     {cancellationTarget && <Modal eyebrow="CANCELLATION REVIEW" title={`${cancellationTarget.decision === "approved" ? "Approve" : "Decline"} cancellation of ${cancellationTarget.lesson.title}?`} description={`${cancellationTarget.lesson.studentName} · ${formatLessonDate(cancellationTarget.lesson.date)} · ${cancellationTarget.lesson.time}–${cancellationTarget.lesson.endTime}`} onClose={() => setCancellationTarget(null)} size="wide"
-      footer={<><button type="button" className="cancel-button" onClick={() => setCancellationTarget(null)}>Keep pending</button><button type="submit" form="manager-cancellation-form" className={cancellationTarget.decision === "approved" ? "primary-button" : "danger-button"}>{cancellationTarget.decision === "approved" ? "Approve cancellation" : "Decline cancellation"}</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setCancellationTarget(null)} disabled={reviewing}>Keep pending</button><button type="submit" form="manager-cancellation-form" className={cancellationTarget.decision === "approved" ? "primary-button" : "danger-button"} disabled={reviewing} aria-busy={reviewing || undefined}>{reviewing ? <><Spinner />Saving…</> : cancellationTarget.decision === "approved" ? "Approve cancellation" : "Decline cancellation"}</button></>}>
       <form id="manager-cancellation-form" onSubmit={submitCancellation}>
         <div className="lesson-detail-section manager-review-reason"><span className="eyebrow">REASON</span><p><strong>{cancellationTarget.lesson.cancellation?.reason}</strong> · requested by {cancellationTarget.lesson.cancellation?.requestedBy ?? "Teacher"}</p></div>
         <div className="lesson-detail-section"><span className="eyebrow">TEACHER COMMENT</span><p>{cancellationTarget.lesson.cancellation?.comment}</p></div>

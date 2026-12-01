@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Icon from "../Icon";
 import StudentModal from "../student/StudentModal";
+import Spinner from "../shared/Spinner";
 import type { CancelLessonRequestInput } from "./useTeacherWorkspace";
 import type { ServiceCall } from "../../lib/school/services";
 import { slotStartDate } from "../../lib/scheduling";
@@ -30,6 +31,7 @@ export default function TeacherCancelRequestModal({ lesson, onSubmit, onClose, o
   const [cancelReason, setCancelReason] = useState("Schedule conflict");
   const [cancelComment, setCancelComment] = useState("");
   const [cancelAttachment, setCancelAttachment] = useState<TeacherLessonAttachment | undefined>();
+  const [busy, setBusy] = useState(false);
   const cancelTarget = lesson;
 
   function handleCancelAttachment(file: File | undefined) {
@@ -57,6 +59,7 @@ export default function TeacherCancelRequestModal({ lesson, onSubmit, onClose, o
 
   async function submitCancel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const comment = cancelComment.trim();
     if (comment.length < 10) {
       onNotice("Add a short comment explaining why this lesson needs to be cancelled.");
@@ -66,17 +69,22 @@ export default function TeacherCancelRequestModal({ lesson, onSubmit, onClose, o
       onNotice("Attach an image or PDF as supporting evidence for the cancellation.");
       return;
     }
-    const result = await onSubmit(cancelTarget.id, { reason: cancelReason.trim(), comment, attachment: cancelAttachment });
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setBusy(true);
+    try {
+      const result = await onSubmit(cancelTarget.id, { reason: cancelReason.trim(), comment, attachment: cancelAttachment });
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      onClose();
+      onNotice("Cancellation request sent to your manager for approval.");
+    } finally {
+      setBusy(false);
     }
-    onClose();
-    onNotice("Cancellation request sent to your manager for approval.");
   }
 
   return <StudentModal eyebrow="CANCELLATION REQUEST" title={`Request cancellation of ${cancelTarget.title}?`} description="Your manager needs to approve this before the lesson is cancelled." onClose={onClose}
-      footer={<><button type="button" className="cancel-button" onClick={onClose}>Keep lesson</button><button type="submit" form="teacher-cancel-form" className="danger-button" disabled={cancelComment.trim().length < 10 || !cancelAttachment}>Send request</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={busy}>Keep lesson</button><button type="submit" form="teacher-cancel-form" className="danger-button" disabled={cancelComment.trim().length < 10 || !cancelAttachment || busy} aria-busy={busy || undefined}>{busy ? <><Spinner />Sending…</> : "Send request"}</button></>}>
       <form id="teacher-cancel-form" className="student-form-grid" onSubmit={submitCancel}>
         {cancelIsOnTheSpot && <div className="lesson-callout warning full-field"><Icon name="clock" size={16} /><div><strong>On-the-spot cancellation</strong><p>This lesson starts in less than {onTheSpotHours} hours. If your manager approves it, {Math.abs(ON_THE_SPOT_CANCELLATION_POINTS)} points come off your performance score.</p></div></div>}
         <label>Reason<select value={cancelReason} onChange={(event) => setCancelReason(event.target.value)}><option>Schedule conflict</option><option>Student requested a change</option><option>Teacher unavailable</option><option>Technical issue</option><option>Other</option></select></label>

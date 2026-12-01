@@ -1799,3 +1799,10 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 .student-decision-history { display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .teacher-cancel-privacy-note { color: #64748b; font-size: 11px; margin: 0; }
 @media (max-width: 480px) { .request-history-row { flex-direction: column; gap: 6px; padding: 12px 14px; } }
+
+/* Loading states -------------------------------------------------------------------------- */
+@keyframes vc-spin { to { transform: rotate(360deg); } }
+.spinner { animation: vc-spin .7s linear infinite; border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent; display: inline-block; flex: none; opacity: .9; vertical-align: -2px; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 1.8s; } }
+[aria-busy="true"] { cursor: progress; }
+.primary-button[aria-busy="true"], .secondary-button[aria-busy="true"], .danger-button[aria-busy="true"], .cancel-button[aria-busy="true"] { cursor: progress; opacity: .72; }

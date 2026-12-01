@@ -1,9 +1,9 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { preHandlerHookHandler } from "fastify";
-import type * as schema from "../db/schema";
-import type { Env } from "../config/env";
-import type { Mailer } from "../lib/mailer";
-import type { Role } from "../lib/roles";
+import type * as schema from "../db/schema.js";
+import type { Env } from "../config/env.js";
+import type { Mailer } from "../lib/mailer.js";
+import type { Role } from "../lib/roles.js";
 
 export type TokenPayload = {
   sub: string;

@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import type { InspectorActions } from "./TeacherSlotInspector";
 import { formatTimestamp, isSlotInPast } from "../../lib/scheduling";
 import { formatLessonDate } from "../../lib/student";
@@ -13,6 +15,7 @@ type OpenProps = InspectorActions & { cell: WeekCell; now: Date };
 export default function TeacherSlotInspectorOpen({ cell, now, onOpenSlot, onRequestSlotClosure, onCancelSlotClosureRequest, onNotice }: OpenProps) {
   const [closing, setClosing] = useState(false);
   const [reason, setReason] = useState("");
+  const [requesting, setRequesting] = useState(false);
   const past = cell.past;
   const approved = cell.status === "closed" && cell.closure?.status === "approved";
 
@@ -27,19 +30,25 @@ export default function TeacherSlotInspectorOpen({ cell, now, onOpenSlot, onRequ
 
   async function submitClosure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (requesting) return;
     const trimmed = reason.trim();
     if (trimmed.length < 3) {
       onNotice("Add a short reason for closing this slot.");
       return;
     }
-    const result = await onRequestSlotClosure(cell.date, cell.time, trimmed);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setRequesting(true);
+    try {
+      const result = await onRequestSlotClosure(cell.date, cell.time, trimmed);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setClosing(false);
+      setReason("");
+      onNotice(`Closure request for ${formatLessonDate(cell.date)} ${cell.time}–${cell.endTime} sent to your manager.`);
+    } finally {
+      setRequesting(false);
     }
-    setClosing(false);
-    setReason("");
-    onNotice(`Closure request for ${formatLessonDate(cell.date)} ${cell.time}–${cell.endTime} sent to your manager.`);
   }
 
   async function withdraw() {
@@ -68,17 +77,17 @@ export default function TeacherSlotInspectorOpen({ cell, now, onOpenSlot, onRequ
     {past && cell.status !== "pending" && <p className="teacher-week-hint" data-testid="inspector-past-note">This slot is in the past and can no longer be opened for booking.</p>}
 
     <div className="teacher-week-actions">
-      {!past && cell.status === "closed" && <button type="button" className="primary-button compact-button" onClick={() => void openSlot()}><Icon name="check" size={14} /> Open slot</button>}
+      {!past && cell.status === "closed" && <AsyncButton className="primary-button compact-button" pendingLabel="Opening…" onAction={openSlot}><Icon name="check" size={14} /> Open slot</AsyncButton>}
       {!past && cell.status === "open" && !closing && <button type="button" className="secondary-button compact-button" onClick={() => setClosing(true)}><Icon name="lock" size={14} /> Request closure</button>}
-      {cell.status === "pending" && <button type="button" className="secondary-button compact-button" onClick={() => void withdraw()}><Icon name="x" size={14} /> Withdraw</button>}
+      {cell.status === "pending" && <AsyncButton className="secondary-button compact-button" pendingLabel="Withdrawing…" onAction={withdraw}><Icon name="x" size={14} /> Withdraw</AsyncButton>}
     </div>
 
     {closing && !past && cell.status === "open" && <form className="teacher-week-form" onSubmit={submitClosure}>
       <label>Reason for closing this slot<textarea aria-label="Closure reason" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="e.g. Medical appointment (at least 3 characters)" autoFocus /></label>
       <small className="teacher-week-hint">Your manager must approve this request before the slot is closed.</small>
       <div className="teacher-week-actions">
-        <button type="button" className="cancel-button" onClick={() => setClosing(false)}>Keep slot open</button>
-        <button type="submit" className="primary-button compact-button" disabled={reason.trim().length < 3}><Icon name="lock" size={14} /> Send for approval</button>
+        <button type="button" className="cancel-button" onClick={() => setClosing(false)} disabled={requesting}>Keep slot open</button>
+        <button type="submit" className="primary-button compact-button" disabled={reason.trim().length < 3 || requesting} aria-busy={requesting || undefined}>{requesting ? <><Spinner />Sending…</> : <><Icon name="lock" size={14} /> Send for approval</>}</button>
       </div>
     </form>}
   </div>;

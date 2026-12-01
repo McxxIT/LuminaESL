@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import Icon from "../Icon";
 import Modal from "../shared/Modal";
+import Spinner from "../shared/Spinner";
 import { teacherLevelOptions } from "../../lib/data";
 import type { Course, Guardian, SchoolUser } from "../../lib/school";
 import type { ServiceResult } from "../../lib/school/services";
@@ -21,26 +22,36 @@ export const EMAIL_INVITED_NOTE = "Changing the email sends a new invitation to 
 
 type Submit<T> = (values: T) => ServiceResult<unknown> | Promise<ServiceResult<unknown>>;
 
-function FormModal({ id, eyebrow, title, description, submitLabel, danger, onClose, onSubmit, children }: {
+function FormModal({ id, eyebrow, title, description, submitLabel, busyLabel, danger, onClose, onSubmit, children }: {
   id: string;
   eyebrow: string;
   title: string;
   description?: string;
   submitLabel: string;
+  /** Shown on the submit button while the request runs. */
+  busyLabel?: string;
   danger?: boolean;
   onClose: () => void;
   onSubmit: () => ServiceResult<unknown> | Promise<ServiceResult<unknown>>;
   children: ReactNode;
 }) {
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = await onSubmit();
-    if (result.ok) onClose();
-    else setError(result.error);
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await onSubmit();
+      if (result.ok) onClose();
+      else setError(result.error);
+    } finally {
+      setBusy(false);
+    }
   }
   return <Modal eyebrow={eyebrow} title={title} description={description} onClose={onClose}
-    footer={<><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" form={id} className={danger ? "danger-button" : "primary-button"}>{submitLabel}</button></>}>
+    footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" form={id} className={danger ? "danger-button" : "primary-button"} disabled={busy} aria-busy={busy || undefined}>{busy ? <><Spinner />{busyLabel ?? `${submitLabel}…`}</> : submitLabel}</button></>}>
     <form id={id} className="student-form-grid" onSubmit={submit} noValidate>
       {children}
       {error && <p className="form-error full-field" role="alert"><Icon name="x" size={14} /> {error}</p>}

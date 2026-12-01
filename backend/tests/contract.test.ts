@@ -6,7 +6,7 @@ import type {
 } from "../../frontend/app/lib/school/types";
 import { SCHOOL_SCHEMA_VERSION as UI_SCHEMA_VERSION } from "../../frontend/app/lib/school/types";
 import { STUDENT_VISIBLE_NOTE_SINCE as UI_NOTE_SINCE } from "../../frontend/app/lib/school/types";
-import { buildApp } from "../src/app";
+import { buildApp } from "../src/build-app";
 import { STUDENT_VISIBLE_NOTE_SINCE } from "../src/lib/lesson-decisions";
 import type { Env } from "../src/config/env";
 import {

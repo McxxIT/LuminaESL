@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import Spinner from "./Spinner";
 import { changePassword } from "../../lib/api/auth";
 import { ApiError } from "../../lib/api/client";
 import { isDemoMode } from "../../lib/auth/mode";
@@ -72,7 +73,7 @@ function PasswordChangeForm({ onNotice }: { onNotice: (message: string) => void 
       <label>Confirm new password<input type="password" name="confirm-password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} maxLength={MAX_LENGTH} /></label>
       {error && <p className="form-error full-field" role="alert"><Icon name="x" size={14} /> {error}</p>}
       <p className="student-form-note full-field" style={{ margin: 0 }}>You stay signed in here. Other devices are signed out within 15 minutes.</p>
-      <div className="full-field"><button type="submit" className="primary-button" disabled={saving}><Icon name="lock" size={15} /> {saving ? "Saving…" : "Change password"}</button></div>
+      <div className="full-field"><button type="submit" className="primary-button" disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : <><Icon name="lock" size={15} /> Change password</>}</button></div>
     </form>
   </section>;
 }

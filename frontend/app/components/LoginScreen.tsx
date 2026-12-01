@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Icon from "./Icon";
+import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
 import { isDemoMode } from "../lib/auth/mode";
 import { accountForUser, signIn } from "../lib/auth/session";
@@ -53,7 +54,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (account: Account) =
       <label>Password<input type="password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
       <div className="auth-options"><label className="checkbox-label"><input type="checkbox" /> Remember me</label><button type="button" className="text-button" onClick={() => setError("Password reset instructions will be sent to your registered email.")}>Forgot password?</button></div>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <button type="submit" className="primary-button auth-submit" disabled={submitting}>{submitting ? "Signing in" : "Sign in"} <Icon name="arrow" size={16} /></button>
+      <button type="submit" className="primary-button auth-submit" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? <><Spinner />Signing in…</> : <>Sign in <Icon name="arrow" size={16} /></>}</button>
     </form>
     {!demoMode && <p className="auth-note">Invited? Open the link in your invitation email to set your password.</p>}
     <p className="auth-note">Demo accounts: admin@lumina.school · manager@lumina.school · manager2@lumina.school · teacher@lumina.school · student@lumina.school</p>
