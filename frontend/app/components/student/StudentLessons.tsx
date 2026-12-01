@@ -4,6 +4,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import StudentModal from "./StudentModal";
 import LessonRating from "./LessonRating";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import type { BookableTutor, BookLessonInput } from "./useStudentWorkspace";
 import type { RateLessonInput, ServiceCall } from "../../lib/school/services";
 import { buildDaySlots, canJoinLesson, findNextOpenSlot } from "../../lib/scheduling";
@@ -101,6 +103,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
   const [bookForm, setBookForm] = useState({ tutor: initialTutor, title: "Conversation practice", date: initialDate, time: availableSlotsFor(initialTutor, initialDate)[0]?.time ?? "", notes: "" });
   const [rescheduleForm, setRescheduleForm] = useState({ date: initialDate, time: "" });
   const [cancelReason, setCancelReason] = useState("Schedule conflict");
+  const [busy, setBusy] = useState<"book" | "reschedule" | "cancel" | null>(null);
 
   const tutors = useMemo(() => Array.from(new Set(lessons.map((lesson) => lesson.tutor))), [lessons]);
   const counts = useMemo(() => ({
@@ -150,6 +153,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const tutor = bookableTutors.find((item) => item.id === bookForm.tutor);
     if (!tutor || !bookForm.date || bookForm.date < todayISO()) {
       onNotice("Choose a valid future date for your lesson.");
@@ -159,21 +163,26 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
       onNotice("Choose an open 25-minute slot for your lesson.");
       return;
     }
-    const result = await onBookLesson({
-      teacherId: tutor.id,
-      date: bookForm.date,
-      time: bookForm.time,
-      title: bookForm.title,
-      focus: [bookForm.title.split(" ")[0], "Tutoring"],
-      notes: bookForm.notes.trim() || `Focus on ${bookForm.title.toLowerCase()} with ${tutor.name}.`,
-    });
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setBusy("book");
+    try {
+      const result = await onBookLesson({
+        teacherId: tutor.id,
+        date: bookForm.date,
+        time: bookForm.time,
+        title: bookForm.title,
+        focus: [bookForm.title.split(" ")[0], "Tutoring"],
+        notes: bookForm.notes.trim() || `Focus on ${bookForm.title.toLowerCase()} with ${tutor.name}.`,
+      });
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setBookingOpen(false);
+      setTab("upcoming");
+      onNotice(`${bookForm.title} booked with ${tutor.name} for ${formatLessonDate(bookForm.date)} at ${bookForm.time}.`);
+    } finally {
+      setBusy(null);
     }
-    setBookingOpen(false);
-    setTab("upcoming");
-    onNotice(`${bookForm.title} booked with ${tutor.name} for ${formatLessonDate(bookForm.date)} at ${bookForm.time}.`);
   }
 
   function openReschedule(lesson: StudentLesson) {
@@ -195,7 +204,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
 
   async function submitReschedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!rescheduleTarget) return;
+    if (!rescheduleTarget || busy) return;
     if (!rescheduleForm.date || rescheduleForm.date < todayISO()) {
       onNotice("Choose a valid future date for the reschedule.");
       return;
@@ -204,28 +213,38 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
       onNotice("Choose an open 25-minute slot for the reschedule.");
       return;
     }
-    const result = await onRescheduleLesson(rescheduleTarget.id, rescheduleForm.date, rescheduleForm.time);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setBusy("reschedule");
+    try {
+      const result = await onRescheduleLesson(rescheduleTarget.id, rescheduleForm.date, rescheduleForm.time);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setRescheduleTarget(null);
+      setSelectedLesson(null);
+      onNotice(`Lesson rescheduled to ${formatLessonDate(rescheduleForm.date)} at ${rescheduleForm.time}.`);
+    } finally {
+      setBusy(null);
     }
-    setRescheduleTarget(null);
-    setSelectedLesson(null);
-    onNotice(`Lesson rescheduled to ${formatLessonDate(rescheduleForm.date)} at ${rescheduleForm.time}.`);
   }
 
   async function submitCancel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!cancelTarget) return;
-    const result = await onCancelLesson(cancelTarget.id, cancelReason.trim() || "Cancelled by student");
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    if (!cancelTarget || busy) return;
+    setBusy("cancel");
+    try {
+      const result = await onCancelLesson(cancelTarget.id, cancelReason.trim() || "Cancelled by student");
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setCancelTarget(null);
+      setSelectedLesson(null);
+      setTab("cancelled");
+      onNotice(result.value.refunded ? "Lesson cancelled. Your lesson credit has been returned." : "Lesson cancelled. Cancellations within 24 hours of the start are not refunded.");
+    } finally {
+      setBusy(null);
     }
-    setCancelTarget(null);
-    setSelectedLesson(null);
-    setTab("cancelled");
-    onNotice(result.value.refunded ? "Lesson cancelled. Your lesson credit has been returned." : "Lesson cancelled. Cancellations within 24 hours of the start are not refunded.");
   }
 
   async function rebook(lesson: StudentLesson) {
@@ -305,9 +324,9 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
             {lesson.status === "completed" && <>
               <button type="button" className="secondary-button compact-button" onClick={() => setSelectedLesson(lesson)}><Icon name="file" size={14} /> View report</button>
               {lesson.attendance !== "no-show" && !lesson.ratings?.some((rating) => rating.from === "student") && <button type="button" className="icon-text-button lesson-rate-button" onClick={() => setSelectedLesson(lesson)}><Icon name="star" size={14} /> Rate</button>}
-              <button type="button" className="icon-text-button" onClick={() => rebook(lesson)}><Icon name="repeat" size={14} /> Rebook</button>
+              <AsyncButton className="icon-text-button" pendingLabel="Rebooking…" onAction={() => rebook(lesson)}><Icon name="repeat" size={14} /> Rebook</AsyncButton>
             </>}
-            {lesson.status === "cancelled" && <button type="button" className="secondary-button compact-button" onClick={() => rebook(lesson)}><Icon name="repeat" size={14} /> Rebook lesson</button>}
+            {lesson.status === "cancelled" && <AsyncButton className="secondary-button compact-button" pendingLabel="Rebooking…" onAction={() => rebook(lesson)}><Icon name="repeat" size={14} /> Rebook lesson</AsyncButton>}
           </div>
         </article>)}
 
@@ -331,9 +350,9 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
         {selectedLesson.status === "completed" && <>
           <button type="button" className="secondary-button" onClick={() => onNotice("Lesson whiteboard opened.")}>Shared whiteboard</button>
           <button type="button" className="secondary-button" onClick={() => { downloadTextFile(`lumina-lesson-${selectedLesson.id}.txt`, lessonSummary(selectedLesson)); onNotice("Lesson summary downloaded."); }}>Download summary</button>
-          <button type="button" className="primary-button" onClick={() => rebook(selectedLesson)}>Rebook {selectedLesson.tutor.split(" ")[0]}</button>
+          <AsyncButton className="primary-button" pendingLabel="Rebooking…" onAction={() => rebook(selectedLesson)}>Rebook {selectedLesson.tutor.split(" ")[0]}</AsyncButton>
         </>}
-        {selectedLesson.status === "cancelled" && <button type="button" className="primary-button" onClick={() => rebook(selectedLesson)}>Rebook lesson</button>}
+        {selectedLesson.status === "cancelled" && <AsyncButton className="primary-button" pendingLabel="Rebooking…" onAction={() => rebook(selectedLesson)}>Rebook lesson</AsyncButton>}
       </>}>
       <div className="lesson-detail-grid">
         <div><span className="lesson-detail-icon"><Icon name="user" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">TUTOR</span><strong>{selectedLesson.tutor}</strong></span></div>
@@ -349,9 +368,9 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
         if (selectedLesson.status === "cancelled" || materials.length === 0) return null;
         return <div className="lesson-detail-section" data-testid="student-lesson-materials"><span className="eyebrow">LESSON MATERIALS</span>
           <div className="lesson-material-files">
-            {materials.map((item) => <button type="button" className="lesson-material-file" key={item.id} onClick={() => void downloadMaterial(item)}>
+            {materials.map((item) => <AsyncButton className="lesson-material-file" key={item.id} onAction={() => downloadMaterial(item)}>
               <Icon name="file" size={14} /><span>{item.title} · {item.category}</span><small>{formatSize(item.size)}</small><Icon name="download" size={14} />
-            </button>)}
+            </AsyncButton>)}
           </div>
         </div>;
       })()}
@@ -367,7 +386,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
     </StudentModal>}
 
     {bookingOpen && <StudentModal eyebrow="SCHEDULE A SESSION" title="Book a lesson" description="Pick a tutor, date, and one of the open 25-minute slots." onClose={() => setBookingOpen(false)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setBookingOpen(false)}>Cancel</button><button type="submit" form="book-lesson-form" className="primary-button" disabled={!bookForm.time || bookingSlots.length === 0}><Icon name="calendarAdd" size={15} /> Confirm booking</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setBookingOpen(false)} disabled={busy === "book"}>Cancel</button><button type="submit" form="book-lesson-form" className="primary-button" disabled={!bookForm.time || bookingSlots.length === 0 || busy === "book"} aria-busy={busy === "book" || undefined}>{busy === "book" ? <><Spinner />Booking…</> : <><Icon name="calendarAdd" size={15} /> Confirm booking</>}</button></>}>
       <form id="book-lesson-form" className="student-form-grid" onSubmit={submitBooking}>
         <label>Tutor<select value={bookForm.tutor} onChange={(event) => handleBookingTutor(event.target.value)}>{bookableTutors.map((tutor) => <option value={tutor.id} key={tutor.id}>{tutor.name} — {tutor.specialty}</option>)}</select></label>
         <label>Lesson focus<select value={bookForm.title} onChange={(event) => setBookForm({ ...bookForm, title: event.target.value })}>{focusOptions.map((focus) => <option value={focus} key={focus}>{focus}</option>)}</select></label>
@@ -387,7 +406,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
     </StudentModal>}
 
     {rescheduleTarget && <StudentModal eyebrow="RESCHEDULE" title={`Move ${rescheduleTarget.title}`} description={`Currently ${formatLessonDate(rescheduleTarget.date)} at ${rescheduleTarget.time} with ${rescheduleTarget.tutor}.`} onClose={() => setRescheduleTarget(null)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setRescheduleTarget(null)}>Keep current time</button><button type="submit" form="reschedule-form" className="primary-button" disabled={!rescheduleForm.time || rescheduleSlots.length === 0}>Save new time</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setRescheduleTarget(null)} disabled={busy === "reschedule"}>Keep current time</button><button type="submit" form="reschedule-form" className="primary-button" disabled={!rescheduleForm.time || rescheduleSlots.length === 0 || busy === "reschedule"} aria-busy={busy === "reschedule" || undefined}>{busy === "reschedule" ? <><Spinner />Saving…</> : "Save new time"}</button></>}>
       <form id="reschedule-form" className="student-form-grid" onSubmit={submitReschedule}>
         <label>New date<input type="date" min={todayISO()} value={rescheduleForm.date} onChange={(event) => handleRescheduleDate(event.target.value)} required /></label>
         <div className="student-slot-field full-field">
@@ -404,7 +423,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
     </StudentModal>}
 
     {cancelTarget && <StudentModal eyebrow="CANCEL LESSON" title={`Cancel ${cancelTarget.title}?`} description="Your lesson credit will be returned to your wallet. You can rebook at any time." onClose={() => setCancelTarget(null)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setCancelTarget(null)}>Keep lesson</button><button type="submit" form="cancel-form" className="danger-button">Cancel lesson</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setCancelTarget(null)} disabled={busy === "cancel"}>Keep lesson</button><button type="submit" form="cancel-form" className="danger-button" disabled={busy === "cancel"} aria-busy={busy === "cancel" || undefined}>{busy === "cancel" ? <><Spinner />Cancelling…</> : "Cancel lesson"}</button></>}>
       <form id="cancel-form" onSubmit={submitCancel}>
         <label className="student-field">Reason<select value={cancelReason} onChange={(event) => setCancelReason(event.target.value)}><option>Schedule conflict</option><option>Feeling unwell</option><option>Need to prepare more</option><option>Technical issue</option><option>Other</option></select></label>
         <div className="lesson-callout warning"><Icon name="clock" size={16} /><div><strong>Late cancellation policy</strong><p>Cancel at least 4 hours before the lesson to keep your credit. This demo always returns the credit.</p></div></div>

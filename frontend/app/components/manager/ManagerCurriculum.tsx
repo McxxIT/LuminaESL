@@ -3,6 +3,8 @@
 import { useCallback, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import Modal from "../shared/Modal";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import { CourseFormModal, LessonPlanModal, type CourseFormValues } from "./CurriculumForms";
 import ManagerLibrary from "./ManagerLibrary";
 import { useSchool } from "../../lib/hooks/useSchool";
@@ -91,14 +93,22 @@ async function downloadFile(file: AttachmentMeta, onNotice: (message: string) =>
 function UnitNameModal({ initial, onSubmit, onClose }: { initial: string; onSubmit: (title: string) => ServiceCall<unknown>; onClose: () => void }) {
   const [title, setTitle] = useState(initial);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = await onSubmit(title);
-    if (result.ok) onClose();
-    else setError(result.error);
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await onSubmit(title);
+      if (result.ok) onClose();
+      else setError(result.error);
+    } finally {
+      setSaving(false);
+    }
   }
   return <Modal eyebrow="UNIT" title={initial ? "Rename unit" : "Add a unit"} onClose={onClose}
-    footer={<><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" form="unit-form" className="primary-button">Save</button></>}>
+    footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" form="unit-form" className="primary-button" disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : "Save"}</button></>}>
     <form id="unit-form" className="student-form-grid" onSubmit={submit} noValidate>
       <label className="full-field">Unit name<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Unit 2: At the airport" autoFocus /></label>
       {error && <p className="form-error full-field" role="alert"><Icon name="x" size={14} /> {error}</p>}
@@ -149,7 +159,7 @@ export default function ManagerCurriculum({ user, onNotice }: { user: SchoolUser
         return result;
       }}
       onRemoveFile={(planId, attachmentId) => detachFileFromPlan(user.id, planId, attachmentId)}
-      onDownload={(file) => void downloadFile(file, onNotice)}
+      onDownload={(file) => downloadFile(file, onNotice)}
       onClose={() => setDialog(null)} />}
   </>;
 
@@ -167,12 +177,12 @@ export default function ManagerCurriculum({ user, onNotice }: { user: SchoolUser
           <p className="course-meta">{totalPlans} lesson plan{totalPlans === 1 ? "" : "s"} · {open.units.length} unit{open.units.length === 1 ? "" : "s"} · {open.students} enrolled student{open.students === 1 ? "" : "s"} · owned by {open.owner}</p>
         </div>
         <div className="page-heading-actions">
-          <button type="button" className="secondary-button" onClick={async () => { const result = await duplicateCourse(user.id, course.id); if (result.ok) setCourseId(result.value.id); onNotice(result.ok ? "Copied as a new draft you own." : result.error); }}><Icon name="repeat" size={15} /> Duplicate</button>
+          <AsyncButton className="secondary-button" pendingLabel="Duplicating…" onAction={async () => { const result = await duplicateCourse(user.id, course.id); if (result.ok) setCourseId(result.value.id); onNotice(result.ok ? "Copied as a new draft you own." : result.error); }}><Icon name="repeat" size={15} /> Duplicate</AsyncButton>
           {editable && <>
             <button type="button" className="secondary-button" onClick={() => setDialog({ kind: "edit", course })}><Icon name="edit" size={15} /> Details</button>
             {course.status === "published"
-              ? <button type="button" className="secondary-button" onClick={() => notify(setCourseStatus(user.id, course.id, "draft"), "Moved back to draft. New students can't be enrolled until it's published again.")}>Unpublish</button>
-              : <button type="button" className="primary-button" onClick={() => notify(setCourseStatus(user.id, course.id, "published"), `${course.title} is published. Managers can enroll students in it.`)}><Icon name="check" size={15} /> Publish</button>}
+              ? <AsyncButton className="secondary-button" pendingLabel="Unpublishing…" onAction={() => notify(setCourseStatus(user.id, course.id, "draft"), "Moved back to draft. New students can't be enrolled until it's published again.")}>Unpublish</AsyncButton>
+              : <AsyncButton className="primary-button" pendingLabel="Publishing…" onAction={() => notify(setCourseStatus(user.id, course.id, "published"), `${course.title} is published. Managers can enroll students in it.`)}><Icon name="check" size={15} /> Publish</AsyncButton>}
           </>}
         </div>
       </section>
@@ -184,10 +194,10 @@ export default function ManagerCurriculum({ user, onNotice }: { user: SchoolUser
         <div className="panel-header">
           <div><h2>{unit.title}</h2><p>{plans.length} lesson plan{plans.length === 1 ? "" : "s"}</p></div>
           {editable && <div className="course-row-actions">
-            <button type="button" className="icon-button" aria-label="Move unit up" disabled={unitIndex === 0} onClick={() => notify(moveUnit(user.id, unit.id, -1), "Unit moved.")}><Icon name="chevronLeft" size={15} /></button>
-            <button type="button" className="icon-button" aria-label="Move unit down" disabled={unitIndex === open.units.length - 1} onClick={() => notify(moveUnit(user.id, unit.id, 1), "Unit moved.")}><Icon name="chevronRight" size={15} /></button>
+            <AsyncButton className="icon-button" aria-label="Move unit up" pendingLabel={null} disabled={unitIndex === 0} onAction={() => notify(moveUnit(user.id, unit.id, -1), "Unit moved.")}><Icon name="chevronLeft" size={15} /></AsyncButton>
+            <AsyncButton className="icon-button" aria-label="Move unit down" pendingLabel={null} disabled={unitIndex === open.units.length - 1} onAction={() => notify(moveUnit(user.id, unit.id, 1), "Unit moved.")}><Icon name="chevronRight" size={15} /></AsyncButton>
             <button type="button" className="icon-button" aria-label="Rename unit" onClick={() => setDialog({ kind: "unit", courseId: course.id, unitId: unit.id, title: unit.title })}><Icon name="edit" size={15} /></button>
-            <button type="button" className="icon-button" aria-label="Delete unit" onClick={() => notify(removeUnit(user.id, unit.id), "Unit deleted.")}><Icon name="trash" size={15} /></button>
+            <AsyncButton className="icon-button" aria-label="Delete unit" pendingLabel={null} onAction={() => notify(removeUnit(user.id, unit.id), "Unit deleted.")}><Icon name="trash" size={15} /></AsyncButton>
           </div>}
         </div>
         <div className="course-plan-list">
@@ -205,9 +215,9 @@ export default function ManagerCurriculum({ user, onNotice }: { user: SchoolUser
                 </span>
               </button>
               {editable && <div className="course-row-actions">
-                <button type="button" className="icon-button" aria-label="Move plan up" disabled={planIndex === 0} onClick={() => notify(moveLessonPlan(user.id, plan.id, -1), "Plan moved.")}><Icon name="chevronLeft" size={15} /></button>
-                <button type="button" className="icon-button" aria-label="Move plan down" disabled={planIndex === plans.length - 1} onClick={() => notify(moveLessonPlan(user.id, plan.id, 1), "Plan moved.")}><Icon name="chevronRight" size={15} /></button>
-                <button type="button" className="icon-button" aria-label="Delete plan" onClick={() => notify(removeLessonPlan(user.id, plan.id), `${plan.title} deleted.`)}><Icon name="trash" size={15} /></button>
+                <AsyncButton className="icon-button" aria-label="Move plan up" pendingLabel={null} disabled={planIndex === 0} onAction={() => notify(moveLessonPlan(user.id, plan.id, -1), "Plan moved.")}><Icon name="chevronLeft" size={15} /></AsyncButton>
+                <AsyncButton className="icon-button" aria-label="Move plan down" pendingLabel={null} disabled={planIndex === plans.length - 1} onAction={() => notify(moveLessonPlan(user.id, plan.id, 1), "Plan moved.")}><Icon name="chevronRight" size={15} /></AsyncButton>
+                <AsyncButton className="icon-button" aria-label="Delete plan" pendingLabel={null} onAction={() => notify(removeLessonPlan(user.id, plan.id), `${plan.title} deleted.`)}><Icon name="trash" size={15} /></AsyncButton>
               </div>}
             </div>;
           })}
@@ -219,8 +229,8 @@ export default function ManagerCurriculum({ user, onNotice }: { user: SchoolUser
       {editable && <div className="course-footer-actions">
         <button type="button" className="secondary-button" onClick={() => setDialog({ kind: "unit", courseId: course.id, title: "" })}><Icon name="plus" size={15} /> Add unit</button>
         {course.status !== "archived"
-          ? <button type="button" className="danger-outline-button" onClick={() => notify(setCourseStatus(user.id, course.id, "archived"), "Course archived.")}>Archive course</button>
-          : <button type="button" className="secondary-button" onClick={() => notify(setCourseStatus(user.id, course.id, "draft"), "Course restored as a draft.")}>Restore as draft</button>}
+          ? <AsyncButton className="danger-outline-button" pendingLabel="Archiving…" onAction={() => notify(setCourseStatus(user.id, course.id, "archived"), "Course archived.")}>Archive course</AsyncButton>
+          : <AsyncButton className="secondary-button" pendingLabel="Restoring…" onAction={() => notify(setCourseStatus(user.id, course.id, "draft"), "Course restored as a draft.")}>Restore as draft</AsyncButton>}
       </div>}
       {dialogs}
     </div>;

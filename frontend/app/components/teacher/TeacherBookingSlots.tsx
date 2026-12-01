@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import type { ServiceCall } from "../../lib/school/services";
 import StudentModal from "../student/StudentModal";
 import {
@@ -56,6 +58,7 @@ export default function TeacherBookingSlots({ lessons, closedSlots, openedSlots,
   const [slotFilter, setSlotFilter] = useState<SlotFilter>("all");
   const [closureTarget, setClosureTarget] = useState<DaySlot | null>(null);
   const [closureReason, setClosureReason] = useState("Medical appointment");
+  const [requesting, setRequesting] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -100,19 +103,24 @@ export default function TeacherBookingSlots({ lessons, closedSlots, openedSlots,
 
   async function submitClosureRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!closureTarget) return;
+    if (!closureTarget || requesting) return;
     const reason = closureReason.trim();
     if (reason.length < 3) {
       onNotice("Add a short reason for closing this slot.");
       return;
     }
-    const result = await onRequestSlotClosure(slotDate, closureTarget.time, reason);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setRequesting(true);
+    try {
+      const result = await onRequestSlotClosure(slotDate, closureTarget.time, reason);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setClosureTarget(null);
+      onNotice(`Closure request for ${formatLessonDate(slotDate)} ${closureTarget.time}–${closureTarget.endTime} sent to your manager.`);
+    } finally {
+      setRequesting(false);
     }
-    setClosureTarget(null);
-    onNotice(`Closure request for ${formatLessonDate(slotDate)} ${closureTarget.time}–${closureTarget.endTime} sent to your manager.`);
   }
 
   async function withdrawClosureRequest(slot: DaySlot) {
@@ -231,13 +239,13 @@ export default function TeacherBookingSlots({ lessons, closedSlots, openedSlots,
               {slot.status === "booked" && slot.lesson && <button type="button" className="icon-text-button" onClick={() => onNavigate("Lessons")}><Icon name="file" size={14} /> View lesson</button>}
               {pending && <>
                 <span className="teacher-slot-badge pending">Pending</span>
-                <button type="button" className="icon-text-button" onClick={() => withdrawClosureRequest(slot)}><Icon name="x" size={14} /> Withdraw</button>
+                <AsyncButton className="icon-text-button" pendingLabel="Withdrawing…" onAction={() => withdrawClosureRequest(slot)}><Icon name="x" size={14} /> Withdraw</AsyncButton>
               </>}
               {!pending && !past && slot.status === "open" && !rejected && <button type="button" className="secondary-button compact-button" onClick={() => openClosureRequest(slot)}><Icon name="lock" size={14} /> Request closure</button>}
-              {!past && slot.status === "closed" && <button type="button" className="secondary-button compact-button" onClick={() => openSlot(slot)}><Icon name="check" size={14} /> Open slot</button>}
+              {!past && slot.status === "closed" && <AsyncButton className="secondary-button compact-button" pendingLabel="Opening…" onAction={() => openSlot(slot)}><Icon name="check" size={14} /> Open slot</AsyncButton>}
               {!past && rejected && <>
                 <button type="button" className="secondary-button compact-button" onClick={() => openClosureRequest(slot)}><Icon name="lock" size={14} /> Request again</button>
-                <button type="button" className="icon-text-button" onClick={() => openSlot(slot)}><Icon name="x" size={14} /> Dismiss</button>
+                <AsyncButton className="icon-text-button" pendingLabel={null} onAction={() => openSlot(slot)}><Icon name="x" size={14} /> Dismiss</AsyncButton>
               </>}
               {past && !pending && slot.status !== "booked" && <span className="teacher-slot-badge past">Past slot</span>}
             </div>
@@ -248,7 +256,7 @@ export default function TeacherBookingSlots({ lessons, closedSlots, openedSlots,
     </section>
 
     {closureTarget && <StudentModal eyebrow="REQUEST SLOT CLOSURE" title={`Close ${closureTarget.time}–${closureTarget.endTime}?`} description={`${formatLongDate(slotDate)} · Your manager must approve this request before the slot is closed.`} onClose={() => setClosureTarget(null)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setClosureTarget(null)}>Keep slot open</button><button type="submit" form="slot-closure-form" className="primary-button" disabled={closureReason.trim().length < 3}><Icon name="lock" size={15} /> Send for approval</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setClosureTarget(null)} disabled={requesting}>Keep slot open</button><button type="submit" form="slot-closure-form" className="primary-button" disabled={closureReason.trim().length < 3 || requesting} aria-busy={requesting || undefined}>{requesting ? <><Spinner />Sending…</> : <><Icon name="lock" size={15} /> Send for approval</>}</button></>}>
       <form id="slot-closure-form" onSubmit={submitClosureRequest}>
         <label className="student-field">Reason for closing this slot<textarea rows={4} value={closureReason} onChange={(event) => setClosureReason(event.target.value)} placeholder="e.g. Medical appointment — I will not be able to teach at this time." autoFocus /></label>
         <div className="lesson-callout warning"><Icon name="clock" size={16} /><div><strong>Manager approval required</strong><p>The slot is held while your manager reviews the request. If it is declined, the slot reopens automatically.</p></div></div>

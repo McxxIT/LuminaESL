@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import Spinner from "../shared/Spinner";
 import { useSchool } from "../../lib/hooks/useSchool";
 import { recentActivity, type ActivityEntry, type SchoolData, type SchoolUser } from "../../lib/school";
 import { updateSchoolSettings } from "../../lib/school/services";
@@ -51,6 +52,7 @@ function RulesForm({ user, settings, onNotice }: { user: SchoolUser; settings: R
     refundTeacherCancellations: settings.refundTeacherCancellations,
   });
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const dirty = form.schoolName !== settings.schoolName
     || Number(form.onTheSpotCancellationHours) !== settings.onTheSpotCancellationHours
     || Number(form.performanceWindowDays) !== settings.performanceWindowDays
@@ -59,16 +61,22 @@ function RulesForm({ user, settings, onNotice }: { user: SchoolUser; settings: R
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = await updateSchoolSettings(user.id, {
-      schoolName: form.schoolName,
-      onTheSpotCancellationHours: Number(form.onTheSpotCancellationHours),
-      performanceWindowDays: Number(form.performanceWindowDays),
-      studentLateCancellationHours: Number(form.studentLateCancellationHours),
-      refundTeacherCancellations: form.refundTeacherCancellations,
-    });
-    if (!result.ok) return setError(result.error);
+    if (saving) return;
+    setSaving(true);
     setError("");
-    onNotice("School settings saved. Scores, warnings, and refunds use the new rules now.");
+    try {
+      const result = await updateSchoolSettings(user.id, {
+        schoolName: form.schoolName,
+        onTheSpotCancellationHours: Number(form.onTheSpotCancellationHours),
+        performanceWindowDays: Number(form.performanceWindowDays),
+        studentLateCancellationHours: Number(form.studentLateCancellationHours),
+        refundTeacherCancellations: form.refundTeacherCancellations,
+      });
+      if (!result.ok) return setError(result.error);
+      onNotice("School settings saved. Scores, warnings, and refunds use the new rules now.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return <form className="panel student-panel settings-rules" onSubmit={submit} noValidate>
@@ -93,7 +101,7 @@ function RulesForm({ user, settings, onNotice }: { user: SchoolUser; settings: R
       <label className="settings-toggle"><input type="checkbox" checked={form.refundTeacherCancellations} onChange={(event) => setForm({ ...form, refundTeacherCancellations: event.target.checked })} /><span>{form.refundTeacherCancellations ? "On" : "Off"}</span></label>
     </div>
     {error && <p className="form-error" role="alert"><Icon name="x" size={14} /> {error}</p>}
-    <div className="settings-actions"><span className="manager-help">{dirty ? "You have unsaved changes." : "All changes saved."}</span><button type="submit" className="primary-button" disabled={!dirty}><Icon name="save" size={15} /> Save settings</button></div>
+    <div className="settings-actions"><span className="manager-help">{dirty ? "You have unsaved changes." : "All changes saved."}</span><button type="submit" className="primary-button" disabled={!dirty || saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : <><Icon name="save" size={15} /> Save settings</>}</button></div>
   </form>;
 }
 
@@ -215,11 +223,11 @@ function ImportPanel({ onNotice }: { onNotice: (message: string) => void }) {
 
     <div className="settings-actions">
       <span className="manager-help">{preview ? "Nothing has been written yet." : "Preview first: it writes nothing."}</span>
-      <button type="button" className="cancel-button" onClick={previewCapture} disabled={!pending || busy !== null}>
-        <Icon name="search" size={15} /> {busy === "preview" ? "Checking…" : "Preview"}
+      <button type="button" className="cancel-button" onClick={() => void previewCapture()} disabled={!pending || busy !== null} aria-busy={busy === "preview" || undefined}>
+        {busy === "preview" ? <><Spinner />Checking…</> : <><Icon name="search" size={15} /> Preview</>}
       </button>
-      <button type="button" className="primary-button" onClick={importCapture} disabled={!pending || busy !== null}>
-        <Icon name="upload" size={15} /> {busy === "import" ? "Importing…" : "Import into the shared school"}
+      <button type="button" className="primary-button" onClick={() => void importCapture()} disabled={!pending || busy !== null} aria-busy={busy === "import" || undefined}>
+        {busy === "import" ? <><Spinner />Importing…</> : <><Icon name="upload" size={15} /> Import into the shared school</>}
       </button>
     </div>
 

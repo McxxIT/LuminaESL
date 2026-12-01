@@ -4,6 +4,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Icon from "../Icon";
 import StudentModal from "../student/StudentModal";
+import AsyncButton from "../shared/AsyncButton";
+import Spinner from "../shared/Spinner";
 import type { AddTeacherLessonInput, CancelLessonRequestInput, CompleteLessonInput } from "./useTeacherWorkspace";
 import { teacherFocusOptions } from "../../lib/data";
 import type { ServiceCall } from "../../lib/school/services";
@@ -103,6 +105,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
     notes: "",
   });
   const [completeForm, setCompleteForm] = useState<CompleteLessonInput>({ attendance: "attended", feedback: "", homework: "" });
+  const [busy, setBusy] = useState<"add" | "cancel" | "complete" | null>(null);
 
   const selected = lessons.find((lesson) => lesson.id === selectedId) ?? null;
   const cancelTarget = lessons.find((lesson) => lesson.id === cancelId) ?? null;
@@ -156,6 +159,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
 
   async function submitAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const student = students.find((item) => item.id === addForm.studentId);
     if (!student) {
       onNotice("Choose a student for this lesson.");
@@ -169,22 +173,27 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
       onNotice("Choose an open 25-minute slot for this lesson.");
       return;
     }
-    const result = await onAddLesson({
-      studentId: student.id,
-      date: addForm.date,
-      time: addForm.time,
-      duration: LESSON_SLOT_MINUTES,
-      title: addForm.title,
-      focus: [addForm.title.split(" ")[0], "Tutoring"],
-      notes: addForm.notes.trim() || `Focus on ${addForm.title.toLowerCase()} with ${student.name}.`,
-    });
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setBusy("add");
+    try {
+      const result = await onAddLesson({
+        studentId: student.id,
+        date: addForm.date,
+        time: addForm.time,
+        duration: LESSON_SLOT_MINUTES,
+        title: addForm.title,
+        focus: [addForm.title.split(" ")[0], "Tutoring"],
+        notes: addForm.notes.trim() || `Focus on ${addForm.title.toLowerCase()} with ${student.name}.`,
+      });
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setAddOpen(false);
+      setTab("upcoming");
+      onNotice(`${addForm.title} scheduled with ${student.name} for ${formatLessonDate(addForm.date)} at ${addForm.time}.`);
+    } finally {
+      setBusy(null);
     }
-    setAddOpen(false);
-    setTab("upcoming");
-    onNotice(`${addForm.title} scheduled with ${student.name} for ${formatLessonDate(addForm.date)} at ${addForm.time}.`);
   }
 
   function openCancel(lesson: TeacherLesson) {
@@ -221,7 +230,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
 
   async function submitCancel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!cancelTarget) return;
+    if (!cancelTarget || busy) return;
     const comment = cancelComment.trim();
     if (comment.length < 10) {
       onNotice("Add a short comment explaining why this lesson needs to be cancelled.");
@@ -231,13 +240,18 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
       onNotice("Attach an image or PDF as supporting evidence for the cancellation.");
       return;
     }
-    const result = await onRequestLessonCancellation(cancelTarget.id, { reason: cancelReason.trim(), comment, attachment: cancelAttachment });
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setBusy("cancel");
+    try {
+      const result = await onRequestLessonCancellation(cancelTarget.id, { reason: cancelReason.trim(), comment, attachment: cancelAttachment });
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setCancelId(null);
+      onNotice("Cancellation request sent to your manager for approval.");
+    } finally {
+      setBusy(null);
     }
-    setCancelId(null);
-    onNotice("Cancellation request sent to your manager for approval.");
   }
 
   function openComplete(lesson: TeacherLesson) {
@@ -248,16 +262,21 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
 
   async function submitComplete(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!completeTarget) return;
-    const result = await onCompleteLesson(completeTarget.id, completeForm);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    if (!completeTarget || busy) return;
+    setBusy("complete");
+    try {
+      const result = await onCompleteLesson(completeTarget.id, completeForm);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setCompleteId(null);
+      setSelectedId(null);
+      setTab("completed");
+      onNotice(completeForm.attendance === "attended" ? `${completeTarget.title} marked complete.` : `${completeTarget.title} marked as a no-show.`);
+    } finally {
+      setBusy(null);
     }
-    setCompleteId(null);
-    setSelectedId(null);
-    setTab("completed");
-    onNotice(completeForm.attendance === "attended" ? `${completeTarget.title} marked complete.` : `${completeTarget.title} marked as a no-show.`);
   }
 
   async function downloadMaterial(lesson: TeacherLesson, material: TeacherLessonMaterial) {
@@ -300,13 +319,13 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
     if (!attachment.dataUrl) {
       return <div className="lesson-detail-section">
         <span className="eyebrow">ATTACHMENT</span>
-        <button type="button" className="icon-text-button" onClick={async () => {
+        <AsyncButton className="icon-text-button" pendingLabel="Downloading…" onAction={async () => {
           try {
             if (!(await downloadAttachmentFile(attachment))) onNotice(`${attachment.name} is not available on this device yet.`);
           } catch {
             onNotice(`Could not download ${attachment.name}. Try again.`);
           }
-        }}><Icon name="file" size={14} /> {attachment.name}</button>
+        }}><Icon name="file" size={14} /> {attachment.name}</AsyncButton>
       </div>;
     }
     return <div className="lesson-detail-section">
@@ -391,7 +410,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
         <button type="button" className="cancel-button" onClick={() => setSelectedId(null)}>Close</button>
         {selected.status === "scheduled" && <>
           {selected.cancellation?.status === "pending"
-            ? <button type="button" className="danger-outline-button" onClick={() => { withdrawCancellation(selected); setSelectedId(null); }}>Withdraw request</button>
+            ? <AsyncButton className="danger-outline-button" pendingLabel="Withdrawing…" onAction={async () => { await withdrawCancellation(selected); setSelectedId(null); }}>Withdraw request</AsyncButton>
             : <button type="button" className="danger-outline-button" onClick={() => openCancel(selected)}>Request cancellation</button>}
           {canJoinLesson(selected) && <button type="button" className="primary-button" onClick={() => joinLesson(selected)}>Join classroom</button>}
         </>}
@@ -414,11 +433,11 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
             <strong>{selected.material.title}</strong>
             <small>{selected.material.position && selected.material.courseTitle ? `Plan ${selected.material.position} of ${selected.material.total} · ${selected.material.courseTitle}` : selected.material.fileName} · {selected.material.assignedBy} · {formatLessonDate(selected.material.assignedAt)}</small>
           </div>
-          <button type="button" className="secondary-button compact-button" onClick={() => downloadMaterial(selected, selected.material!)}><Icon name="download" size={14} /> Plan</button>
+          <AsyncButton className="secondary-button compact-button" pendingLabel="Downloading…" onAction={() => downloadMaterial(selected, selected.material!)}><Icon name="download" size={14} /> Plan</AsyncButton>
           {selected.material.files && selected.material.files.length > 0 && <div className="lesson-material-files">
-            {selected.material.files.map((file) => <button type="button" className="lesson-material-file" key={file.id} onClick={() => void downloadPlanFile(file)}>
+            {selected.material.files.map((file) => <AsyncButton className="lesson-material-file" key={file.id} onAction={() => downloadPlanFile(file)}>
               <Icon name="file" size={14} /><span>{file.name}</span><small>{file.size > 1048576 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`}</small><Icon name="download" size={14} />
-            </button>)}
+            </AsyncButton>)}
           </div>}
         </div>}
       {selected.libraryMaterials && selected.libraryMaterials.length > 0 && <div className="lesson-material" data-testid="teacher-library-materials">
@@ -428,9 +447,9 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
           <strong>{selected.libraryMaterials.length} file{selected.libraryMaterials.length === 1 ? "" : "s"} for this lesson</strong>
         </div>
         <div className="lesson-material-files">
-          {selected.libraryMaterials.map((item) => <button type="button" className="lesson-material-file" key={item.id} onClick={() => void downloadPlanFile({ id: item.attachmentId, name: item.fileName, type: item.type, size: item.size, storageKey: item.storageKey ?? "" })}>
+          {selected.libraryMaterials.map((item) => <AsyncButton className="lesson-material-file" key={item.id} onAction={() => downloadPlanFile({ id: item.attachmentId, name: item.fileName, type: item.type, size: item.size, storageKey: item.storageKey ?? "" })}>
             <Icon name="file" size={14} /><span>{item.title} · {item.category}</span><small>{item.size > 1048576 ? `${(item.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(item.size / 1024))} KB`}</small><Icon name="download" size={14} />
-          </button>)}
+          </AsyncButton>)}
         </div>
       </div>}
       {!selected.material && !selected.libraryMaterials?.length && <div className="lesson-material empty">
@@ -459,7 +478,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
     </StudentModal>}
 
     {addOpen && <StudentModal eyebrow="SCHEDULE A SESSION" title="Add a lesson" description="Create a 25-minute session in one of your open slots." onClose={() => setAddOpen(false)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setAddOpen(false)}>Cancel</button><button type="submit" form="add-teacher-lesson-form" className="primary-button" disabled={addSlots.length === 0}><Icon name="calendarAdd" size={15} /> Confirm lesson</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setAddOpen(false)} disabled={busy === "add"}>Cancel</button><button type="submit" form="add-teacher-lesson-form" className="primary-button" disabled={addSlots.length === 0 || busy === "add"} aria-busy={busy === "add" || undefined}>{busy === "add" ? <><Spinner />Scheduling…</> : <><Icon name="calendarAdd" size={15} /> Confirm lesson</>}</button></>}>
       <form id="add-teacher-lesson-form" className="student-form-grid" onSubmit={submitAdd}>
         <label>Student<select value={addForm.studentId} onChange={(event) => setAddForm({ ...addForm, studentId: event.target.value })}>{students.map((student) => <option value={student.id} key={student.id}>{student.name} — {student.level}</option>)}</select></label>
         <label>Lesson focus<select value={addForm.title} onChange={(event) => setAddForm({ ...addForm, title: event.target.value })}>{teacherFocusOptions.map((focus) => <option value={focus} key={focus}>{focus}</option>)}</select></label>
@@ -471,7 +490,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
     </StudentModal>}
 
     {cancelTarget && <StudentModal eyebrow="CANCELLATION REQUEST" title={`Request cancellation of ${cancelTarget.title}?`} description="Your manager needs to approve this before the lesson is cancelled." onClose={() => setCancelId(null)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setCancelId(null)}>Keep lesson</button><button type="submit" form="teacher-cancel-form" className="danger-button" disabled={cancelComment.trim().length < 10 || !cancelAttachment}>Send request</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setCancelId(null)} disabled={busy === "cancel"}>Keep lesson</button><button type="submit" form="teacher-cancel-form" className="danger-button" disabled={cancelComment.trim().length < 10 || !cancelAttachment || busy === "cancel"} aria-busy={busy === "cancel" || undefined}>{busy === "cancel" ? <><Spinner />Sending…</> : "Send request"}</button></>}>
       <form id="teacher-cancel-form" className="student-form-grid" onSubmit={submitCancel}>
         {cancelIsOnTheSpot && <div className="lesson-callout warning full-field"><Icon name="clock" size={16} /><div><strong>On-the-spot cancellation</strong><p>This lesson starts in less than {onTheSpotHours} hours. If your manager approves it, {Math.abs(ON_THE_SPOT_CANCELLATION_POINTS)} points come off your performance score.</p></div></div>}
         <label>Reason<select value={cancelReason} onChange={(event) => setCancelReason(event.target.value)}><option>Schedule conflict</option><option>Student requested a change</option><option>Teacher unavailable</option><option>Technical issue</option><option>Other</option></select></label>
@@ -489,7 +508,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
     </StudentModal>}
 
     {completeTarget && <StudentModal eyebrow="LESSON REPORT" title={`Complete ${completeTarget.title}`} description={`${completeTarget.studentName} · ${formatLongDate(completeTarget.date)} · ${completeTarget.time}–${completeTarget.endTime}`} onClose={() => setCompleteId(null)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setCompleteId(null)}>Cancel</button><button type="submit" form="teacher-complete-form" className="primary-button"><Icon name="check" size={15} /> Save report</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setCompleteId(null)} disabled={busy === "complete"}>Cancel</button><button type="submit" form="teacher-complete-form" className="primary-button" disabled={busy === "complete"} aria-busy={busy === "complete" || undefined}>{busy === "complete" ? <><Spinner />Saving…</> : <><Icon name="check" size={15} /> Save report</>}</button></>}>
       <form id="teacher-complete-form" className="student-form-grid" onSubmit={submitComplete}>
         <label>Attendance<select value={completeForm.attendance} onChange={(event) => setCompleteForm({ ...completeForm, attendance: event.target.value as TeacherAttendance })}><option value="attended">Attended</option><option value="no-show">No-show</option></select></label>
         <label className="full-field">Feedback<textarea rows={4} value={completeForm.feedback} onChange={(event) => setCompleteForm({ ...completeForm, feedback: event.target.value })} placeholder="What went well? What should the student practise next?" /></label>

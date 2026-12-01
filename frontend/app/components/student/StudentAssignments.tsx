@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import type { ServiceCall } from "../../lib/school/services";
 import StudentModal from "./StudentModal";
+import Spinner from "../shared/Spinner";
 import type { StudentAssignment } from "../../lib/types";
 
 type AssignmentsProps = {
@@ -27,6 +28,7 @@ export default function StudentAssignments({ assignments, onSubmitAssignment, on
   const [selected, setSelected] = useState<StudentAssignment | null>(null);
   const [submitTarget, setSubmitTarget] = useState<StudentAssignment | null>(null);
   const [response, setResponse] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const counts = useMemo(() => ({
     pending: assignments.filter((item) => item.status === "pending").length,
@@ -46,19 +48,25 @@ export default function StudentAssignments({ assignments, onSubmitAssignment, on
 
   async function submitWork(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!submitTarget || !response.trim()) {
+    if (!submitTarget || submitting) return;
+    if (!response.trim()) {
       onNotice("Add a response before submitting your work.");
       return;
     }
-    const result = await onSubmitAssignment(submitTarget.id, response.trim());
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    setSubmitting(true);
+    try {
+      const result = await onSubmitAssignment(submitTarget.id, response.trim());
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setSubmitTarget(null);
+      setResponse("");
+      setFilter("Submitted");
+      onNotice(`${submitTarget.title} submitted to ${submitTarget.tutor}.`);
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitTarget(null);
-    setResponse("");
-    setFilter("Submitted");
-    onNotice(`${submitTarget.title} submitted to ${submitTarget.tutor}.`);
   }
 
   return <div className="role-workspace student-page">
@@ -123,7 +131,7 @@ export default function StudentAssignments({ assignments, onSubmitAssignment, on
     </StudentModal>}
 
     {submitTarget && <StudentModal eyebrow={submitTarget.type.toUpperCase()} title={submitTarget.title} description={`${submitTarget.tutor} · ${submitTarget.dueLabel}`} onClose={() => setSubmitTarget(null)} size="wide"
-      footer={<><button type="button" className="cancel-button" onClick={() => setSubmitTarget(null)}>Cancel</button><button type="submit" form="assignment-submit-form" className="primary-button"><Icon name="upload" size={15} /> Submit assignment</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setSubmitTarget(null)} disabled={submitting}>Cancel</button><button type="submit" form="assignment-submit-form" className="primary-button" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? <><Spinner />Submitting…</> : <><Icon name="upload" size={15} /> Submit assignment</>}</button></>}>
       <form id="assignment-submit-form" className="student-submit-form" onSubmit={submitWork}>
         <div className="lesson-callout"><Icon name="help" size={16} /><div><strong>What to submit</strong><p>{submitTarget.instructions}</p></div></div>
         <label className="student-field">Your response<textarea rows={7} value={response} onChange={(event) => setResponse(event.target.value)} placeholder={submitTarget.type === "quiz" ? "Write your answers here, for example: 1-B, 2-A, 3-C…" : "Write or paste your work here. For recordings, add a link and a short transcript summary."} required /></label>

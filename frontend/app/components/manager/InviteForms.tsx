@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Icon from "../Icon";
 import Modal from "../shared/Modal";
+import Spinner from "../shared/Spinner";
 import { isDemoMode } from "../../lib/auth/mode";
 import type { InviteOutcome } from "../../lib/api/types";
 import { can, getSchoolSnapshot, type SchoolUser } from "../../lib/school";
@@ -79,7 +80,7 @@ export function InviteResultModal({ actorId, person, invite: initialInvite, canR
 
   return <Modal eyebrow="INVITATION" title={person.name} description={person.email} onClose={onClose}
     footer={<>
-      {canResend && !invite.sent && <button type="button" className="secondary-button" data-testid="invite-resend" disabled={busy} onClick={() => void resend()}><Icon name="mail" size={14} /> {busy ? "Sending" : "Resend invite"}</button>}
+      {canResend && !invite.sent && <button type="button" className="secondary-button" data-testid="invite-resend" disabled={busy} aria-busy={busy || undefined} onClick={() => void resend()}>{busy ? <><Spinner />Sending…</> : <><Icon name="mail" size={14} /> Resend invite</>}</button>}
       <button type="button" className="primary-button" onClick={onClose}>Done</button>
     </>}>
     <div data-testid="invite-result" className="student-form-grid">
@@ -110,7 +111,7 @@ export function ResendInviteButton({ actorId, person, onResult, compact = false 
     setBusy(false);
     onResult(person, result);
   }
-  return <button type="button" className={`secondary-button ${compact ? "compact-button" : ""}`} data-testid="invite-row-resend" disabled={busy} onClick={() => void send()}>
-    <Icon name="mail" size={14} /> {busy ? "Sending" : "Resend invite"}
+  return <button type="button" className={`secondary-button ${compact ? "compact-button" : ""}`} data-testid="invite-row-resend" disabled={busy} aria-busy={busy || undefined} onClick={() => void send()}>
+    {busy ? <><Spinner />Sending…</> : <><Icon name="mail" size={14} /> Resend invite</>}
   </button>;
 }

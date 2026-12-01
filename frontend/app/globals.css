@@ -1685,3 +1685,10 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
   .manager-table-row, .manager-table-head { padding-left: 14px; padding-right: 14px; }
   .manager-next-step { align-items: flex-start; flex-wrap: wrap; }
 }
+
+/* Loading states -------------------------------------------------------------------------- */
+@keyframes vc-spin { to { transform: rotate(360deg); } }
+.spinner { animation: vc-spin .7s linear infinite; border: 2px solid currentColor; border-radius: 50%; border-right-color: transparent; display: inline-block; flex: none; opacity: .9; vertical-align: -2px; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 1.8s; } }
+[aria-busy="true"] { cursor: progress; }
+.primary-button[aria-busy="true"], .secondary-button[aria-busy="true"], .danger-button[aria-busy="true"], .cancel-button[aria-busy="true"] { cursor: progress; opacity: .72; }

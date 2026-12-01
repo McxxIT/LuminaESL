@@ -5,6 +5,7 @@ import Icon from "../Icon";
 import { isApiDataMode } from "../../lib/auth/mode";
 import type { ServiceCall } from "../../lib/school/services";
 import StudentModal from "./StudentModal";
+import Spinner from "../shared/Spinner";
 import { creditPackages } from "../../lib/data";
 import { downloadTextFile } from "../../lib/student";
 import type { CreditTransaction } from "../../lib/types";
@@ -22,17 +23,24 @@ export default function StudentBilling({ creditHours, transactions, onPurchase, 
   const [buyOpen, setBuyOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState(1);
   const [autoRenew, setAutoRenew] = useState(true);
+  const [paying, setPaying] = useState(false);
   const selected = creditPackages[selectedPackage];
   const totalSpent = transactions.filter((transaction) => transaction.status === "paid").reduce((total, transaction) => total + transaction.amount, 0);
 
   async function buyCredits() {
-    const result = await onPurchase(selected.hours, selected.price);
-    if (!result.ok) {
-      onNotice(result.error);
-      return;
+    if (paying) return;
+    setPaying(true);
+    try {
+      const result = await onPurchase(selected.hours, selected.price);
+      if (!result.ok) {
+        onNotice(result.error);
+        return;
+      }
+      setBuyOpen(false);
+      onNotice(`${selected.hours} ${selected.hours === 1 ? "credit" : "credits"} added to your wallet.`);
+    } finally {
+      setPaying(false);
     }
-    setBuyOpen(false);
-    onNotice(`${selected.hours} ${selected.hours === 1 ? "credit" : "credits"} added to your wallet.`);
   }
 
   function downloadInvoice(transaction: CreditTransaction) {
@@ -124,7 +132,7 @@ export default function StudentBilling({ creditHours, transactions, onPurchase, 
     </div>
 
     {!apiMode && buyOpen && <StudentModal eyebrow="BUY CREDITS" title="Add lesson credits" description="Choose a credit pack. Credits are added instantly and can be used to book any tutor." onClose={() => setBuyOpen(false)}
-      footer={<><button type="button" className="cancel-button" onClick={() => setBuyOpen(false)}>Cancel</button><button type="button" className="primary-button" onClick={buyCredits}><Icon name="wallet" size={15} /> Pay ${selected.price}</button></>}>
+      footer={<><button type="button" className="cancel-button" onClick={() => setBuyOpen(false)} disabled={paying}>Cancel</button><button type="button" className="primary-button" onClick={() => void buyCredits()} disabled={paying} aria-busy={paying || undefined}>{paying ? <><Spinner />Processing…</> : <><Icon name="wallet" size={15} /> Pay ${selected.price}</>}</button></>}>
       <div className="purchase-options">
         {creditPackages.map((pack, index) => <button type="button" className={`purchase-option ${selectedPackage === index ? "active" : ""}`} key={pack.hours} onClick={() => setSelectedPackage(index)}>
           <span className="purchase-radio">{selectedPackage === index && <i />}</span>

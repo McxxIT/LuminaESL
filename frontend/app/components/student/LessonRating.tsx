@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Icon from "../Icon";
+import Spinner from "../shared/Spinner";
 import type { RateLessonInput, ServiceCall } from "../../lib/school/services";
 import type { StudentLesson } from "../../lib/types";
 
@@ -23,20 +24,26 @@ export default function LessonRating({ lesson, onRate, onNotice }: {
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
   const source = open.includes(from) ? from : open[0];
 
   if (lesson.status !== "completed") return null;
   if (lesson.attendance === "no-show") return <div className="lesson-detail-section"><span className="eyebrow">RATE THIS LESSON</span><p className="lesson-rating-hint">This lesson was marked as missed, so it can&apos;t be rated.</p></div>;
 
   async function submit() {
-    if (!source) return;
+    if (!source || sending) return;
     if (!score) return setError("Choose how many stars.");
-    const result = await onRate(lesson.id, { from: source, score, comment });
-    if (!result.ok) return setError(result.error);
+    setSending(true);
     setError("");
-    setScore(0);
-    setComment("");
-    onNotice(source === "parent" ? "Thanks! Your parent's rating was sent to the teacher's record." : "Thanks for rating your lesson!");
+    try {
+      const result = await onRate(lesson.id, { from: source, score, comment });
+      if (!result.ok) return setError(result.error);
+      setScore(0);
+      setComment("");
+      onNotice(source === "parent" ? "Thanks! Your parent's rating was sent to the teacher's record." : "Thanks for rating your lesson!");
+    } finally {
+      setSending(false);
+    }
   }
 
   return <div className="lesson-detail-section lesson-rating">
@@ -57,7 +64,7 @@ export default function LessonRating({ lesson, onRate, onNotice }: {
       </div>
       <textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Optional: what went well or could be better?" aria-label="Comment" />
       {error && <p className="form-error" role="alert"><Icon name="x" size={14} /> {error}</p>}
-      <button type="button" className="primary-button compact-button" onClick={submit}><Icon name="star" size={14} /> Send rating</button>
+      <button type="button" className="primary-button compact-button" onClick={() => void submit()} disabled={sending} aria-busy={sending || undefined}>{sending ? <><Spinner />Sending…</> : <><Icon name="star" size={14} /> Send rating</>}</button>
     </div> : <p className="lesson-rating-hint">Thanks, this lesson has been rated.</p>}
   </div>;
 }

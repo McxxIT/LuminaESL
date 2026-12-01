@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import Icon from "../Icon";
+import AsyncButton from "../shared/AsyncButton";
 import { LibraryItemFormModal, formatFileSize, libraryFormValues, type LibraryFormValues } from "./LibraryForms";
 import { useSchool } from "../../lib/hooks/useSchool";
 import { can, libraryCategories, libraryItemsFor, nameOf, type LibraryItem, type SchoolData, type SchoolUser } from "../../lib/school";
@@ -83,12 +84,12 @@ export default function ManagerLibrary({ user, onNotice, toggle }: { user: Schoo
           {row.item.tags.length > 0 && <div className="lesson-tags">{row.item.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
           <div className="course-card-stats"><span>{row.file ? `${row.file.name} · ${formatFileSize(row.file.size)}` : "File unavailable"}</span><span><b>{row.lessons}</b> lesson{row.lessons === 1 ? "" : "s"}</span></div>
           <div className="course-row-actions">
-            <button type="button" className="secondary-button compact-button" onClick={() => void download(row)} disabled={!row.file}><Icon name="download" size={14} /> Download</button>
+            <AsyncButton className="secondary-button compact-button" pendingLabel="Downloading…" onAction={() => download(row)} disabled={!row.file}><Icon name="download" size={14} /> Download</AsyncButton>
             {row.editable && <>
               <button type="button" className="secondary-button compact-button" onClick={() => setDialog({ kind: "edit", item: row.item })}><Icon name="edit" size={14} /> Edit</button>
               {row.item.status === "published"
-                ? <button type="button" className="danger-outline-button compact-button" onClick={() => notify(setLibraryItemStatus(user.id, row.item.id, "archived"), `${row.item.title} archived. Lessons that already use it keep access.`)}>Archive</button>
-                : <button type="button" className="secondary-button compact-button" onClick={() => notify(setLibraryItemStatus(user.id, row.item.id, "published"), `${row.item.title} is back in the library.`)}>Unarchive</button>}
+                ? <AsyncButton className="danger-outline-button compact-button" pendingLabel="Archiving…" onAction={() => notify(setLibraryItemStatus(user.id, row.item.id, "archived"), `${row.item.title} archived. Lessons that already use it keep access.`)}>Archive</AsyncButton>
+                : <AsyncButton className="secondary-button compact-button" pendingLabel="Restoring…" onAction={() => notify(setLibraryItemStatus(user.id, row.item.id, "published"), `${row.item.title} is back in the library.`)}>Unarchive</AsyncButton>}
             </>}
           </div>
         </div>)}

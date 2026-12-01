@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Icon from "./Icon";
+import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
 import { setPasswordWithToken } from "../lib/api/auth";
 import { clearInviteHash } from "../lib/auth/invite-hash";
@@ -67,7 +68,7 @@ export default function SetPasswordScreen({ token, onDone }: { token: string; on
           <label>New password<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
           <label>Confirm password<input type="password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} required /></label>
           {error && <p className="auth-error" role="alert" data-testid="set-password-error">{error}</p>}
-          <button type="submit" className="primary-button auth-submit" disabled={submitting}>{submitting ? "Saving" : "Set password"} <Icon name="arrow" size={16} /></button>
+          <button type="submit" className="primary-button auth-submit" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? <><Spinner />Saving…</> : <>Set password <Icon name="arrow" size={16} /></>}</button>
         </form>
         <p className="auth-note"><button type="button" className="text-button" onClick={onDone}>Back to sign in</button></p>
       </>
