@@ -27,6 +27,11 @@ export default fp<DbPluginOptions>(
   async (app, options) => {
     const client = postgres(options.connectionString, {
       max: options.max ?? 10,
+      // Fail a stalled connection attempt instead of waiting forever, and recycle
+      // connections the pooler closes while idle (Supabase drops idle clients).
+      connect_timeout: 10,
+      idle_timeout: 20,
+      max_lifetime: 60 * 15,
       onnotice: () => undefined,
       types: pgTypes,
     });

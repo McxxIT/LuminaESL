@@ -20,11 +20,20 @@ import {
   teacherProfiles,
   users,
 } from "../db/schema.js";
+import { runLimited } from "../lib/concurrency.js";
 import { adminIds } from "../lib/scope.js";
 import { lessonLibraryLinkRecord, libraryItemRecord } from "./library.js";
 
 /** Mirrors `SCHOOL_SCHEMA_VERSION` in `frontend/app/lib/school/types.ts`. */
 export const SCHOOL_SCHEMA_VERSION = 3;
+
+/**
+ * Bootstrap reads 20 tables. Firing them all at once issues more concurrent
+ * queries than the postgres.js pool has connections (10), which deadlocks the
+ * pool and leaves the request hanging forever. Four at a time keeps the route
+ * well under the pool ceiling and still finishes in a few round trips.
+ */
+const BOOTSTRAP_QUERY_CONCURRENCY = 4;
 
 /** The response keys, checked against `SchoolCollections` in `tests/contract.test.ts`. */
 export const BOOTSTRAP_COLLECTION_KEYS = [
@@ -94,28 +103,31 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
         adminRows,
         libraryItemRows,
         lessonLibraryRows,
-      ] = await Promise.all([
-        app.db.select().from(users),
-        app.db.select().from(teacherProfiles),
-        app.db.select().from(studentProfiles),
-        app.db.select().from(courses),
-        app.db.select().from(courseUnits),
-        app.db.select().from(lessonPlans),
-        app.db.select().from(attachments),
-        app.db.select().from(enrollments),
-        app.db.select().from(lessons),
-        app.db.select().from(slotOpenings),
-        app.db.select().from(requests),
-        app.db.select().from(absences),
-        app.db.select().from(ratings),
-        app.db.select().from(assignments),
-        app.db.select().from(creditEntries),
-        app.db.select().from(activity),
-        app.db.select().from(settings),
-        adminIds(app.db),
-        app.db.select().from(libraryItems),
-        app.db.select().from(lessonLibraryItems),
-      ]);
+      ] = await runLimited(
+        [
+          () => app.db.select().from(users),
+          () => app.db.select().from(teacherProfiles),
+          () => app.db.select().from(studentProfiles),
+          () => app.db.select().from(courses),
+          () => app.db.select().from(courseUnits),
+          () => app.db.select().from(lessonPlans),
+          () => app.db.select().from(attachments),
+          () => app.db.select().from(enrollments),
+          () => app.db.select().from(lessons),
+          () => app.db.select().from(slotOpenings),
+          () => app.db.select().from(requests),
+          () => app.db.select().from(absences),
+          () => app.db.select().from(ratings),
+          () => app.db.select().from(assignments),
+          () => app.db.select().from(creditEntries),
+          () => app.db.select().from(activity),
+          () => app.db.select().from(settings),
+          () => adminIds(app.db),
+          () => app.db.select().from(libraryItems),
+          () => app.db.select().from(lessonLibraryItems),
+        ] as const,
+        BOOTSTRAP_QUERY_CONCURRENCY,
+      );
 
       const adminIdSet = new Set(adminRows);
       const profileByUser = new Map(
