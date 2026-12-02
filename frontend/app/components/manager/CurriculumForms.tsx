@@ -152,7 +152,7 @@ export function LessonPlanModal({ unitTitle, plan, files, readOnly = false, onSa
 
     <div className="plan-files">
       {!readOnly && !savedPlanId && <button type="button" className="secondary-button compact-button plan-save-first" onClick={() => void save(false)} disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : <><Icon name="save" size={14} /> Save plan to attach files</>}</button>}
-      <div className="plan-sections-head"><span className="eyebrow">FILES FOR TEACHERS</span><span className="manager-help">PDF, images, Word or PowerPoint · up to 5 MB each</span></div>
+      <div className="plan-sections-head"><span className="eyebrow">FILES FOR TEACHERS</span><span className="manager-help">PDF, images, Word or PowerPoint · up to 4 MB each</span></div>
       {files.map((file) => <div className="plan-file" key={file.id}>
         <Icon name="file" size={16} />
         <AsyncButton className="plan-file-name" onAction={() => onDownload(file)}>{file.name}</AsyncButton>

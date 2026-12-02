@@ -4,6 +4,7 @@ import type * as schema from "../db/schema.js";
 import type { Env } from "../config/env.js";
 import type { Mailer } from "../lib/mailer.js";
 import type { Role } from "../lib/roles.js";
+import type { ObjectStorage } from "../lib/storage.js";
 
 export type TokenPayload = {
   sub: string;
@@ -15,6 +16,7 @@ declare module "fastify" {
   interface FastifyInstance {
     config: Env;
     mailer: Mailer;
+    storage: ObjectStorage;
     db: PostgresJsDatabase<typeof schema>;
     authenticate: preHandlerHookHandler;
     requireRole: (

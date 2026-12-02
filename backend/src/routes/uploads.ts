@@ -1,6 +1,4 @@
-import { createReadStream } from "node:fs";
-import { access, mkdir, writeFile } from "node:fs/promises";
-import { extname, join, resolve } from "node:path";
+import { extname } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { eq } from "drizzle-orm";
@@ -8,7 +6,6 @@ import { z } from "zod";
 import { attachments } from "../db/schema.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { assertCanAccessAttachment } from "../lib/scope.js";
-import { resolveUploadPath } from "../lib/upload-path.js";
 
 const idParams = z.object({ id: z.string().uuid() });
 
@@ -16,8 +13,12 @@ const idParams = z.object({ id: z.string().uuid() });
 const ACCEPTED_TYPES =
   /^(application\/pdf|image\/|application\/(msword|vnd\.openxmlformats-officedocument\.|vnd\.ms-powerpoint))/;
 
-/** Matches the frontend `MAX_UPLOAD_BYTES` (5 MB); the multipart limit in `app.ts` is the backstop. */
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+/**
+ * Matches the frontend `MAX_UPLOAD_BYTES` (4 MB). The multipart limit in
+ * `build-app.ts` is the backstop, and 4 MB stays under Vercel's 4.5 MB function
+ * request-body ceiling.
+ */
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 export const uploadRoutes: FastifyPluginAsync = async (app) => {
   app.post(
@@ -33,25 +34,29 @@ export const uploadRoutes: FastifyPluginAsync = async (app) => {
       const buffer = await file.toBuffer();
       if (buffer.length === 0) throw badRequest("Uploaded file is empty");
       if (buffer.length > MAX_UPLOAD_BYTES) {
-        throw badRequest("Files must be 5 MB or smaller.");
+        throw badRequest("Files must be 4 MB or smaller.");
       }
 
-      const directory = resolve(app.config.UPLOAD_DIR);
-      await mkdir(directory, { recursive: true });
-
       const storageKey = `${randomUUID()}${extname(file.filename)}`;
-      await writeFile(join(directory, storageKey), buffer);
+      await app.storage.put(storageKey, buffer, file.mimetype);
 
-      const [attachment] = await app.db
-        .insert(attachments)
-        .values({
-          name: file.filename,
-          type: file.mimetype,
-          size: buffer.length,
-          storageKey,
-          uploadedBy: request.user.sub,
-        })
-        .returning();
+      let attachment;
+      try {
+        [attachment] = await app.db
+          .insert(attachments)
+          .values({
+            name: file.filename,
+            type: file.mimetype,
+            size: buffer.length,
+            storageKey,
+            uploadedBy: request.user.sub,
+          })
+          .returning();
+      } catch (error) {
+        // Do not leave bytes behind when the metadata insert fails.
+        await app.storage.remove(storageKey);
+        throw error;
+      }
       if (!attachment) throw new Error("Failed to store attachment");
 
       reply.status(201);
@@ -88,22 +93,8 @@ export const uploadRoutes: FastifyPluginAsync = async (app) => {
       if (!attachment) throw notFound("Attachment not found");
       await assertCanAccessAttachment(app.db, request.user, attachment);
 
-      const filePath = resolveUploadPath(
-        app.config.UPLOAD_DIR,
-        attachment.storageKey,
-      );
-      if (!filePath) {
-        request.log.warn(
-          { attachmentId: attachment.id },
-          "attachment storageKey escapes UPLOAD_DIR; refusing download",
-        );
-        throw notFound("Attachment file is missing from storage");
-      }
-      try {
-        await access(filePath);
-      } catch {
-        throw notFound("Attachment file is missing from storage");
-      }
+      const object = await app.storage.open(attachment.storageKey);
+      if (!object) throw notFound("Attachment file is missing from storage");
 
       const safeName = attachment.name.replace(/["\r\n]/g, "");
       reply.header(
@@ -111,9 +102,7 @@ export const uploadRoutes: FastifyPluginAsync = async (app) => {
         `attachment; filename="${safeName}"`,
       );
 
-      return reply
-        .type(attachment.type)
-        .send(createReadStream(filePath));
+      return reply.type(attachment.type).send(object.stream);
     },
   );
 };

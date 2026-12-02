@@ -37,7 +37,30 @@ export const envSchema = z
     ACCESS_TOKEN_TTL: z.string().default("15m"),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
     CORS_ORIGIN: z.string().default("http://localhost:3000"),
+    /**
+     * Attachment byte storage. `local` writes to UPLOAD_DIR (dev, tests, Docker
+     * Compose); `vercel-blob` uses Vercel Blob and is required on Vercel, whose
+     * function filesystem is read-only. Unset: Vercel Blob when its credentials
+     * are present, local otherwise.
+     */
+    STORAGE_DRIVER: z.preprocess(
+      emptyToUndefined,
+      z.enum(["local", "vercel-blob"]).optional(),
+    ),
     UPLOAD_DIR: z.string().default("uploads"),
+    /** Access level of the connected Vercel Blob store (default private). */
+    BLOB_ACCESS: z.preprocess(
+      emptyToUndefined,
+      z.enum(["private", "public"]).optional(),
+    ),
+    /** Static Vercel Blob read-write token (set when the store is connected). */
+    BLOB_READ_WRITE_TOKEN: optionalString,
+    /** Vercel Blob store id, paired with the runtime OIDC token. */
+    BLOB_STORE_ID: optionalString,
+    /** Runtime OIDC token Vercel injects for Blob access. */
+    VERCEL_OIDC_TOKEN: optionalString,
+    /** Set by Vercel at runtime; used to fail fast instead of writing to /var/task. */
+    VERCEL: optionalString,
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
     /** Per-account limit on login, refresh, and change-password (requests per minute). */
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),

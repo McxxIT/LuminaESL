@@ -1083,7 +1083,7 @@ async function uploadsScenario(): Promise<void> {
   expectStatus(await upload(null, { name: "x.pdf", type: "application/pdf", bytes: content }), 401, "anonymous uploads");
   expectStatus(await upload(tok("managerA"), { name: "run.exe", type: "application/octet-stream", bytes: content }), 400, "unsupported file type");
   expectStatus(await upload(tok("managerA"), { name: "empty.pdf", type: "application/pdf", bytes: new Uint8Array() }), 400, "empty upload");
-  const oversized = await upload(tok("managerA"), { name: "big.pdf", type: "application/pdf", bytes: new Uint8Array(5 * 1024 * 1024 + 1) });
+  const oversized = await upload(tok("managerA"), { name: "big.pdf", type: "application/pdf", bytes: new Uint8Array(4 * 1024 * 1024 + 1) });
   check(oversized.status === 413 || oversized.status === 400, `oversized upload rejected (got ${oversized.status})`);
 
   // Current behavior: uploads write no activity row of their own.

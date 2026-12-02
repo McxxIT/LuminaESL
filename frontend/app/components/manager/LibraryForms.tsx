@@ -50,7 +50,7 @@ export function LibraryItemFormModal({ initial, categories, onSubmit, onClose }:
   }
 
   return <Modal eyebrow={creating ? "NEW MATERIAL" : "EDIT MATERIAL"} title={initial ? `Edit ${initial.title}` : "Add to the library"}
-    description={creating ? "One file per item: PDF, image, Word, or PowerPoint, up to 5 MB." : "To replace the file, archive this item and add a new one."} onClose={onClose}
+    description={creating ? "One file per item: PDF, image, Word, or PowerPoint, up to 4 MB." : "To replace the file, archive this item and add a new one."} onClose={onClose}
     footer={<><button type="button" className="cancel-button" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" form="library-item-form" className="primary-button" disabled={saving} aria-busy={saving || undefined}>{saving ? <><Spinner />{creating ? "Uploading…" : "Saving…"}</> : creating ? "Add to library" : "Save changes"}</button></>}>
     <form id="library-item-form" className="student-form-grid" onSubmit={submit} noValidate>
       {creating && <label className="full-field">File<input type="file" accept=".pdf,image/*,.doc,.docx,.ppt,.pptx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>}

@@ -12,6 +12,7 @@ import type { Env } from "./config/env.js";
 import { corsOrigins, resolveTrustProxy } from "./config/env.js";
 import { AppError } from "./lib/errors.js";
 import { createMailer, type Mailer } from "./lib/mailer.js";
+import { createStorage } from "./lib/storage.js";
 import authPlugin from "./plugins/auth.js";
 import dbPlugin from "./plugins/db.js";
 import { apiRoutes } from "./routes/index.js";
@@ -43,6 +44,7 @@ export async function buildApp({ env, mailer }: BuildAppOptions) {
 
   app.decorate("config", env);
   app.decorate("mailer", mailer ?? createMailer(env, app.log));
+  app.decorate("storage", createStorage(env));
 
   app.setErrorHandler(
     (error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
@@ -123,7 +125,8 @@ export async function buildApp({ env, mailer }: BuildAppOptions) {
   });
   await app.register(rateLimit, { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" });
   await app.register(multipart, {
-    limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+    // 4 MB keeps the whole request under Vercel's 4.5 MB function body limit.
+    limits: { fileSize: 4 * 1024 * 1024, files: 1 },
   });
   await app.register(dbPlugin, { connectionString: env.DATABASE_URL });
   await app.register(authPlugin);

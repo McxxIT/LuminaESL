@@ -234,9 +234,13 @@ migrations and the seed. It refuses to run when `NODE_ENV=production`.
   the browser-side store (`frontend/app/lib/school`); point it at
   `NEXT_PUBLIC_API_URL` and replace the store adapter module by module as
   endpoints come online.
-- `uploads/` is git-ignored; files are stored on the API host (the Compose
-  stack uses a named `uploads` volume). Swap the upload service for object
-  storage before production.
+- `uploads/` is git-ignored. Attachment bytes go through
+  `backend/src/lib/storage.ts`: local disk by default (the Compose stack uses a
+  named `uploads` volume), or Vercel Blob when `STORAGE_DRIVER=vercel-blob` /
+  a connected Blob store is present. Vercel functions cannot write to their
+  working directory, so a Vercel deployment must connect a Blob store; local
+  disk and `/tmp` do not persist there. Uploads are capped at 4 MB to stay
+  under Vercel's 4.5 MB function request-body limit.
 - The rate limiter and the invite budget are per-process, in-memory stores:
   correct for the single API container this repository ships, but a multi-replica
   deployment needs a shared store.

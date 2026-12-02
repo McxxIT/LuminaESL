@@ -8,8 +8,8 @@ function fileOf(name: string, type: string, size: number): File {
 }
 
 describe("shared upload validator (plan uploads and library items)", () => {
-  test("accepts PDF, images, Word and PowerPoint up to 5 MB", () => {
-    expect(MAX_UPLOAD_BYTES).toBe(5 * 1024 * 1024);
+  test("accepts PDF, images, Word and PowerPoint up to 4 MB", () => {
+    expect(MAX_UPLOAD_BYTES).toBe(4 * 1024 * 1024);
     for (const type of [
       "application/pdf",
       "image/png",
@@ -25,7 +25,7 @@ describe("shared upload validator (plan uploads and library items)", () => {
   });
 
   test("rejects a file over the cap with its name in the message", () => {
-    expect(validateUploadFile(fileOf("big.pdf", "application/pdf", MAX_UPLOAD_BYTES + 1))).toBe("big.pdf is larger than 5 MB.");
+    expect(validateUploadFile(fileOf("big.pdf", "application/pdf", MAX_UPLOAD_BYTES + 1))).toBe("big.pdf is larger than 4 MB.");
   });
 
   test("rejects other types with one message", () => {
@@ -35,6 +35,6 @@ describe("shared upload validator (plan uploads and library items)", () => {
   });
 
   test("checks the size before the type", () => {
-    expect(validateUploadFile(fileOf("big.zip", "application/zip", MAX_UPLOAD_BYTES + 1))).toBe("big.zip is larger than 5 MB.");
+    expect(validateUploadFile(fileOf("big.zip", "application/zip", MAX_UPLOAD_BYTES + 1))).toBe("big.zip is larger than 4 MB.");
   });
 });

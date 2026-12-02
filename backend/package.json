@@ -29,6 +29,7 @@
     "@fastify/jwt": "^9.0.4",
     "@fastify/multipart": "^9.0.3",
     "@fastify/rate-limit": "^10.2.2",
+    "@vercel/blob": "^2.9.0",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.38.4",
     "fastify": "^5.2.1",

@@ -75,7 +75,7 @@ export async function importPending(options: ImportOptions = {}): Promise<Import
       continue;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      uploadFailures.push(`${attachment.name}: larger than 5 MB, so it was skipped.`);
+      uploadFailures.push(`${attachment.name}: larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB, so it was skipped.`);
       continue;
     }
     try {
