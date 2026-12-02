@@ -76,7 +76,7 @@ export default function AdminManagers({ user, onNavigate, onNotice }: { user: Sc
     <section className="manager-card-grid">
       {rows.map((row) => <article className={`panel manager-card ${row.manager.status !== "active" ? "is-paused" : ""}`} key={row.manager.id}>
         <header className="manager-card-head">
-          <PersonAvatar name={row.manager.name} color={row.manager.avatarColor} />
+          <PersonAvatar name={row.manager.name} color={row.manager.avatarColor} src={row.manager.avatarUrl} />
           <div><strong>{row.manager.name}</strong><small>{row.manager.email}</small></div>
           <UserStatusBadge status={row.manager.status} />
         </header>
@@ -87,7 +87,7 @@ export default function AdminManagers({ user, onNavigate, onNotice }: { user: Sc
           <div><span>PENDING</span><strong className={row.pending ? "manager-low" : ""}>{row.pending}</strong></div>
         </div>
         <div className="manager-card-team">
-          {row.teachers.map(({ teacher, performance }) => <div key={teacher.id}><PersonAvatar name={teacher.name} color={teacher.avatarColor} size="small" /><span>{teacher.name}</span><ScorePill performance={performance} /></div>)}
+          {row.teachers.map(({ teacher, performance }) => <div key={teacher.id}><PersonAvatar name={teacher.name} color={teacher.avatarColor} src={teacher.avatarUrl} size="small" /><span>{teacher.name}</span><ScorePill performance={performance} /></div>)}
           {row.teachers.length === 0 && <p>No teachers assigned yet.</p>}
         </div>
         <footer className="manager-card-actions">

@@ -87,7 +87,7 @@ export default function ManagerOverview({ user, pendingApprovals, onNavigate }: 
         <div className="panel-header"><div><h2>{isAdmin ? "Teachers" : "Your team"}</h2><p>Lowest performance score first</p></div><button type="button" className="text-button" onClick={() => onNavigate("Teachers")}>All teachers <Icon name="arrow" size={14} /></button></div>
         <div className="manager-list">
           {view.team.map((row) => <button type="button" className="manager-list-row" key={row.teacher.id} onClick={() => onNavigate("Teachers")}>
-            <PersonAvatar name={row.teacher.name} color={row.teacher.avatarColor} />
+            <PersonAvatar name={row.teacher.name} color={row.teacher.avatarColor} src={row.teacher.avatarUrl} />
             <div className="manager-list-copy">
               <strong>{row.teacher.name}</strong>
               <small>{isAdmin ? `${row.managerName} · ` : ""}{row.studentCount} student{row.studentCount === 1 ? "" : "s"} · {row.next ? `Next: ${formatLessonDate(row.next.date)} ${row.next.time} with ${row.nextStudent}` : "No upcoming lessons"}</small>

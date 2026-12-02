@@ -3,12 +3,13 @@
 import { useCallback, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import Spinner from "../shared/Spinner";
+import ProfileAvatar from "../shared/ProfileAvatar";
 import { DEFAULT_STAFF_PREFERENCES, staffPreferencesKey, type StaffPreferences } from "../../lib/hooks/useNotifications";
 import { usePersonalValue } from "../../lib/hooks/usePersonalValue";
 import { useSchool } from "../../lib/hooks/useSchool";
 import { lessonsForUser, pendingRequestsForUser, studentsForUser, teachersForUser, usersByRole, type SchoolData, type SchoolUser } from "../../lib/school";
 import { updateMyName } from "../../lib/school/services";
-import { initials, isoDaysFromNow, todayISO } from "../../lib/student";
+import { isoDaysFromNow, todayISO } from "../../lib/student";
 import type { Account } from "../../lib/types";
 
 function selectScope(data: SchoolData, user: SchoolUser) {
@@ -68,7 +69,7 @@ export default function ManagerProfile({ user, account, onUpdateAccount, onNavig
     </section>
 
     <section className="student-profile-hero">
-      <div className="student-profile-avatar"><div className="avatar hero-avatar">{initials(draft.name || user.name)}</div></div>
+      <ProfileAvatar userId={user.id} name={draft.name || user.name} avatarUrl={user.avatarUrl} onNotice={onNotice} />
       <div className="student-profile-identity">
         <span className="student-profile-badge">{isAdmin ? "SCHOOL ADMIN" : "MANAGER"}</span>
         <h2>{draft.name || user.name}</h2>

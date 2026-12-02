@@ -3,6 +3,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import { PasswordInput } from "../shared/PasswordInput";
+import ProfileAvatar from "../shared/ProfileAvatar";
+import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import type { Account, TeacherProfile, TeacherStudent } from "../../lib/types";
 
 type ProfileProps = {
@@ -27,6 +29,7 @@ export default function TeacherProfilePage({ account, profile, students, onSaveP
   const [specialtiesText, setSpecialtiesText] = useState(profile.specializations.join(", "));
   const [languagesText, setLanguagesText] = useState(profile.languages.join(", "));
   const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
+  const currentUser = useCurrentUser(account);
 
   const changed = JSON.stringify(draft) !== JSON.stringify(profile)
     || specialtiesText !== profile.specializations.join(", ")
@@ -102,10 +105,7 @@ export default function TeacherProfilePage({ account, profile, students, onSaveP
     </section>
 
     <section className="student-profile-hero">
-      <div className="student-profile-avatar">
-        <div className="avatar hero-avatar">{draft.name.split(" ").map((part) => part[0]).join("").slice(0, 2)}</div>
-        <button type="button" aria-label="Change profile photo" onClick={() => onNotice("Profile photo upload is ready for your school's media storage.")}><Icon name="camera" size={14} /></button>
-      </div>
+      <ProfileAvatar userId={currentUser?.id} name={draft.name} avatarUrl={currentUser?.avatarUrl} onNotice={onNotice} />
       <div className="student-profile-identity">
         <span className="student-profile-badge">TEACHER</span>
         <h2>{draft.name}</h2>

@@ -226,6 +226,25 @@ export async function updateMyName(userId: string, name: string): Promise<void> 
   });
 }
 
+/** Upload or replace a profile picture. Self or admin only on the server. */
+export async function uploadAvatar(
+  userId: string,
+  file: Blob,
+  filename: string,
+): Promise<{ avatarUrl: string | null }> {
+  const form = new FormData();
+  form.append("file", file, filename);
+  return request(`/users/${encodeURIComponent(userId)}/avatar`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+/** Remove a profile picture. Self or admin only on the server. */
+export async function deleteAvatar(userId: string): Promise<void> {
+  await request(`/users/${encodeURIComponent(userId)}/avatar`, { method: "DELETE" });
+}
+
 /** Rehydrate the role-scoped read model after a successful command. */
 export async function refreshSchoolAfterCommand(): Promise<void> {
   const email = getSessionSnapshot().user?.email;

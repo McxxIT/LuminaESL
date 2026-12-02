@@ -3,6 +3,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import { PasswordInput } from "../shared/PasswordInput";
+import ProfileAvatar from "../shared/ProfileAvatar";
+import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import type { BookableTutor } from "./useStudentWorkspace";
 import type { Account, StudentProfile } from "../../lib/types";
 
@@ -25,6 +27,7 @@ const levels = ["A1 Beginner", "A2 Elementary", "B1 Intermediate", "B2 Upper int
 export default function StudentProfile({ account, profile, tutor, onSaveProfile, onUpdateAccount, onNavigate, onRequestLogout, onNotice }: ProfileProps) {
   const [draft, setDraft] = useState<StudentProfile>(profile);
   const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
+  const currentUser = useCurrentUser(account);
 
   const completion = useMemo(() => {
     const fields = [draft.name, draft.phone, draft.country, draft.nativeLanguage, draft.timezone, draft.bio, draft.currentLevel, draft.targetLevel, draft.learningGoal];
@@ -73,10 +76,7 @@ export default function StudentProfile({ account, profile, tutor, onSaveProfile,
     </section>
 
     <section className="student-profile-hero">
-      <div className="student-profile-avatar">
-        <div className="avatar hero-avatar">{draft.name.split(" ").map((part) => part[0]).join("").slice(0, 2)}</div>
-        <button type="button" aria-label="Change profile photo" onClick={() => onNotice("Profile photo upload is ready for your school's media storage.")}><Icon name="camera" size={14} /></button>
-      </div>
+      <ProfileAvatar userId={currentUser?.id} name={draft.name} avatarUrl={currentUser?.avatarUrl} onNotice={onNotice} />
       <div className="student-profile-identity">
         <span className="student-profile-badge">STUDENT</span>
         <h2>{draft.name}</h2>

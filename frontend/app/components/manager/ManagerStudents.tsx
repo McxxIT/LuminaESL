@@ -159,7 +159,7 @@ export default function ManagerStudents({ user, onNotice }: { user: SchoolUser; 
           <span role="columnheader">Status</span>
         </div>
         {filtered.map((row) => <button type="button" role="row" className="manager-table-row students" key={row.student.id} onClick={() => setSelectedId(row.student.id)}>
-          <span className="manager-person" role="cell"><PersonAvatar name={row.student.name} color={row.student.avatarColor} /><span><strong>{row.student.name}</strong><small>{row.profile ? `${row.profile.level} → ${row.profile.targetLevel}` : row.student.email}</small></span></span>
+          <span className="manager-person" role="cell"><PersonAvatar name={row.student.name} color={row.student.avatarColor} src={row.student.avatarUrl} /><span><strong>{row.student.name}</strong><small>{row.profile ? `${row.profile.level} → ${row.profile.targetLevel}` : row.student.email}</small></span></span>
           <span role="cell" className="manager-cell" data-label="Teacher">{row.teacherName}</span>
           <span role="cell" className="manager-cell" data-label="Course">{row.courseTitle}{row.progress && row.progress.total > 0 && <small className="manager-progress-inline">{row.progress.completed}/{row.progress.total} lessons</small>}</span>
           <span role="cell" className={`manager-cell ${row.credits < 2 ? "manager-low" : ""}`} data-label="Credits">{row.credits.toFixed(1)} credits</span>

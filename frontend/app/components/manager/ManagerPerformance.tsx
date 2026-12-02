@@ -83,7 +83,7 @@ export default function ManagerPerformance({ user }: { user: SchoolUser }) {
         </div>
         {view.rows.map((row, index) => <button type="button" role="row" className={`manager-table-row perf ${isAdmin ? "with-manager" : ""}`} key={row.teacher.id} onClick={() => setSelected(row)}>
           <span role="cell" className="perf-rank">{index + 1}</span>
-          <span className="manager-person" role="cell"><PersonAvatar name={row.teacher.name} color={row.teacher.avatarColor} /><span><strong>{row.teacher.name}</strong><small>{row.teacher.status === "active" ? row.teacher.email : "Paused"}</small></span></span>
+          <span className="manager-person" role="cell"><PersonAvatar name={row.teacher.name} color={row.teacher.avatarColor} src={row.teacher.avatarUrl} /><span><strong>{row.teacher.name}</strong><small>{row.teacher.status === "active" ? row.teacher.email : "Paused"}</small></span></span>
           {isAdmin && <span role="cell" className="manager-cell" data-label="Manager">{row.managerName}</span>}
           <span role="cell" className="manager-cell" data-label="Score"><ScorePill performance={row.performance} /></span>
           <span role="cell" className="manager-cell" data-label="Rating">{row.performance.ratings.count ? <><Stars value={row.performance.ratings.average} /> <small className="perf-sub">{row.performance.ratings.average.toFixed(1)} · {row.performance.ratings.count}</small></> : <small className="perf-sub">No ratings</small>}</span>

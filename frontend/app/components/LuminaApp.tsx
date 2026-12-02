@@ -11,6 +11,8 @@ import StudentDashboard from "./student/StudentDashboard";
 import NotificationPanel, { type AppNotification } from "./NotificationPanel";
 import { useNotifications } from "../lib/hooks/useNotifications";
 import { useAuth } from "../lib/hooks/useAuth";
+import { useCurrentUser } from "../lib/hooks/useCurrentUser";
+import { useAvatarSrc } from "../lib/hooks/useAvatarSrc";
 import { accountForUser, restoreSession, signOut } from "../lib/auth/session";
 import { isApiDataMode, isDemoMode } from "../lib/auth/mode";
 import { readSetPasswordToken } from "../lib/auth/invite-hash";
@@ -42,6 +44,8 @@ export default function LuminaApp() {
   const authEmail = authUser?.email ?? null;
   const effectiveAccount = isDemoMode() ? account : authUser ? accountForUser(authUser) : null;
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications(effectiveAccount);
+  const currentUser = useCurrentUser(effectiveAccount);
+  const accountAvatarSrc = useAvatarSrc(currentUser?.avatarUrl);
   const noticeTimer = useRef<number | null>(null);
   // Invitation token from `/#set-password=<token>` (API auth only; demo ignores the hash).
   const [inviteToken, setInviteToken] = useState<string | null>(null);
@@ -265,7 +269,7 @@ export default function LuminaApp() {
         <button type="button" className={`nav-item ${activeNav === "Settings" ? "active" : ""}`} onClick={openSettings} aria-current={activeNav === "Settings" ? "page" : undefined}><Icon name="settings" /><span>Settings</span></button>
         <button type="button" className="nav-item logout-nav" onClick={() => setModal("logout")}><Icon name="logout" /><span>Log out</span></button>
         <button type="button" className={`profile-card profile-card-button ${activeNav === "Profile" ? "active" : ""}`} onClick={openProfile} aria-label="Open profile" aria-current={activeNav === "Profile" ? "page" : undefined}>
-          <div className="avatar avatar-indigo">{accountInitials}</div>
+          {accountAvatarSrc ? <img className="avatar avatar-image" src={accountAvatarSrc} alt="" /> : <div className="avatar avatar-indigo">{accountInitials}</div>}
           <div><strong>{effectiveAccount.name}</strong><small>{roleLabel}</small></div>
           <span className="profile-card-more"><Icon name="user" size={16} /></span>
         </button>

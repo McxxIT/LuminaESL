@@ -150,7 +150,7 @@ export default function ManagerTeachers({ user, onNotice }: { user: SchoolUser; 
           <span role="columnheader">Status</span>
         </div>
         {filtered.map((row) => <button type="button" role="row" className={`manager-table-row ${isAdmin ? "with-manager" : ""}`} key={row.teacher.id} onClick={() => setSelectedId(row.teacher.id)}>
-          <span className="manager-person" role="cell"><PersonAvatar name={row.teacher.name} color={row.teacher.avatarColor} /><span><strong>{row.teacher.name}</strong><small>{row.profile?.headline ?? row.teacher.email}</small></span></span>
+          <span className="manager-person" role="cell"><PersonAvatar name={row.teacher.name} color={row.teacher.avatarColor} src={row.teacher.avatarUrl} /><span><strong>{row.teacher.name}</strong><small>{row.profile?.headline ?? row.teacher.email}</small></span></span>
           {isAdmin && <span role="cell" className="manager-cell" data-label="Manager">{row.managerName}</span>}
           <span role="cell" className="manager-cell" data-label="Students">{row.students.length}</span>
           <span role="cell" className="manager-cell" data-label="This week">{row.lessonsThisWeek} lesson{row.lessonsThisWeek === 1 ? "" : "s"}</span>
@@ -191,7 +191,7 @@ export default function ManagerTeachers({ user, onNotice }: { user: SchoolUser; 
       {selected.profile && (selected.profile.bio || selected.profile.specializations.length > 0) && <div className="lesson-detail-section"><span className="eyebrow">PROFILE</span>{selected.profile.bio && <p>{selected.profile.bio}</p>}<div className="lesson-tags">{selected.profile.specializations.map((item) => <span key={item}>{item}</span>)}</div></div>}
       <div className="lesson-detail-section">
         <span className="eyebrow">STUDENTS</span>
-        <div className="manager-chip-list">{selected.students.length ? selected.students.map((student) => <span className="manager-chip" key={student.id}><PersonAvatar name={student.name} color={student.avatarColor} size="small" />{student.name}</span>) : <p>No students yet. Enroll students from the Students page.</p>}</div>
+        <div className="manager-chip-list">{selected.students.length ? selected.students.map((student) => <span className="manager-chip" key={student.id}><PersonAvatar name={student.name} color={student.avatarColor} src={student.avatarUrl} size="small" />{student.name}</span>) : <p>No students yet. Enroll students from the Students page.</p>}</div>
       </div>
       <div className="lesson-detail-section">
         <span className="eyebrow">UPCOMING LESSONS</span>
