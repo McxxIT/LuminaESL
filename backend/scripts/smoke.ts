@@ -70,6 +70,8 @@ const env = loadEnv({
   RATE_LIMIT_MAX: "100000",
   AUTH_RATE_LIMIT_MAX: "100000",
   INVITE_SEND_MAX_PER_HOUR: "100000",
+  // Keep the smoke run hermetic: always write to a temp dir, never to Supabase.
+  STORAGE_DRIVER: "local",
   UPLOAD_DIR: uploadDir,
   // Mail never leaves the process: in-memory outbox, short resend cooldown.
   MAIL_MAILER: "array",

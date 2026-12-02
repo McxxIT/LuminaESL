@@ -96,6 +96,8 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     status: userStatus("status").default("active").notNull(),
     avatarColor: text("avatar_color").default("#6366f1").notNull(),
+    /** Object key in the avatars bucket; null when the user has no picture. */
+    avatarKey: text("avatar_key"),
     ...timestamps,
   },
   (table) => [index("users_role_idx").on(table.role)],

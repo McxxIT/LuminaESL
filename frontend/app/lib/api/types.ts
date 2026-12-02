@@ -8,6 +8,7 @@ export type ApiUser = {
   email: string;
   status: "active" | "paused" | "archived" | "invited";
   avatarColor?: string;
+  avatarUrl?: string | null;
   createdAt?: string;
 };
 

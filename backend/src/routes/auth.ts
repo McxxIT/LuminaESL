@@ -15,7 +15,9 @@ import {
   type User,
 } from "../db/schema.js";
 import { logActivity } from "../lib/activity.js";
+import { avatarUrl } from "../lib/avatars.js";
 import { AppError, forbidden, unauthorized } from "../lib/errors.js";
+import type { ObjectStorage } from "../lib/storage.js";
 import {
   consumeInvite,
   findInviteUserId,
@@ -64,7 +66,7 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
-function publicUser(user: User) {
+function publicUser(storage: ObjectStorage, user: User) {
   return {
     id: user.id,
     role: user.role,
@@ -72,6 +74,7 @@ function publicUser(user: User) {
     email: user.email,
     status: user.status,
     avatarColor: user.avatarColor,
+    avatarUrl: avatarUrl(storage, user.id, user.avatarKey),
     createdAt: user.createdAt,
   };
 }
@@ -158,7 +161,7 @@ async function issueSession(
 
   reply.setCookie(REFRESH_COOKIE, refreshToken, refreshCookieOptions(app.config));
 
-  return { accessToken, user: publicUser(user) };
+  return { accessToken, user: publicUser(app.storage, user) };
 }
 
 /**
@@ -435,7 +438,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         profile = student ?? null;
       }
 
-      return { user: publicUser(user), profile };
+      return { user: publicUser(app.storage, user), profile };
     },
   );
 };

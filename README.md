@@ -235,12 +235,18 @@ migrations and the seed. It refuses to run when `NODE_ENV=production`.
   `NEXT_PUBLIC_API_URL` and replace the store adapter module by module as
   endpoints come online.
 - `uploads/` is git-ignored. Attachment bytes go through
-  `backend/src/lib/storage.ts`: local disk by default (the Compose stack uses a
-  named `uploads` volume), or Vercel Blob when `STORAGE_DRIVER=vercel-blob` /
-  a connected Blob store is present. Vercel functions cannot write to their
-  working directory, so a Vercel deployment must connect a Blob store; local
-  disk and `/tmp` do not persist there. Uploads are capped at 4 MB to stay
-  under Vercel's 4.5 MB function request-body limit.
+  `backend/src/lib/storage.ts`, which is env-driven: Supabase Storage is the
+  primary backend for hosted deployments (Vercel now, the dedicated host
+  later), and local disk is opt-in for development and the Compose stack
+  (`STORAGE_DRIVER=local` + `UPLOAD_DIR`, a named volume). Set `SUPABASE_URL`
+  and `SUPABASE_SERVICE_ROLE_KEY` (leave `STORAGE_DRIVER` unset to auto-detect)
+  and configure the `avatars` and `uploads` buckets. Avatars use a public URL
+  when `SUPABASE_AVATAR_PUBLIC=true` (public bucket) and the authenticated
+  `/users/:id/avatar` route otherwise; private uploads are always streamed
+  through the authorized `/uploads/:id/download` route. Serverless filesystems
+  are read-only, so a deployment with no storage credentials answers 503
+  instead of failing with `ENOENT`. Uploads are capped at 4 MB to stay under
+  Vercel's 4.5 MB function request-body limit while it is the temporary host.
 - The rate limiter and the invite budget are per-process, in-memory stores:
   correct for the single API container this repository ships, but a multi-replica
   deployment needs a shared store.

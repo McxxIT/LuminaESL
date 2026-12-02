@@ -38,7 +38,7 @@ export const uploadRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const storageKey = `${randomUUID()}${extname(file.filename)}`;
-      await app.storage.put(storageKey, buffer, file.mimetype);
+      await app.storage.put("uploads", storageKey, buffer, file.mimetype);
 
       let attachment;
       try {
@@ -54,7 +54,7 @@ export const uploadRoutes: FastifyPluginAsync = async (app) => {
           .returning();
       } catch (error) {
         // Do not leave bytes behind when the metadata insert fails.
-        await app.storage.remove(storageKey);
+        await app.storage.remove("uploads", storageKey);
         throw error;
       }
       if (!attachment) throw new Error("Failed to store attachment");
@@ -93,7 +93,7 @@ export const uploadRoutes: FastifyPluginAsync = async (app) => {
       if (!attachment) throw notFound("Attachment not found");
       await assertCanAccessAttachment(app.db, request.user, attachment);
 
-      const object = await app.storage.open(attachment.storageKey);
+      const object = await app.storage.open("uploads", attachment.storageKey);
       if (!object) throw notFound("Attachment file is missing from storage");
 
       const safeName = attachment.name.replace(/["\r\n]/g, "");

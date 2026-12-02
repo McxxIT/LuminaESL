@@ -2,7 +2,9 @@ import type { FastifyPluginAsync } from "fastify";
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { studentProfiles, users, type User } from "../db/schema.js";
+import { avatarUrl } from "../lib/avatars.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
+import type { ObjectStorage } from "../lib/storage.js";
 import { logActivity } from "../lib/activity.js";
 import { parsePagination } from "../lib/pagination.js";
 import {
@@ -47,7 +49,9 @@ function toStudent(
     email: string;
     status: User["status"];
     avatarColor: string;
+    avatarKey: string | null;
   },
+  storage: ObjectStorage,
 ) {
   return {
     id: row.userId,
@@ -58,6 +62,7 @@ function toStudent(
     email: row.email,
     status: row.status,
     avatarColor: row.avatarColor,
+    avatarUrl: avatarUrl(storage, row.userId, row.avatarKey),
     level: row.level,
     targetLevel: row.targetLevel,
     goal: row.goal,
@@ -87,6 +92,7 @@ const studentColumns = {
   email: users.email,
   status: users.status,
   avatarColor: users.avatarColor,
+  avatarKey: users.avatarKey,
 };
 
 export const studentRoutes: FastifyPluginAsync = async (app) => {
@@ -147,7 +153,7 @@ export const studentRoutes: FastifyPluginAsync = async (app) => {
         .where(where);
 
       return {
-        items: items.map(toStudent),
+        items: items.map((row) => toStudent(row, app.storage)),
         total: totalRow?.value ?? 0,
         limit,
         offset,
@@ -170,7 +176,7 @@ export const studentRoutes: FastifyPluginAsync = async (app) => {
         .limit(1);
       if (!row) throw notFound("Student not found");
 
-      return toStudent(row);
+      return toStudent(row, app.storage);
     },
   );
 
@@ -255,7 +261,7 @@ export const studentRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
-      return toStudent(row);
+      return toStudent(row, app.storage);
     },
   );
 };

@@ -20,6 +20,7 @@ import {
   teacherProfiles,
   users,
 } from "../db/schema.js";
+import { avatarUrl } from "../lib/avatars.js";
 import { runLimited } from "../lib/concurrency.js";
 import { studentLessonDecisions } from "../lib/lesson-decisions.js";
 import { adminIds } from "../lib/scope.js";
@@ -406,6 +407,7 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
               email: row.email,
               status: row.status,
               avatarColor: row.avatarColor,
+              avatarUrl: avatarUrl(app.storage, row.id, row.avatarKey),
               createdAt: iso(row.createdAt) ?? "",
             })),
           ),

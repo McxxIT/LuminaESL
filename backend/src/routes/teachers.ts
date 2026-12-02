@@ -2,7 +2,9 @@ import type { FastifyPluginAsync } from "fastify";
 import { and, asc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { teacherProfiles, users, type User } from "../db/schema.js";
+import { avatarUrl } from "../lib/avatars.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
+import type { ObjectStorage } from "../lib/storage.js";
 import { logActivity } from "../lib/activity.js";
 import { parsePagination } from "../lib/pagination.js";
 import { assertCanViewUser, managerOwnsTeacher } from "../lib/scope.js";
@@ -38,6 +40,7 @@ const teacherColumns = {
   email: users.email,
   status: users.status,
   avatarColor: users.avatarColor,
+  avatarKey: users.avatarKey,
 };
 
 function toTeacher(row: {
@@ -54,7 +57,8 @@ function toTeacher(row: {
   email: string;
   status: User["status"];
   avatarColor: string;
-}) {
+  avatarKey: string | null;
+}, storage: ObjectStorage) {
   return {
     id: row.userId,
     profileId: row.profileId,
@@ -64,6 +68,7 @@ function toTeacher(row: {
     email: row.email,
     status: row.status,
     avatarColor: row.avatarColor,
+    avatarUrl: avatarUrl(storage, row.userId, row.avatarKey),
     headline: row.headline,
     specializations: row.specializations,
     languages: row.languages,
@@ -119,7 +124,7 @@ export const teacherRoutes: FastifyPluginAsync = async (app) => {
         .where(where);
 
       return {
-        items: items.map(toTeacher),
+        items: items.map((row) => toTeacher(row, app.storage)),
         total: totalRow?.value ?? 0,
         limit,
         offset,
@@ -142,7 +147,7 @@ export const teacherRoutes: FastifyPluginAsync = async (app) => {
         .limit(1);
       if (!row) throw notFound("Teacher not found");
 
-      return toTeacher(row);
+      return toTeacher(row, app.storage);
     },
   );
 
@@ -225,7 +230,7 @@ export const teacherRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
-      return toTeacher(row);
+      return toTeacher(row, app.storage);
     },
   );
 };

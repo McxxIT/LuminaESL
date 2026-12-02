@@ -17,6 +17,16 @@ export function emptyToUndefined(value: unknown): unknown {
 
 const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
 
+/** `true`/`false` (also 1/0, yes/no, on/off); empty counts as unset. */
+const optionalBoolean = z.preprocess((value) => {
+  const cleaned = emptyToUndefined(value);
+  if (typeof cleaned !== "string") return cleaned;
+  const lower = cleaned.trim().toLowerCase();
+  if (["true", "1", "yes", "on"].includes(lower)) return true;
+  if (["false", "0", "no", "off"].includes(lower)) return false;
+  return cleaned;
+}, z.boolean().optional());
+
 /** Mail transport encryption names accepted in `MAIL_ENCRYPTION`. */
 export const MAIL_ENCRYPTIONS = ["ssl", "smtps", "tls", "starttls", "none", "null"] as const;
 export type MailEncryption = (typeof MAIL_ENCRYPTIONS)[number];
@@ -38,27 +48,36 @@ export const envSchema = z
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
     CORS_ORIGIN: z.string().default("http://localhost:3000"),
     /**
-     * Attachment byte storage. `local` writes to UPLOAD_DIR (dev, tests, Docker
-     * Compose); `vercel-blob` uses Vercel Blob and is required on Vercel, whose
-     * function filesystem is read-only. Unset: Vercel Blob when its credentials
-     * are present, local otherwise.
+     * Attachment byte storage. `supabase` uses Supabase Storage and is the
+     * production default; `local` writes to UPLOAD_DIR and is opt-in for
+     * development, tests and the Docker Compose stack. Unset: Supabase when its
+     * URL and service-role key are present, local otherwise.
      */
     STORAGE_DRIVER: z.preprocess(
       emptyToUndefined,
-      z.enum(["local", "vercel-blob"]).optional(),
+      z.enum(["supabase", "local"]).optional(),
     ),
+    /** Local directory for uploaded files (`STORAGE_DRIVER=local` only). */
     UPLOAD_DIR: z.string().default("uploads"),
-    /** Access level of the connected Vercel Blob store (default private). */
-    BLOB_ACCESS: z.preprocess(
-      emptyToUndefined,
-      z.enum(["private", "public"]).optional(),
-    ),
-    /** Static Vercel Blob read-write token (set when the store is connected). */
-    BLOB_READ_WRITE_TOKEN: optionalString,
-    /** Vercel Blob store id, paired with the runtime OIDC token. */
-    BLOB_STORE_ID: optionalString,
-    /** Runtime OIDC token Vercel injects for Blob access. */
-    VERCEL_OIDC_TOKEN: optionalString,
+    /** Supabase project URL, e.g. https://your-project.supabase.co */
+    SUPABASE_URL: optionalString,
+    /** Service-role key. Server-only: never expose it to the browser. */
+    SUPABASE_SERVICE_ROLE_KEY: optionalString,
+    /** Public (or private) bucket for profile pictures. */
+    SUPABASE_AVATAR_BUCKET: z.string().trim().min(1).default("avatars"),
+    /** Private bucket for lesson materials and other uploads. */
+    SUPABASE_UPLOADS_BUCKET: z.string().trim().min(1).default("uploads"),
+    /** Lifetime of signed URLs for private objects (seconds). */
+    SUPABASE_SIGNED_URL_EXPIRES_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(3600),
+    /**
+     * When the avatars bucket is public, expose its public URL directly. Set
+     * `false` to serve avatars through the authenticated API route instead.
+     */
+    SUPABASE_AVATAR_PUBLIC: optionalBoolean.default(true),
     /** Set by Vercel at runtime; used to fail fast instead of writing to /var/task. */
     VERCEL: optionalString,
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
@@ -120,7 +139,8 @@ export const envSchema = z
     checkProductionCors(env, ctx);
     checkProductionMail(env, ctx);
     checkProductionLimits(env, ctx);
-  });
+  })
+  .superRefine(checkStorageConfig);
 
 type ParsedEnv = z.infer<typeof envSchema>;
 
@@ -173,6 +193,44 @@ function checkProductionMail(env: ParsedEnv, ctx: z.RefinementCtx): void {
     fail(
       "MAIL_ENCRYPTION",
       "MAIL_ENCRYPTION must be ssl, smtps, tls or starttls in production",
+    );
+  }
+}
+
+/**
+ * Storage guard. An explicit `supabase` driver must have both the project URL
+ * and the service-role key; a URL that is present must be a real http(s) origin.
+ * A half-configured pair is rejected so a deployment cannot silently fall back
+ * to a read-only serverless filesystem.
+ */
+type StorageEnv = {
+  STORAGE_DRIVER?: "supabase" | "local";
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+};
+
+function checkStorageConfig(env: StorageEnv, ctx: z.RefinementCtx): void {
+  const fail = (key: keyof StorageEnv, message: string) => {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message });
+  };
+  const hasUrl = Boolean(env.SUPABASE_URL);
+  const hasKey = Boolean(env.SUPABASE_SERVICE_ROLE_KEY);
+
+  if (env.SUPABASE_URL && !isHttpOrigin(env.SUPABASE_URL)) {
+    fail("SUPABASE_URL", "SUPABASE_URL must be an http(s) URL");
+  }
+  if (env.STORAGE_DRIVER === "supabase") {
+    if (!hasUrl) fail("SUPABASE_URL", "SUPABASE_URL is required when STORAGE_DRIVER=supabase");
+    if (!hasKey) {
+      fail(
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY is required when STORAGE_DRIVER=supabase",
+      );
+    }
+  } else if (hasUrl !== hasKey) {
+    fail(
+      hasUrl ? "SUPABASE_SERVICE_ROLE_KEY" : "SUPABASE_URL",
+      "Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or neither",
     );
   }
 }

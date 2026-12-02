@@ -1,6 +1,10 @@
+import { extname } from "node:path";
+import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { avatarUrl } from "../lib/avatars.js";
+import type { ObjectStorage } from "../lib/storage.js";
 import {
   enrollments,
   studentProfiles,
@@ -53,9 +57,14 @@ const userColumns = {
   email: users.email,
   status: users.status,
   avatarColor: users.avatarColor,
+  avatarKey: users.avatarKey,
   createdAt: users.createdAt,
   updatedAt: users.updatedAt,
 };
+
+/** Image types accepted for a profile picture. */
+const AVATAR_TYPES = /^image\/(png|jpeg|webp|gif)$/;
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 const listQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -210,7 +219,7 @@ async function managerOwnsInTx(
   return false;
 }
 
-function publicUser(user: User) {
+function publicUser(storage: ObjectStorage, user: User) {
   return {
     id: user.id,
     role: user.role,
@@ -218,6 +227,7 @@ function publicUser(user: User) {
     email: user.email,
     status: user.status,
     avatarColor: user.avatarColor,
+    avatarUrl: avatarUrl(storage, user.id, user.avatarKey),
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
@@ -266,7 +276,15 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         .from(users)
         .where(where);
 
-      return { items, total: totalRow?.value ?? 0, limit, offset };
+      return {
+        items: items.map(({ avatarKey, ...row }) => ({
+          ...row,
+          avatarUrl: avatarUrl(app.storage, row.id, avatarKey),
+        })),
+        total: totalRow?.value ?? 0,
+        limit,
+        offset,
+      };
     },
   );
 
@@ -301,7 +319,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         profile = row ?? null;
       }
 
-      return { user: publicUser(user), profile };
+      return { user: publicUser(app.storage, user), profile };
     },
   );
 
@@ -368,7 +386,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       });
 
       reply.status(201);
-      if (!created.token) return publicUser(created.user);
+      if (!created.token) return publicUser(app.storage, created.user);
 
       // Mail only after the transaction committed.
       const invite: InviteOutcome = await deliverInvite({
@@ -379,7 +397,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         token: created.token,
         actorRole: actor.role,
       });
-      return { ...publicUser(created.user), invite };
+      return { ...publicUser(app.storage, created.user), invite };
     },
   );
 
@@ -564,7 +582,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         return { row, token };
       });
 
-      if (!result.token) return publicUser(result.row);
+      if (!result.token) return publicUser(app.storage, result.row);
 
       // Mail only after the transaction committed, to the new address.
       const invite: InviteOutcome = await deliverInvite({
@@ -575,7 +593,130 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         token: result.token,
         actorRole: actor.role,
       });
-      return { ...publicUser(result.row), invite };
+      return { ...publicUser(app.storage, result.row), invite };
+    },
+  );
+
+  /** Upload/replace a profile picture. Self or admin only. */
+  app.post(
+    "/:id/avatar",
+    { preHandler: app.authenticate },
+    async (request) => {
+      const { id } = idParams.parse(request.params);
+      const actor = request.user;
+      if (actor.sub !== id && actor.role !== "admin") {
+        throw forbidden("You can only change your own profile picture");
+      }
+
+      const file = await request.file();
+      if (!file) throw badRequest("No image provided");
+      if (!AVATAR_TYPES.test(file.mimetype)) {
+        throw badRequest("Upload a PNG, JPEG, WebP, or GIF image.");
+      }
+      const buffer = await file.toBuffer();
+      if (buffer.length === 0) throw badRequest("The image is empty");
+      if (buffer.length > MAX_AVATAR_BYTES) {
+        throw badRequest("Profile pictures must be 2 MB or smaller.");
+      }
+
+      const [existing] = await app.db
+        .select({ avatarKey: users.avatarKey, name: users.name })
+        .from(users)
+        .where(eq(users.id, id))
+        .limit(1);
+      if (!existing) throw notFound("User not found");
+
+      const storageKey = `${id}/${randomUUID()}${extname(file.filename)}`;
+      await app.storage.put("avatars", storageKey, buffer, file.mimetype);
+
+      try {
+        await app.db.transaction(async (tx) => {
+          await tx
+            .update(users)
+            .set({ avatarKey: storageKey, updatedAt: new Date() })
+            .where(eq(users.id, id));
+          await logActivity(tx, {
+            actorId: actor.sub,
+            action: "user.updated",
+            targetType: "user",
+            targetId: id,
+            summary: `${existing.name} (avatar)`,
+          });
+        });
+      } catch (error) {
+        await app.storage.remove("avatars", storageKey);
+        throw error;
+      }
+
+      // Replace only after the row points at the new object.
+      if (existing.avatarKey) await app.storage.remove("avatars", existing.avatarKey);
+
+      return { avatarUrl: avatarUrl(app.storage, id, storageKey) };
+    },
+  );
+
+  /** Remove a profile picture. Self or admin only. */
+  app.delete(
+    "/:id/avatar",
+    { preHandler: app.authenticate },
+    async (request) => {
+      const { id } = idParams.parse(request.params);
+      const actor = request.user;
+      if (actor.sub !== id && actor.role !== "admin") {
+        throw forbidden("You can only change your own profile picture");
+      }
+
+      const [existing] = await app.db
+        .select({ avatarKey: users.avatarKey, name: users.name })
+        .from(users)
+        .where(eq(users.id, id))
+        .limit(1);
+      if (!existing) throw notFound("User not found");
+
+      await app.db.transaction(async (tx) => {
+        await tx
+          .update(users)
+          .set({ avatarKey: null, updatedAt: new Date() })
+          .where(eq(users.id, id));
+        await logActivity(tx, {
+          actorId: actor.sub,
+          action: "user.updated",
+          targetType: "user",
+          targetId: id,
+          summary: `${existing.name} (avatar removed)`,
+        });
+      });
+      if (existing.avatarKey) await app.storage.remove("avatars", existing.avatarKey);
+
+      return { avatarUrl: null };
+    },
+  );
+
+  /**
+   * Authorized avatar bytes. Used when the avatars bucket is private (or local),
+   * where the API route replaces a public URL.
+   */
+  app.get(
+    "/:id/avatar",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const { id } = idParams.parse(request.params);
+      await assertCanViewUser(app.db, request.user, id);
+
+      const [user] = await app.db
+        .select({ avatarKey: users.avatarKey })
+        .from(users)
+        .where(eq(users.id, id))
+        .limit(1);
+      if (!user?.avatarKey) throw notFound("No profile picture");
+
+      const object = await app.storage.open("avatars", user.avatarKey);
+      if (!object) throw notFound("Profile picture is missing from storage");
+
+      reply.header("Cache-Control", "private, max-age=300");
+      return reply
+        .type(object.contentType ?? "application/octet-stream")
+        .send(object.stream);
     },
   );
 

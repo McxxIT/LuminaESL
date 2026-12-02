@@ -32,6 +32,8 @@ export type SchoolUser = {
   email: string;
   status: UserStatus;
   avatarColor: string;
+  /** Public (or authorized) profile-picture URL; absent keeps the initials avatar. */
+  avatarUrl?: string | null;
   createdAt: Timestamp;
 };
 
