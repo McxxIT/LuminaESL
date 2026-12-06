@@ -3,12 +3,14 @@ name: plan:request-history
 description: "COMPLEX plan: decided (approved/rejected) requests stay visible with a badge, reviewer, date and note for admin, manager, teacher and student (student via a narrow lessonDecisions projection)"
 date: 01-12-26
 feature: people-billing
+status: ARCHIVED 06-12-26 (EXECUTE and DB-verified 05-12-26; risk pack approved 06-12-26; closed out by UPDATE PROCESS)
+closeout: request-history_REPORT_01-12-26.md (same task folder)
 ---
 
 # Request History - PLAN (01-12-26)
 
 Date: 01-12-26
-Status: EXECUTE code-complete 01-12-26 (DB-free + demo gates green; smoke and API e2e DEFERRED pending DB confirmation; risk pack awaiting user review). Not committed.
+Status: ARCHIVED 06-12-26 (EXECUTE and DB-verified 05-12-26; risk pack approved by the user 06-12-26; SPEC 19/19 met; closeout: request-history_REPORT_01-12-26.md).
 Context router: `process/context/all-context.md`
 Complexity: COMPLEX (permission / trust-boundary class; new bootstrap collection; 6 gated steps; 7 test layers).
 SPEC: `process/features/people-billing/active/request-history_01-12-26/request-history_SPEC_01-12-26.md` (locked, 19 ACs).
@@ -439,3 +441,11 @@ Deviations (within blast radius):
 - Demo `teacher-weekly-schedule.spec.ts` assertion "Closed - approved by manager" changed to a reviewer-name regex (the copy now names the reviewer per Step 5.1).
 - Teacher-weekly API spec gained only the AC14 notice assertion (it seeds no decided closure to show a reviewer name).
 - `toResolvedRow` exported from `useApprovals.ts` for unit tests.
+
+### DB verification (05-12-26)
+
+- Provisioned an isolated throwaway Postgres 17 cluster on `127.0.0.1:5433` (temp data dir), ran `db:migrate` + `db:seed`. `backend/.env` was never modified; `DATABASE_URL` was overridden per command, so the configured Supabase DB was never contacted.
+- `npm run smoke`: PASS 18/18 domains, 1154 checks (covers the Step 6.1 `requests`/`lessonDecisions` additions, sentinel scans, cutoff and lesson-deletion checks).
+- `npm run e2e:api`: PASS 50/50 twice in a row on the same (dirty) DB, 2.2m and 2.1m. The DB-backed gates are VERIFIED, not deferred.
+- Root cause of the earlier API-suite failures: the backend returned no `Access-Control-Allow-Origin` for `http://localhost:3000` because `CORS_ORIGIN` was inherited from `backend/.env`. Fixed by pinning `CORS_ORIGIN`/`APP_URL` in `frontend/playwright.config.ts` (test-only env; no app behavior change).
+- Residual: the risk pack still needs explicit user review before finalize (`harness/risk-gate.json` has `humanApprovalRequired: true`).

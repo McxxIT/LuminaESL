@@ -4,3 +4,4 @@ iteration	timestamp	gaps_found	fail_count	concern_count	applied	saturation_statu
 2	2026-12-01	2	0	2	2	ACTIVE	CONTINUE	Supplement cycle 2 applied N1 (AC7 evidence) and N2 (API spec cleanup order); re-validate from V1
 3	2026-12-01	0	0	0	0	SATURATED	HALTED_SUCCESS	Re-validation after cycle 2 returned Gate: PASS; 0 gaps
 evl-0	2026-12-01	0	0	0	0	ACTIVE	baseline	EVL confirmation run (vc-tester): all DB-free gates green; API Playwright and full e2e DEFERRED (backend DB may be remote Supabase)
+evl-1	2026-12-05	0	0	0	0	SATURATED	HALTED_SUCCESS	DB verification on isolated throwaway Postgres: e2e:api 50/50 twice incl. teacher-weekly and manager-weekly specs; API leg VERIFIED

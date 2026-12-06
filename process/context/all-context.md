@@ -9,7 +9,7 @@ date: 18-11-26
 ---
 # lumina-esl - All Context
 
-Last updated: 2026-11-25
+Last updated: 2026-12-06
 
 **Lumina ESL is a real ESL (English as a second language) school management platform** for institution admins, managers, teachers, and students (parents act through the student account; they are not a login role). Lessons are **1:1 and 25 minutes**; each student is enrolled with one teacher in a curriculum course, and each booked lesson consumes the next lesson plan. No group classes. Billing is **credit-based**. Staff is two-level: admin creates managers and assigns teachers; each manager sees only their own teachers, students, and approvals; admin sees everything. Virtual classrooms use flexible meeting links (ClassIn / Zoom / Google Meet, no paid SDKs) stored in `lessons.roomCode`.
 
@@ -227,7 +227,7 @@ esl/                          -- npm workspaces monorepo "lumina-esl"
 | DB | PostgreSQL 15+ (local), drizzle-orm 0.38, drizzle-kit 0.30, `postgres` 3.4 driver |
 | Validation | zod 3.24 (env, request bodies/query/params) |
 | Runtime | `tsx` runs backend TS directly (no emitted build; backend "build" = typecheck) |
-| Tests | vitest 3 (backend, `backend/tests`, 131 tests in 15 files; frontend, `frontend/tests`, 142 tests in 19 files, node env, drives the real local services on a memory store); Playwright 1.65 `@playwright/test` (browser parity suite in `frontend/e2e`: 50 API-mode tests + 31 demo tests, run by `npm run e2e`) |
+| Tests | vitest 3 (backend, `backend/tests`, 139 tests in 16 files; frontend, `frontend/tests`, 142 tests in 19 files, node env, drives the real local services on a memory store); Playwright 1.65 `@playwright/test` (browser parity suite in `frontend/e2e`: 50 API-mode tests + 27 demo tests, run by `npm run e2e`) |
 | TS config | Backend: strict, noUncheckedIndexedAccess, verbatimModuleSyntax, noImplicitOverride, ES2022. Frontend: strict, bundler resolution |
 | State (frontend) | `useState` + external store (`useSyncExternalStore`) + per-role hooks; no Redux/Zustand |
 | Hosting | Local Windows dev; no cloud deploy yet (Vercel / VPS planned). **CI exists and is green**: `.github/workflows/ci.yml` runs four jobs (`static` ∥ `integration` ∥ `e2e` ∥ `images`) on push to `developing`/`main` and on PRs; run #1 (`46216925296`, 29-11-26) passed all four, including `docker compose config` and both image builds. **Container packaging exists**: `docker-compose.yml` (development profile) + `docker-compose.prod.yml` (production overlay) over multi-stage `backend/Dockerfile` and `frontend/Dockerfile` — but Docker is not installed here, so `docker compose up` has never run (see `backlog/compose-boot-verification_NOTE_27-11-26.md`). First outside service: an SMTP server for invite emails (nodemailer; real SMTP delivery verified 26-11-26). |
@@ -240,7 +240,7 @@ esl/                          -- npm workspaces monorepo "lumina-esl"
 
 **Manager scoping:** `backend/src/lib/scope.ts` (`managerOwnsStudent`, `managerOwnsTeacher`, `managerTeam`, `canAccessAttachment`/`assertCanAccessAttachment`). A manager's team = `managerId` on teacher/student profiles. Every manager-reachable route must apply it.
 
-**Backend bootstrap:** `GET /api/v1/school/bootstrap` returns the role-scoped dataset the frontend store hydrates from (18 collection keys since the Curriculum Library added `libraryItems` and `lessonLibraryItems`).
+**Backend bootstrap:** `GET /api/v1/school/bootstrap` returns the role-scoped dataset the frontend store hydrates from (19 collection keys: `libraryItems`/`lessonLibraryItems` added by the Curriculum Library; `lessonDecisions` added by request history — student-only, `{}` for staff).
 
 **Frontend ServiceResult:** every service in `frontend/app/lib/school/services/` returns `ServiceResult<T> = {ok:true,value}|{ok:false,error}` (`ok()` / `fail()`; `run()` sync, `runAsync()` async convert ServiceError/PermissionError/ApiError).
 
@@ -340,7 +340,7 @@ These stay in place and remain the source of truth for cutover status.
 
 - Solo developer. Agents commit directly on the `developing` branch (`main` is the later merge target). This overrides the harness default of branching first; see `CLAUDE.md` and `process/development-protocols/implementation-standards.md`.
 - Local Windows dev: local PostgreSQL 15+, Next.js, Node backend. No cloud deploy yet (Vercel/VPS planned). No Docker binary and no `gh` CLI on this machine. First outside service: an SMTP server for invite emails.
-- Fully-automated gates: `npm run typecheck`, `npm run lint`, `npm run test --workspace @lumina/backend`, `npm run test --workspace @lumina/frontend`, `npm run build`, `npm run build:bundle`, `git diff --check`. Hybrid (needs Postgres + backend env file): `npm run db:migrate`, `npm run smoke` (18 domains, 1071 checks; temp backend on 127.0.0.1:4100, local DB only, never resets), `npm run e2e` (Playwright parity suite: 33 API tests on :3000 + backend :4000, then 6 demo tests on :3100; ports 3000/3100/4000 must be free; see `tests/all-tests.md`).
+- Fully-automated gates: `npm run typecheck`, `npm run lint`, `npm run test --workspace @lumina/backend`, `npm run test --workspace @lumina/frontend`, `npm run build`, `npm run build:bundle`, `git diff --check`. Hybrid (needs Postgres + backend env file): `npm run db:migrate`, `npm run smoke` (18 domains, 1154 checks; temp backend on 127.0.0.1:4100, local DB only, never resets), `npm run e2e` (Playwright parity suite: 50 API tests on :3000 + backend :4000, then 27 demo tests on :3100; ports 3000/3100/4000 must be free; see `tests/all-tests.md`).
 - CI (`.github/workflows/ci.yml`): four parallel jobs — `static` (typecheck, lint, root tests), `integration` (postgres:17-alpine service, migrate, seed, smoke), `e2e` (same service, migrate, seed, Playwright chromium, `npm run e2e`), `images` (merged `docker compose config`, both `docker build`s, `.env.local` grep, image-content assertions). Runs on push to `developing`/`main` and on PRs. **Green**: run #1 (`46216925296`, 29-11-26) passed all four jobs in ~3 minutes; read runs through the GitHub REST API since there is no `gh` CLI here.
 
 ## Validator Registry

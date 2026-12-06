@@ -42,5 +42,6 @@ This group covers: app shell and role components, the `lib/school` data layer (s
 ## Canonical Notes
 
 - use `process/context/uxui/all-uxui.md` as the entrypoint
-- Frontend has a browser parity suite (`npm run e2e`) but no unit/component runner; verify component work
-  with typecheck, lint, and the suite, then a manual browser check in demo and API mode.
+- Frontend has a Vitest unit runner (services, node env) and a browser parity suite (`npm run e2e`) but no
+  jsdom/component runner; verify component work with typecheck, lint, `npm run test --workspace @lumina/frontend`,
+  and the suite, then a manual browser check in demo and API mode.

@@ -27,14 +27,14 @@
       "notes": "27/27; student detail/card/bell contain no manager name and no comment sentinel"
     },
     {
-      "command": "npm run smoke",
-      "result": "PENDING",
-      "notes": "DEFERRED: DB not confirmed local/throwaway. Written: per-role lessonDecisions shape, users id-set before/after, GET /requests 403, evidence download 403, pre-cutoff note omitted, deleted-lesson row"
+      "command": "npm run smoke (isolated throwaway Postgres, 05-12-26)",
+      "result": "PASS",
+      "notes": "18/18 domains, 1154 checks: per-role lessonDecisions shape, users id-set before/after, GET /requests 403, evidence download 403, pre-cutoff note omitted, deleted-lesson row. backend/.env untouched; DATABASE_URL overridden per command."
     },
     {
-      "command": "npm run e2e (API leg: cancellation-refund, request-history, teacher-weekly-schedule)",
-      "result": "PENDING",
-      "notes": "DEFERRED: DB not confirmed. Specs typecheck and list."
+      "command": "npm run e2e:api (isolated throwaway Postgres, 05-12-26)",
+      "result": "PASS",
+      "notes": "50/50 twice in a row on the same (dirty) DB, including request-history, cancellation-refund and teacher-weekly-schedule. CORS_ORIGIN/APP_URL pinned in frontend/playwright.config.ts."
     }
   ],
   "manualChecks": [
@@ -50,10 +50,10 @@
     },
     {
       "check": "User review of this pack",
-      "result": "PENDING",
-      "notes": "required before finalize (mustStopBeforeFinalize)"
+      "result": "PASS",
+      "notes": "User reviewed and approved on 06-12-26 (AC11/AC12 manual response-sample review met)."
     }
   ],
-  "result": "partial - DB-free and demo gates pass; DB-backed smoke and API e2e pending user DB confirmation",
+  "result": "PASS - DB-free, demo, smoke (18/18, 1154 checks) and API e2e (50/50 twice) all green; risk pack reviewed and approved by the user on 06-12-26.",
   "rollback": "git revert the feature commit; or revert only backend/src/routes/school.ts + backend/src/lib/lesson-decisions.ts (frontend defaults the missing key to {})."
 }

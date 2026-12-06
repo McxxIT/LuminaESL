@@ -4,7 +4,8 @@ description: "COMPLEX plan: rewrite the Teacher 'Booking slots' page as a weekly
 date: 01-12-26
 feature: lessons-scheduling
 phase: "single-complex-plan"
-status: EXECUTED-PARTIAL (code complete 01-12-26; DB-backed gates deferred)
+status: ARCHIVED 06-12-26 (EXECUTED-VERIFIED 05-12-26; closed out by UPDATE PROCESS)
+closeout: teacher-weekly-schedule_REPORT_01-12-26.md (same task folder)
 ---
 
 # Teacher Weekly Schedule (split-pane) - Plan
@@ -13,7 +14,7 @@ status: EXECUTED-PARTIAL (code complete 01-12-26; DB-backed gates deferred)
 **Complexity**: COMPLEX (5 ordered steps, each with its own gate; frontend-only, no backend/schema change)
 **SPEC**: `teacher-weekly-schedule_SPEC_01-12-26.md` (same folder, 20 ACs, A1 week navigation accepted)
 **Feature**: lessons-scheduling
-**Status**: EXECUTED-PARTIAL (code complete 01-12-26; DB-backed Playwright gates deferred pending local-DB confirmation)
+**Status**: ARCHIVED 06-12-26 (EXECUTED-VERIFIED 05-12-26; closeout: `teacher-weekly-schedule_REPORT_01-12-26.md`; SPEC 19/20 met, AC20 tabular-figures gate deferred to backlog)
 **TL;DR**: Replace the single-day list with a 7-day grid + sticky inspector by composing the unmodified `buildDaySlots` seven times. Extract the cancel-request modal verbatim first. The only existing e2e file touched is the support helper `openTeacherSlot`.
 
 ## Overview
@@ -466,3 +467,9 @@ Agent-probe screenshots (this folder): `probe-1440-seeded-week.png`, `probe-1440
 - Helper implication: `openTeacherSlot` (flows.ts, untouched) still filters `data-status="closed"` and may pick an approved-closed cell; it offers "Open slot" and opening succeeds, so the helper is unaffected.
 - Tests: Vitest +1 (approved kind / pending / default shift-off / rejected false / totals), existing expectation updated; demo spec: Tue t2 kind -> `closed-approved`, shift-off img asserted on Mon t0, new scenario "an approved closure is marked…". API spec unchanged (its t2 has no closure).
 - Gates: typecheck, lint, frontend Vitest 116/116, build, `git diff --check`, demo Playwright 24/24 — exit 0. Screenshot `probe-1440-approved-closure.png`. API e2e not run (DB safety).
+
+### DB verification (05-12-26)
+
+- Isolated throwaway Postgres 17 on `127.0.0.1:5433` (temp data dir), `db:migrate` + `db:seed`; `backend/.env` untouched, `DATABASE_URL` overridden per command, configured Supabase DB never contacted.
+- `npm run e2e:api`: PASS 50/50, including `teacher-weekly-schedule.spec.ts` (15 tests) and `manager-weekly-schedule.spec.ts`. Ran the full suite twice on the same (dirty) DB: 50/50 both times, so the API leg is VERIFIED and idempotent.
+- The earlier deferral reason is resolved. Prior API-suite failures came from a missing `Access-Control-Allow-Origin` for `http://localhost:3000` (`CORS_ORIGIN` inherited from `backend/.env`), now pinned in `frontend/playwright.config.ts`.

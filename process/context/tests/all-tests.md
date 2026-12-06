@@ -10,13 +10,13 @@ date: 24-11-26
 
 # lumina-esl - All Tests
 
-Last updated: 2026-11-29
+Last updated: 2026-12-06
 
 Attach this file first when the task involves testing, verification, or test debugging.
 
-**BLUF:** The backend has automated tests (vitest, 131 tests, 15 files, no DB needed). The frontend has a
-Vitest unit runner (142 tests, 19 files, no DB or browser) and a committed browser parity suite (`@playwright/test`, API 50 + demo 31 tests) run by
-`npm run e2e`. `npm run smoke` is a separate hybrid per-domain API smoke (18 domains, 1071 checks). CI exists and is green
+**BLUF:** The backend has automated tests (vitest, 139 tests, 16 files, no DB needed). The frontend has a
+Vitest unit runner (142 tests, 19 files, no DB or browser) and a committed browser parity suite (`@playwright/test`, API 50 + demo 27 tests) run by
+`npm run e2e`. `npm run smoke` is a separate hybrid per-domain API smoke (18 domains, 1154 checks; last green 2026-12-05). CI exists and is green
 (`.github/workflows/ci.yml`, four jobs: `static` ∥ `integration` ∥ `e2e` ∥ `images`; run #1 `46216925296` passed on
 29-11-26); authenticated business rules outside the parity suite are also verified by `npm run smoke` or by hand against
 seeded local Postgres.
@@ -70,7 +70,7 @@ the browser in both data modes. There is no jest. CI runs all of it in four para
 | root | `npm run lint` | No | Both workspaces |
 | root | `npm run build` | No | Frontend `next build`; backend `tsc --noEmit` (no emitted build) |
 | root | `npm run dev` | Yes (backend) | web + api via concurrently |
-| backend | `npm run test --workspace @lumina/backend` | No | `vitest run`: 15 files / 131 tests, incl. `app.test.ts` (`/health`, `/health/ready` 503 path), `db-types.test.ts` (TRUST_PROXY parsing, production limiter ceiling) and `bootstrap-admin.test.ts` (pure first-admin guard) |
+| backend | `npm run test --workspace @lumina/backend` | No | `vitest run`: 16 files / 139 tests, incl. `app.test.ts` (`/health`, `/health/ready` 503 path), `db-types.test.ts` (TRUST_PROXY parsing, production limiter ceiling), `bootstrap-admin.test.ts` (pure first-admin guard) and `lesson-decisions.test.ts` (student `lessonDecisions` allow-list + `reviewNote` cutoff) |
 | backend | `npm run test:watch --workspace @lumina/backend` | No | watch mode |
 | root | `npm run build:bundle --workspace @lumina/backend` | No | esbuild emits `dist/{index,migrate,bootstrap-admin}.mjs`; `node dist/index.mjs` boots the API on production dependencies |
 | backend | `npm run db:migrate:runtime` | Yes | Production-dependency migrator (`src/db/migrate.ts`); the container runs `dist/migrate.mjs` |
@@ -147,11 +147,11 @@ assertions held. Docker is still not installed locally, so `docker compose up` h
 ## Smoke Gate (`npm run smoke`)
 
 - Command: `npm run smoke` (root alias of `npm run smoke --workspace @lumina/backend`; `backend/scripts/smoke.ts`). Needs local Postgres and the backend env file; about 1 minute.
-- Starts a temporary backend on `127.0.0.1:4100` (`SMOKE_PORT`), creates its own fixtures (`smoke-{runId}-*@smoke.lumina.test`), and checks 18 domains (settings, slots, booking, on-behalf, rebook, lessons, requests, credits, refunds, homework, quality, profile, uploads, notifications, auth, library, invites, team-edits): allowed role OK, denied roles 403, cross-team manager 403, exact credit deltas, exactly one activity row per mutation, refund evidence on uncharged/reversed/charged lessons, upload 5 MB/MIME rules plus the full attachment access matrix (pre-attach uploader/admin 200, cross-team/student 403; published plan enrolled roles 200, unrelated 403; draft course owner/admin 200, others 403; request evidence target teacher/manager 200, cross-team/student 403), staff-managed credits (student self-purchase 403 with unchanged balance, admin purchase 201, 101 still 400), notification feed scoping and state roundtrip, and the `auth` domain (61 checks on a dedicated fixture user: the public register URL answers 403 `FORBIDDEN` and the same credentials cannot log in (401, no account created); change-password happy path with cookie rotation, wrong current -> 400 `INVALID_CURRENT_PASSWORD`, other devices' refresh 401 while the current device's new cookie refreshes, admin reset 200 without echoing the password, self-reset 400, non-admin 403, unknown 404, extra fields 400, pause/archive revoke refresh, prune keeps fresh and 1-day-old revoked rows and deletes expired and 8-day-old revoked rows). 1071 checks per run (uploads 61, library 170, credits 68, auth 61, rebook 64, invites 139, team-edits 224); last green: 2026-11-27. The `invites` domain also proves the render-time name sanitiser: a create with a hostile display name (CRLF + `Bcc:`, `http://`, raw `<script>`) is captured once in the array outbox, its greeting starts `Hello Evil`, carries no Cc/Cf character and no link token, stays within 88 code points, and its HTML body is escaped with the subject unchanged. The `team-edits` domain (manager-team-edits fix) creates `smoke-{runId}-te*` fixtures through the existing create/invite helpers: manager rename of an own-team teacher and student plus an enrolled-only student, byte-identical 403 scope checks, restricted-key denies with no partial write, archived-target denies, pause/reactivate with refresh revocation, admin email change on active (revoke) and invited (old link dead, one open invite, one mail to the new address, cooldown bypass, failNext committed), duplicate/race 409s, and activity summaries scanned for `@`. The `invites` domain (account-invites fix) uses an injected array mailer and `INVITE_RESEND_COOLDOWN_SECONDS=2` (each legitimate resend waits about 2.1 s): admin and manager create + accept, token edge cases (expired, used, unknown) and parallel accept, resend with cooldown and parallel resend, manager create and resend never returning a link, mail failure, admin-only password, status safety (invited cannot log in, reset-password 409), forced profile-insert rollback, and three rounds each of set-password racing resend and PATCH archived (no 500, consistent end state). The `rebook` domain (Phase 05) covers rebook of scheduled, completed and cancelled originals (fresh `ESL-####` room code, next lesson plan distinct from every other active lesson of the student, `planAttachedBy`, enrollment, exactly one credit debit and one `lesson.booked` activity), the 0.5-credit refusal, and a live original returning 400 with the balance unchanged and the slot still open. The room-code inequality check can collide about 1 time in 9000; rerun once before treating it as a defect. The `library` domain (Phase 04) covers staff-only create/edit/archive (creator-or-admin edit), strict bodies and limits, attach/detach on own-team versus other-team lessons, cancelled-lesson and archived-item denial, the attach race (one winner, 409 for the rest), the `canAccessAttachment` library branch (student and teacher on their own non-cancelled lessons, including completed, get 200; other students and unattached published items get 403 for students and teachers), the plan-attach strict `{attachmentId}` contract (uploader or admin; request evidence 422), download containment (a poisoned `storage_key` returns 404), and that the manager bootstrap carries `createdByName` but no other managers' user rows. Smoke archives the library items it creates in `finally`. `loadEnv` sets `AUTH_RATE_LIMIT_MAX=100000`.
+- Starts a temporary backend on `127.0.0.1:4100` (`SMOKE_PORT`), creates its own fixtures (`smoke-{runId}-*@smoke.lumina.test`), and checks 18 domains (settings, slots, booking, on-behalf, rebook, lessons, requests, credits, refunds, homework, quality, profile, uploads, notifications, auth, library, invites, team-edits): allowed role OK, denied roles 403, cross-team manager 403, exact credit deltas, exactly one activity row per mutation, refund evidence on uncharged/reversed/charged lessons, upload 5 MB/MIME rules plus the full attachment access matrix (pre-attach uploader/admin 200, cross-team/student 403; published plan enrolled roles 200, unrelated 403; draft course owner/admin 200, others 403; request evidence target teacher/manager 200, cross-team/student 403), staff-managed credits (student self-purchase 403 with unchanged balance, admin purchase 201, 101 still 400), notification feed scoping and state roundtrip, and the `auth` domain (61 checks on a dedicated fixture user: the public register URL answers 403 `FORBIDDEN` and the same credentials cannot log in (401, no account created); change-password happy path with cookie rotation, wrong current -> 400 `INVALID_CURRENT_PASSWORD`, other devices' refresh 401 while the current device's new cookie refreshes, admin reset 200 without echoing the password, self-reset 400, non-admin 403, unknown 404, extra fields 400, pause/archive revoke refresh, prune keeps fresh and 1-day-old revoked rows and deletes expired and 8-day-old revoked rows). 1154 checks per run (uploads 61, library 170, credits 68, auth 61, rebook 64, invites 139, team-edits 224; the total also includes the request-history `requests`-domain additions); last green: 2026-12-05 (isolated throwaway Postgres). The `invites` domain also proves the render-time name sanitiser: a create with a hostile display name (CRLF + `Bcc:`, `http://`, raw `<script>`) is captured once in the array outbox, its greeting starts `Hello Evil`, carries no Cc/Cf character and no link token, stays within 88 code points, and its HTML body is escaped with the subject unchanged. The `team-edits` domain (manager-team-edits fix) creates `smoke-{runId}-te*` fixtures through the existing create/invite helpers: manager rename of an own-team teacher and student plus an enrolled-only student, byte-identical 403 scope checks, restricted-key denies with no partial write, archived-target denies, pause/reactivate with refresh revocation, admin email change on active (revoke) and invited (old link dead, one open invite, one mail to the new address, cooldown bypass, failNext committed), duplicate/race 409s, and activity summaries scanned for `@`. The `invites` domain (account-invites fix) uses an injected array mailer and `INVITE_RESEND_COOLDOWN_SECONDS=2` (each legitimate resend waits about 2.1 s): admin and manager create + accept, token edge cases (expired, used, unknown) and parallel accept, resend with cooldown and parallel resend, manager create and resend never returning a link, mail failure, admin-only password, status safety (invited cannot log in, reset-password 409), forced profile-insert rollback, and three rounds each of set-password racing resend and PATCH archived (no 500, consistent end state). The `rebook` domain (Phase 05) covers rebook of scheduled, completed and cancelled originals (fresh `ESL-####` room code, next lesson plan distinct from every other active lesson of the student, `planAttachedBy`, enrollment, exactly one credit debit and one `lesson.booked` activity), the 0.5-credit refusal, and a live original returning 400 with the balance unchanged and the slot still open. The room-code inequality check can collide about 1 time in 9000; rerun once before treating it as a defect. The `library` domain (Phase 04) covers staff-only create/edit/archive (creator-or-admin edit), strict bodies and limits, attach/detach on own-team versus other-team lessons, cancelled-lesson and archived-item denial, the attach race (one winner, 409 for the rest), the `canAccessAttachment` library branch (student and teacher on their own non-cancelled lessons, including completed, get 200; other students and unattached published items get 403 for students and teachers), the plan-attach strict `{attachmentId}` contract (uploader or admin; request evidence 422), download containment (a poisoned `storage_key` returns 404), and that the manager bootstrap carries `createdByName` but no other managers' user rows. Smoke archives the library items it creates in `finally`. `loadEnv` sets `AUTH_RATE_LIMIT_MAX=100000`.
 - Guards: never resets/pushes/truncates; refuses `NODE_ENV=production`, non-local DB hosts (unless `SMOKE_ALLOW_REMOTE=1`), and port 4000; restores settings in `finally`/SIGINT; archives its users. Fixture rows stay behind in the dev DB (backlog: `smoke-ci-and-fixtures_NOTE_18-11-26.md`).
 - Not in CI. Port 4100 must be free. Next 16 allows one dev server per project folder, so browser checks cannot run next to `npm run dev` (use a temporary frontend copy inside the repo root).
 
-## Parity Suite (`frontend/e2e`, 81 tests: 50 API + 31 demo)
+## Parity Suite (`frontend/e2e`, 77 tests: 50 API + 27 demo)
 
 - Command: `npm run e2e` (root alias) = `e2e:api` then `e2e:demo`. Needs local Postgres, the backend
   env file, and a seeded DB; ports 3000, 3100, and 4000 must be free (the API config reuses an
@@ -212,6 +212,46 @@ assertions held. Docker is still not installed locally, so `docker compose up` h
   300/min the suite's own volume rejected later specs with `429` on `/health`. Not in CI — see
   `process/features/backend-cutover/backlog/e2e-ci-wiring_NOTE_18-11-26.md`.
 
+### Playwright API CORS pitfall (durable, 2026-12-05)
+
+The API Playwright leg runs the browser app on `:3000` and the backend on `:4000`. If the backend inherits
+`CORS_ORIGIN` from `backend/.env` (often a deployed origin), it returns no `Access-Control-Allow-Origin` for
+`http://localhost:3000`, every cross-origin call fails, and the suite shows ~12 unrelated failures (teacher
+weekly, request history, booking, credit concurrency, account invites, team edits). The root cause was the
+origin, not test residue. `frontend/playwright.config.ts` pins `CORS_ORIGIN` and `APP_URL` to
+`http://localhost:3000` in the `webServer` env — do not remove them, and do not "fix" downstream failures by
+editing specs.
+
+### Isolated throwaway Postgres for DB-backed gates (durable recipe)
+
+When `backend/.env` may point at a real/remote Supabase DB, never run DB-backed gates against it and never
+read or edit the env file. Provision a throwaway Postgres 17 on a spare port, migrate + seed it, override
+`DATABASE_URL` per command, then tear it down:
+
+```bash
+# 1. throwaway cluster on a spare port with a temp data dir (127.0.0.1:5433 used on 05-12-26)
+initdb -D "$TMP/pgdata" -U postgres --auth=trust
+pg_ctl -D "$TMP/pgdata" -o "-p 5433" -l "$TMP/pg.log" start
+createdb -h 127.0.0.1 -p 5433 -U postgres lumina_e2e
+
+# 2. migrate + seed THAT database (never db:reset)
+DATABASE_URL="postgresql://postgres@127.0.0.1:5433/lumina_e2e" npm run db:migrate
+DATABASE_URL="postgresql://postgres@127.0.0.1:5433/lumina_e2e" npm run db:seed
+
+# 3. run DB-backed gates with the override on each command (Playwright's webServer inherits it)
+DATABASE_URL="postgresql://postgres@127.0.0.1:5433/lumina_e2e" npm run smoke
+DATABASE_URL="postgresql://postgres@127.0.0.1:5433/lumina_e2e" npm run e2e:api
+
+# 4. stop and delete the temp cluster
+pg_ctl -D "$TMP/pgdata" stop -m immediate
+rm -rf "$TMP/pgdata"
+```
+
+Rules: never set `SMOKE_ALLOW_REMOTE=1` (smoke must run on a local host such as `127.0.0.1`); never run
+`db:reset`; `backend/.env` is never modified; `DATABASE_URL` is overridden per command only. This is how the
+05-12-26 verification proved `npm run smoke` (18/18, 1154 checks) and `npm run e2e:api` (50/50 twice on the
+same dirty DB) without touching the configured Supabase DB.
+
 ## Debugging Quick Reference
 
 - **No DB needed:** tests build the app via `buildApp({env})` and use `app.inject`. The `postgres` driver connects lazily, so no query runs.
@@ -226,9 +266,9 @@ assertions held. Docker is still not installed locally, so `docker compose up` h
 
 ## Known Gaps
 
-- No frontend component tests (the Vitest suite covers services, permissions and copy guards, not rendered screens); browser coverage is the Playwright parity suite (33 API tests
+- No frontend component tests (the Vitest suite covers services, permissions and copy guards, not rendered screens); browser coverage is the Playwright parity suite (50 API tests
   across auth, uploads, notifications, booking, booking collisions, cancellation/refund, credit races,
-  homework, manager team edits, API boot with no demo data, import, and the Curriculum Library, plus 6 demo tests).
+  homework, manager team edits, manager/teacher weekly schedules, request history, API boot with no demo data, import, and the Curriculum Library, plus 27 demo tests).
 - Phase 05 closed the Phase 04 gaps: the library service guards are unit-tested (`frontend/tests/library.test.ts`) and the API-mode visual probe plus Phase 03 P3-13 passed at 390px. Still open: the `createLibraryItem` happy path needs a FileReader/IndexedDB shim (`backlog/frontend-library-create-item-unit-test_NOTE_25-11-26.md`); smoke has no rebook 409 or other-student 403 case (`backlog/phase-05-review-residuals_NOTE_25-11-26.md`); one e2e webServer 240 s startup timeout was seen once in Phase 04 and not reproduced (`backlog/e2e-startup-timeout-flake_NOTE_24-11-26.md`, Phase 06).
 - Authenticated business rules not in the parity suite (course ownership, publish/archive, absences,
   ratings) are covered by `npm run smoke` and by hand only (rebook has its own smoke domain).
@@ -252,6 +292,8 @@ assertions held. Docker is still not installed locally, so `docker compose up` h
   `lumina_review`, a disposable clone used for migration and collision work.
 
 ## Last Verified Test Run
+
+2026-12-05 (teacher-weekly-schedule + request-history DB verification, isolated throwaway Postgres 17 on `127.0.0.1:5433`; `backend/.env` never read or edited, `DATABASE_URL` overridden per command): `db:migrate` + `db:seed` on the throwaway DB; `npm run smoke` **18/18 domains / 1154 checks** (incl. request-history `requests`-domain role shapes, sentinel scans, `reviewNote` cutoff, deleted-lesson row); `npm run e2e:api` **50/50 twice in a row** on the same (dirty) DB (2.2m, 2.1m), including `teacher-weekly-schedule.spec.ts` (15 tests), `manager-weekly-schedule.spec.ts`, `request-history`, `cancellation-refund` and `curriculum-library`; demo Playwright 27/27. DB-free gates from the same closeout: `npm run typecheck`, `npm run lint`, `npm run build`, `npm run build:bundle --workspace @lumina/backend`, `git diff --check` all exit 0; backend vitest 16 files / **139 tests**; frontend vitest 19 files / **142 tests**; G-GUARD empty; risk-artifact validator 0 warnings / 0 failures. The earlier ~12 API-suite failures were a missing `Access-Control-Allow-Origin` (CORS root cause), now pinned in `frontend/playwright.config.ts`.
 
 2026-11-29 (Phase 06 CI & Docker Compose, EVL plus the first GitHub Actions run): local — `npm run typecheck` and `npm run lint` exit 0; backend vitest 15 files / **131 tests** (`app.test.ts` 6, `db-types.test.ts` 16, `bootstrap-admin.test.ts` 2); frontend vitest 14 files / 87 tests; `npm run build` green with `output: "standalone"`; `npm run build:bundle` emits three bundles and each boots; migrator 8/8 idempotent; bootstrap CLI creates an `invited` admin then refuses; `npm run smoke` 18/18 domains / **1071 checks**; `npm run e2e` API **33/33** on a fresh disposable seed + demo 6/6; three YAML files parse; `git diff --check` clean; migrations untouched (`0008` free). CI — run `46216925296` (run #1, `developing`, head `b48a9b3`) **success on all four jobs**: `static` 1.1 min, `integration` 1.2 min (migrate + seed + smoke), `e2e` 2.8 min (migrate + seed + Playwright, closing AC11), `images` 2.5 min (merged `docker compose config`, both `docker build`s, `.env.local` grep, image-content assertions — closing the Docker-build half of AC9/AC10/AC14). `docker compose up` still never executed; AC12 (clean-checkout walkthrough) still open. Risk pack 0 failures / 0 warnings; plan-inventory 0/0 (0 active, 18 completed); umbrella state 0/0; all-context 0/0.
 

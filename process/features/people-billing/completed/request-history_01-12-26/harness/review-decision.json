@@ -1,0 +1,10 @@
+{
+  "task": "request-history: student lessonDecisions projection + staff Recently resolved panel",
+  "decision": "approved",
+  "blockingFindings": [],
+  "nonBlockingFindings": [
+    "requests.reason is free text at the API; a teacher posting directly can put arbitrary text in reason, which is student-visible (accepted residual, AC14 notice discloses it).",
+    "Issued access tokens live up to 15 minutes (pre-existing)."
+  ],
+  "notes": "Reviewed and approved by the user on 06-12-26. DB verification is complete (05-12-26): npm run smoke PASS 18/18 domains / 1154 checks and npm run e2e:api PASS 50/50 twice on an isolated throwaway Postgres; backend/.env was never read or edited and the configured Supabase DB was never contacted. The earlier 'DB-backed smoke and API Playwright not run' finding is resolved and has been removed."
+}
