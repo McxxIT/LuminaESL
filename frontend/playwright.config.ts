@@ -56,6 +56,11 @@ export default defineConfig({
         AUTH_RATE_LIMIT_MAX: "100000",
         INVITE_SEND_MAX_PER_HOUR: "100000",
         NODE_ENV: "development",
+        // The browser app runs on :3000 and calls the API on :4000. Pin the
+        // allowed origin so a developer's `.env` (often a deployed URL) cannot
+        // make every cross-origin call fail with no `Access-Control-Allow-Origin`.
+        CORS_ORIGIN: "http://localhost:3000",
+        APP_URL: "http://localhost:3000",
         MAIL_MAILER: "log",
         INVITE_RESEND_COOLDOWN_SECONDS: "0",
         // Keep uploads on local disk even if the developer's env file has
