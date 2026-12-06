@@ -26,7 +26,7 @@ import { assertSeedAllowed } from "./seed-guard.js";
 assertSeedAllowed(process.env.NODE_ENV);
 
 const env = loadEnv();
-const client = postgres(env.DATABASE_URL, { max: 1, onnotice: () => undefined });
+const client = postgres(env.DATABASE_URL, { max: 1, prepare: false, onnotice: () => undefined });
 const db = drizzle(client);
 
 const DEMO_PASSWORD = "Password123!";

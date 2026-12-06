@@ -18,6 +18,9 @@ const migrationsFolder = fileURLToPath(new URL("./migrations", import.meta.url))
 
 const client = postgres(env.DATABASE_URL, {
   max: 1,
+  // Supabase Supavisor (port 6543) is transaction-mode; named prepared
+  // statements can be reused on a backend that never saw them.
+  prepare: false,
   onnotice: () => undefined,
   types: pgTypes,
 });

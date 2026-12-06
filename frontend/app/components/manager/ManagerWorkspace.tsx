@@ -12,6 +12,7 @@ import ManagerSettings from "./ManagerSettings";
 import ManagerSchedule from "./ManagerSchedule";
 import ManagerStudents from "./ManagerStudents";
 import ManagerTeachers from "./ManagerTeachers";
+import FeedbackPage from "../shared/FeedbackPage";
 import { useApprovals } from "./useApprovals";
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import { useSchoolReady } from "../../lib/hooks/useSchool";
@@ -52,6 +53,7 @@ export default function ManagerWorkspace({ account, activeNav, onNavigate, onNot
   if (activeNav === "Teachers") return <ManagerTeachers user={user} onNotice={onNotice} />;
   if (activeNav === "Students") return <ManagerStudents user={user} onNotice={onNotice} />;
   if (activeNav === "Approvals") return <ManagerApprovals user={user} approvals={approvals} onNotice={onNotice} />;
+  if (activeNav === "Feedback") return <FeedbackPage account={account} onNotice={onNotice} />;
 
   if (activeNav === "Curriculum") return <ManagerCurriculum user={user} onNotice={onNotice} />;
   if (activeNav === "Schedule") return <ManagerSchedule user={user} onNotice={onNotice} />;

@@ -29,6 +29,7 @@ export const managerNavItems = [
   { label: "Curriculum", icon: "book" as const },
   { label: "Schedule", icon: "calendar" as const },
   { label: "Approvals", icon: "check" as const },
+  { label: "Feedback", icon: "message" as const },
   { label: "Performance", icon: "chart" as const },
 ];
 
@@ -40,6 +41,7 @@ export const adminNavItems = [
   { label: "Curriculum", icon: "book" as const },
   { label: "Schedule", icon: "calendar" as const },
   { label: "Approvals", icon: "check" as const },
+  { label: "Feedback", icon: "message" as const },
   { label: "Performance", icon: "chart" as const },
   { label: "School settings", icon: "sliders" as const },
 ];
@@ -51,6 +53,7 @@ export const studentNavItems = [
   { label: "Assignments", icon: "check" as const },
   { label: "Progress", icon: "chart" as const },
   { label: "Billing", icon: "wallet" as const },
+  { label: "Feedback", icon: "message" as const },
 ];
 
 export const teacherNavItems = [
@@ -59,6 +62,7 @@ export const teacherNavItems = [
   { label: "Lessons", icon: "video" as const },
   { label: "Students", icon: "users" as const },
   { label: "Analytics", icon: "chart" as const },
+  { label: "Feedback", icon: "message" as const },
 ];
 
 export const studyTasks = [

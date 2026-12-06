@@ -34,7 +34,7 @@ console.log("Destructive reset. This truncates every Lumina table and reseeds de
 console.log(`Database: ${env.DATABASE_URL.replace(/:\/\/[^@]+@/, "://<credentials>@")}`);
 console.log(`Tables: ${TABLES.join(", ")}`);
 
-const client = postgres(env.DATABASE_URL, { max: 1, onnotice: () => undefined });
+const client = postgres(env.DATABASE_URL, { max: 1, prepare: false, onnotice: () => undefined });
 
 async function main() {
   await client.unsafe(`TRUNCATE TABLE ${TABLES.join(", ")} RESTART IDENTITY CASCADE`);

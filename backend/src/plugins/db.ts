@@ -32,6 +32,11 @@ export default fp<DbPluginOptions>(
       connect_timeout: 10,
       idle_timeout: 20,
       max_lifetime: 60 * 15,
+      // Supabase's Supavisor pooler (port 6543, transaction mode) hands each
+      // transaction a different backend, so named prepared statements can be
+      // reused against a backend that never saw them — writes then appear to
+      // commit while having no effect. Disable prepared statements.
+      prepare: false,
       onnotice: () => undefined,
       types: pgTypes,
     });

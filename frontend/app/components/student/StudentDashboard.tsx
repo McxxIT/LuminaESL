@@ -10,6 +10,7 @@ import StudentProfile from "./StudentProfile";
 import StudentProgress from "./StudentProgress";
 import StudentSettings from "./StudentSettings";
 import useStudentWorkspace from "./useStudentWorkspace";
+import FeedbackPage from "../shared/FeedbackPage";
 import { studentAchievements, studentPracticeActivities, studentSkills } from "../../lib/data";
 import type { Account } from "../../lib/types";
 
@@ -76,6 +77,8 @@ export default function StudentDashboard({ account, activeNav, onNavigate, onNot
     onNavigate={onNavigate}
     onNotice={onNotice}
   />;
+
+  if (activeNav === "Feedback") return <FeedbackPage account={account} onNotice={onNotice} />;
 
   if (activeNav === "Profile") return <StudentProfile
     key={JSON.stringify(state.profile)}

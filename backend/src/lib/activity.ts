@@ -21,6 +21,8 @@ export type ActivityAction =
   | "credits.refunded"
   | "enrollment.created"
   | "enrollment.updated"
+  | "feedback.created"
+  | "feedback.status_changed"
   | "homework.assigned"
   | "homework.submitted"
   | "homework.reviewed"

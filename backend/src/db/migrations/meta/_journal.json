@@ -64,6 +64,13 @@
       "when": 1796175173560,
       "tag": "0008_little_daimon_hellstrom",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796522521539,
+      "tag": "0009_cute_magma",
+      "breakpoints": true
     }
   ]
 }

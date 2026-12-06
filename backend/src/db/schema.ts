@@ -76,6 +76,19 @@ export const creditReason = pgEnum("credit_reason", [
   "refund",
   "adjustment",
 ]);
+/**
+ * Bug-report / feedback lifecycle. Admin drives pending -> in_progress ->
+ * ready_for_testing; the submitter closes (done) or sends it back (reopened)
+ * only from ready_for_testing. `rejected` is the admin's "won't fix".
+ */
+export const feedbackStatus = pgEnum("feedback_status", [
+  "pending",
+  "in_progress",
+  "ready_for_testing",
+  "done",
+  "reopened",
+  "rejected",
+]);
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -471,6 +484,81 @@ export const requests = pgTable(
   (table) => [index("requests_teacher_idx").on(table.teacherId)],
 );
 
+/**
+ * Internal bug reports / feedback. Visible to the admin (everything) and to the
+ * submitter (their own rows only). `submittedRole` is a snapshot so the admin can
+ * group by role even after a person's role changes.
+ */
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    expectedResult: text("expected_result").notNull(),
+    status: feedbackStatus("status").default("pending").notNull(),
+    submittedBy: uuid("submitted_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    submittedRole: schoolRole("submitted_role").notNull(),
+    resolvedBy: uuid("resolved_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("feedback_submitted_by_idx").on(table.submittedBy),
+    index("feedback_status_idx").on(table.status),
+  ],
+);
+
+/** Up to three attachment links per feedback item (enforced in the route). */
+export const feedbackAttachments = pgTable(
+  "feedback_attachments",
+  {
+    feedbackId: uuid("feedback_id")
+      .notNull()
+      .references(() => feedback.id, { onDelete: "cascade" }),
+    attachmentId: uuid("attachment_id")
+      .notNull()
+      .references(() => attachments.id, { onDelete: "cascade" }),
+    position: integer("position").default(0).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.feedbackId, table.attachmentId] }),
+    index("feedback_attachments_attachment_idx").on(table.attachmentId),
+  ],
+);
+
+/** Append-only status history; each transition may carry a note for the other side. */
+export const feedbackEvents = pgTable(
+  "feedback_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    feedbackId: uuid("feedback_id")
+      .notNull()
+      .references(() => feedback.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    fromStatus: feedbackStatus("from_status"),
+    toStatus: feedbackStatus("to_status").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("feedback_events_feedback_idx").on(table.feedbackId, table.createdAt),
+  ],
+);
+
 export const absences = pgTable("absences", {
   id: uuid("id").primaryKey().defaultRandom(),
   lessonId: uuid("lesson_id")
@@ -636,3 +724,6 @@ export type CreditEntry = typeof creditEntries.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
 export type LibraryItem = typeof libraryItems.$inferSelect;
 export type LessonLibraryItem = typeof lessonLibraryItems.$inferSelect;
+export type Feedback = typeof feedback.$inferSelect;
+export type FeedbackAttachment = typeof feedbackAttachments.$inferSelect;
+export type FeedbackEvent = typeof feedbackEvents.$inferSelect;

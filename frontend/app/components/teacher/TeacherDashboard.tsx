@@ -8,6 +8,7 @@ import TeacherProfilePage from "./TeacherProfile";
 import TeacherSettingsPage from "./TeacherSettings";
 import TeacherStudents from "./TeacherStudents";
 import useTeacherWorkspace from "./useTeacherWorkspace";
+import FeedbackPage from "../shared/FeedbackPage";
 import type { Account } from "../../lib/types";
 
 type TeacherDashboardProps = {
@@ -66,6 +67,8 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     onNavigate={onNavigate}
     onNotice={onNotice}
   />;
+
+  if (activeNav === "Feedback") return <FeedbackPage account={account} onNotice={onNotice} />;
 
   if (activeNav === "Profile") return <TeacherProfilePage
     key={JSON.stringify(state.profile)}
