@@ -19,6 +19,7 @@ import {
 import { logActivity } from "../lib/activity.js";
 import { getCreditBalance, lockStudentCredits } from "../lib/credits.js";
 import { resolveLessonDefaults } from "../lib/lesson-defaults.js";
+import { attachMeetingRoom, meetingConfigFromEnv } from "../lib/meeting-rooms.js";
 import { managerOwnsStudent, managerOwnsTeacher, managerTeam } from "../lib/scope.js";
 import { addMinutes, isValidClockTime, LESSON_MINUTES } from "../lib/time.js";
 
@@ -277,6 +278,27 @@ export const bookingRoutes: FastifyPluginAsync = async (app) => {
       }
 
       reply.status(201);
+
+      // Resolve after the transaction so a slow or failing video provider never holds
+      // the credit lock. The booking stands even when no room can be created.
+      const meeting = await attachMeetingRoom(app.db, {
+        lesson: result,
+        config: meetingConfigFromEnv(app.config),
+        onError: (error) =>
+          app.log.warn(
+            { err: error, lessonId: result.id },
+            "Could not create a meeting room for the booking",
+          ),
+      });
+      if (meeting) {
+        result = {
+          ...result,
+          meetingUrl: meeting.meetingUrl,
+          meetingProvider: meeting.provider,
+          externalRoomId: meeting.externalRoomId,
+        };
+      }
+
       return result;
     },
   );

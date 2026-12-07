@@ -182,6 +182,8 @@ export const teacherProfiles = pgTable("teacher_profiles", {
   bio: text("bio").default("").notNull(),
   hireDate: date("hire_date").notNull(),
   weeklyGoalHours: integer("weekly_goal_hours").default(0).notNull(),
+  /** Personal room (Zoom/Meet/Jitsi) used when no provider-generated room is available. */
+  meetingUrl: text("meeting_url"),
 });
 
 export const studentProfiles = pgTable("student_profiles", {
@@ -366,6 +368,12 @@ export const lessons = pgTable(
       .notNull(),
     status: lessonStatus("status").default("scheduled").notNull(),
     roomCode: text("room_code"),
+    /** Video room the Join buttons open. Generated server-side; never set by a client. */
+    meetingUrl: text("meeting_url"),
+    /** `daily` for an API-created room, `static` for the teacher's personal room. */
+    meetingProvider: text("meeting_provider"),
+    /** Provider-side room name (Daily `name`), kept for cleanup and debugging. */
+    externalRoomId: text("external_room_id"),
     lessonPlanId: uuid("lesson_plan_id").references(() => lessonPlans.id, {
       onDelete: "set null",
     }),

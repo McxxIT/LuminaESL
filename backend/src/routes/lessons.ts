@@ -17,6 +17,7 @@ import {
 import { logActivity } from "../lib/activity.js";
 import { getCreditBalance, isLessonCharged, lockStudentCredits } from "../lib/credits.js";
 import { resolveLessonDefaults } from "../lib/lesson-defaults.js";
+import { attachMeetingRoom, meetingConfigFromEnv } from "../lib/meeting-rooms.js";
 import {
   ACTIVE_LESSON_CONFLICT_MESSAGE,
   badRequest,
@@ -133,6 +134,9 @@ const lessonColumns = {
   focus: lessons.focus,
   status: lessons.status,
   roomCode: lessons.roomCode,
+  meetingUrl: lessons.meetingUrl,
+  meetingProvider: lessons.meetingProvider,
+  externalRoomId: lessons.externalRoomId,
   lessonPlanId: lessons.lessonPlanId,
   planAttachedBy: lessons.planAttachedBy,
   planAttachedAt: lessons.planAttachedAt,
@@ -373,6 +377,26 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
       }
 
       reply.status(201);
+
+      // After the commit: a video provider outage must not roll back the lesson debit.
+      const meeting = await attachMeetingRoom(app.db, {
+        lesson,
+        config: meetingConfigFromEnv(app.config),
+        onError: (error) =>
+          app.log.warn(
+            { err: error, lessonId: lesson.id },
+            "Could not create a meeting room for the lesson",
+          ),
+      });
+      if (meeting) {
+        lesson = {
+          ...lesson,
+          meetingUrl: meeting.meetingUrl,
+          meetingProvider: meeting.provider,
+          externalRoomId: meeting.externalRoomId,
+        };
+      }
+
       return lesson;
     },
   );
@@ -394,6 +418,9 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
           status: lessons.status,
           date: lessons.date,
           time: lessons.time,
+          endTime: lessons.endTime,
+          meetingUrl: lessons.meetingUrl,
+          meetingProvider: lessons.meetingProvider,
         })
         .from(lessons)
         .where(eq(lessons.id, id))
@@ -526,6 +553,38 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
         throw error;
       }
 
+      // Lazily attach a link to lessons created before meeting rooms existed, and
+      // regenerate a Daily room after a reschedule invalidated its expiry window.
+      const moved =
+        updated.date !== existing.date || updated.time !== existing.time;
+      const upcoming =
+        slotStartDate(updated.date, updated.endTime).getTime() > Date.now();
+      const needsRoom =
+        updated.status !== "cancelled" &&
+        upcoming &&
+        (!updated.meetingUrl ||
+          (moved && updated.meetingProvider === "daily"));
+      if (needsRoom) {
+        const meeting = await attachMeetingRoom(app.db, {
+          lesson: updated,
+          config: meetingConfigFromEnv(app.config),
+          replace: Boolean(updated.meetingUrl),
+          onError: (error) =>
+            app.log.warn(
+              { err: error, lessonId: updated.id },
+              "Could not attach a meeting room to the lesson",
+            ),
+        });
+        if (meeting) {
+          updated = {
+            ...updated,
+            meetingUrl: meeting.meetingUrl,
+            meetingProvider: meeting.provider,
+            externalRoomId: meeting.externalRoomId,
+          };
+        }
+      }
+
       return updated;
     },
   );
@@ -587,6 +646,25 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
         throw error;
       }
       reply.status(201);
+
+      const meeting = await attachMeetingRoom(app.db, {
+        lesson: result,
+        config: meetingConfigFromEnv(app.config),
+        onError: (error) =>
+          app.log.warn(
+            { err: error, lessonId: result.id },
+            "Could not create a meeting room for the rebooked lesson",
+          ),
+      });
+      if (meeting) {
+        result = {
+          ...result,
+          meetingUrl: meeting.meetingUrl,
+          meetingProvider: meeting.provider,
+          externalRoomId: meeting.externalRoomId,
+        };
+      }
+
       return result;
     },
   );

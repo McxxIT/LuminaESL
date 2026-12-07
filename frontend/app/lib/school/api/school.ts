@@ -30,6 +30,8 @@ export type TeacherCommandInput = {
   languages?: string[] | string;
   bio?: string;
   managerId?: string | null;
+  /** Personal room link used when MEETING_PROVIDER=static. Empty clears it. */
+  meetingUrl?: string;
 };
 
 export type StudentCommandInput = {
@@ -135,6 +137,7 @@ export async function createTeacher(input: TeacherCommandInput): Promise<{ userI
       specializations: splitList(input.specializations, ""),
       languages: splitList(input.languages),
       bio: input.bio?.trim() ?? "",
+      meetingUrl: input.meetingUrl?.trim() ?? "",
     },
   });
   return { userId, invite: user.invite };
@@ -150,6 +153,7 @@ export async function updateTeacher(userId: string, input: TeacherCommandInput):
         specializations: splitList(input.specializations, ""),
         languages: splitList(input.languages),
         bio: input.bio?.trim() ?? "",
+        meetingUrl: input.meetingUrl?.trim() ?? "",
       },
     });
   } catch (error) {

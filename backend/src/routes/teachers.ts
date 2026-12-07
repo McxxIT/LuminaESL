@@ -4,6 +4,7 @@ import { z } from "zod";
 import { teacherProfiles, users, type User } from "../db/schema.js";
 import { avatarUrl } from "../lib/avatars.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
+import { isHttpUrl } from "../lib/meeting-rooms.js";
 import type { ObjectStorage } from "../lib/storage.js";
 import { logActivity } from "../lib/activity.js";
 import { parsePagination } from "../lib/pagination.js";
@@ -22,6 +23,13 @@ const updateTeacherSchema = z.object({
   languages: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
   bio: z.string().trim().max(4000).optional(),
   weeklyGoalHours: z.number().int().min(0).max(60).optional(),
+  /** Personal room link used when no provider-generated room exists. Empty clears it. */
+  meetingUrl: z
+    .union([z.string().trim().max(500), z.null()])
+    .optional()
+    .refine((value) => value == null || value === "" || isHttpUrl(value), {
+      message: "Meeting URL must be a valid http(s) URL",
+    }),
 });
 
 const userIdParams = z.object({ id: z.string().uuid() });
@@ -36,6 +44,7 @@ const teacherColumns = {
   bio: teacherProfiles.bio,
   hireDate: teacherProfiles.hireDate,
   weeklyGoalHours: teacherProfiles.weeklyGoalHours,
+  meetingUrl: teacherProfiles.meetingUrl,
   name: users.name,
   email: users.email,
   status: users.status,
@@ -53,6 +62,7 @@ function toTeacher(row: {
   bio: string;
   hireDate: string;
   weeklyGoalHours: number;
+  meetingUrl: string | null;
   name: string;
   email: string;
   status: User["status"];
@@ -75,6 +85,7 @@ function toTeacher(row: {
     bio: row.bio,
     hireDate: row.hireDate,
     weeklyGoalHours: row.weeklyGoalHours,
+    meetingUrl: row.meetingUrl ?? undefined,
   };
 }
 
@@ -189,6 +200,9 @@ export const teacherRoutes: FastifyPluginAsync = async (app) => {
           ...(body.bio !== undefined && { bio: body.bio }),
           ...(body.weeklyGoalHours !== undefined && {
             weeklyGoalHours: body.weeklyGoalHours,
+          }),
+          ...(body.meetingUrl !== undefined && {
+            meetingUrl: body.meetingUrl?.trim() || null,
           }),
         })
         .where(eq(teacherProfiles.userId, id))

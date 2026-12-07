@@ -100,11 +100,13 @@ export function createSeedSchool(now = new Date().toISOString()): SchoolData {
 
   const alexDefaults = defaultTeacherProfile({ email: "teacher@lumina.school", role: "teacher", name: "Alex Johnson" });
   const teacherProfiles: TeacherProfileRecord[] = [
-    { id: teacherAlex, userId: teacherAlex, managerId: managerPriya, headline: alexDefaults.headline, specializations: alexDefaults.specializations, languages: alexDefaults.languages, bio: alexDefaults.bio, hireDate: "2023-01-09", weeklyGoalHours: alexDefaults.weeklyGoalHours },
-    { id: teacherGrace, userId: teacherGrace, managerId: managerPriya, headline: "Conversation and travel English", specializations: ["Conversation", "Travel English", "Pronunciation"], languages: ["English", "Korean"], bio: "Relaxed, practical lessons that get beginners speaking from minute one.", hireDate: "2024-03-04", weeklyGoalHours: 18 },
-    { id: teacherDaniel, userId: teacherDaniel, managerId: managerMarco, headline: "IELTS and academic English", specializations: ["IELTS", "Academic writing", "Exam strategy"], languages: ["English", "Yoruba"], bio: "Former IELTS examiner focused on measurable band-score gains.", hireDate: "2022-09-12", weeklyGoalHours: 22 },
-    { id: teacherSara, userId: teacherSara, managerId: managerMarco, headline: "Business writing and email", specializations: ["Business English", "Writing", "Presentations"], languages: ["English", "Czech", "German"], bio: "Helps professionals write and present with clarity.", hireDate: "2025-01-20", weeklyGoalHours: 20 },
+    { id: teacherAlex, userId: teacherAlex, managerId: managerPriya, headline: alexDefaults.headline, specializations: alexDefaults.specializations, languages: alexDefaults.languages, bio: alexDefaults.bio, hireDate: "2023-01-09", weeklyGoalHours: alexDefaults.weeklyGoalHours, meetingUrl: "https://meet.jit.si/lumina-alex-johnson" },
+    { id: teacherGrace, userId: teacherGrace, managerId: managerPriya, headline: "Conversation and travel English", specializations: ["Conversation", "Travel English", "Pronunciation"], languages: ["English", "Korean"], bio: "Relaxed, practical lessons that get beginners speaking from minute one.", hireDate: "2024-03-04", weeklyGoalHours: 18, meetingUrl: "https://meet.jit.si/lumina-grace-kim" },
+    { id: teacherDaniel, userId: teacherDaniel, managerId: managerMarco, headline: "IELTS and academic English", specializations: ["IELTS", "Academic writing", "Exam strategy"], languages: ["English", "Yoruba"], bio: "Former IELTS examiner focused on measurable band-score gains.", hireDate: "2022-09-12", weeklyGoalHours: 22, meetingUrl: "https://meet.jit.si/lumina-daniel-adeyemi" },
+    { id: teacherSara, userId: teacherSara, managerId: managerMarco, headline: "Business writing and email", specializations: ["Business English", "Writing", "Presentations"], languages: ["English", "Czech", "German"], bio: "Helps professionals write and present with clarity.", hireDate: "2025-01-20", weeklyGoalHours: 20, meetingUrl: "https://meet.jit.si/lumina-sara-novak" },
   ];
+  // Demo lessons reuse the teacher's personal room, mirroring the static provider.
+  const meetingUrlFor = (teacherId: string) => teacherProfiles.find((profile) => profile.userId === teacherId)?.meetingUrl;
 
   const guardians: Record<string, StudentProfileRecord["guardian"]> = {
     "student-mia": { name: "Wei Chen", email: "wei.chen@example.com", relationship: "Parent" },
@@ -181,6 +183,7 @@ export function createSeedSchool(now = new Date().toISOString()): SchoolData {
       focus: legacy.focus,
       status: legacy.status,
       roomCode: legacy.roomCode,
+      meetingUrl: meetingUrlFor(teacherAlex),
       lessonPlanId: planIdForTitle(legacy.title),
       planAttachedBy: legacy.material ? legacyPersonId(legacy.material.assignedBy) : undefined,
       planAttachedAt: legacy.material ? `${legacy.material.assignedAt}T09:00:00.000Z` : undefined,
@@ -219,7 +222,8 @@ export function createSeedSchool(now = new Date().toISOString()): SchoolData {
   ];
   otherLessons.forEach(([id, studentId, offset, time, title, status]) => {
     const enrollment = enrollmentFor(studentId);
-    lessons.push({ id, enrollmentId: enrollment?.id, teacherId: enrollment?.teacherId ?? teacherGrace, studentId, date: isoDaysFromNow(offset), time, endTime: addMinutes(time, 25), title, focus: [title], status, roomCode: `ESL-${2000 + lessons.length}`, lessonPlanId: planIdForTitle(title), planAttachedBy: planIdForTitle(title) ? admin : undefined, planAttachedAt: planIdForTitle(title) ? now : undefined, attendance: status === "completed" ? "attended" : undefined, createdBy: studentId, createdAt: now });
+    const teacherId = enrollment?.teacherId ?? teacherGrace;
+    lessons.push({ id, enrollmentId: enrollment?.id, teacherId, studentId, date: isoDaysFromNow(offset), time, endTime: addMinutes(time, 25), title, focus: [title], status, roomCode: `ESL-${2000 + lessons.length}`, meetingUrl: meetingUrlFor(teacherId), lessonPlanId: planIdForTitle(title), planAttachedBy: planIdForTitle(title) ? admin : undefined, planAttachedAt: planIdForTitle(title) ? now : undefined, attendance: status === "completed" ? "attended" : undefined, createdBy: studentId, createdAt: now });
   });
   ratings.push({ id: "rating-lesson-grace-3-0", lessonId: "lesson-grace-3", teacherId: teacherGrace, studentId: "student-leo", from: "parent", authorName: "Anna Fischer", score: 5, comment: "Leo was excited to practise ordering food!", createdAt: now });
   ratings.push({ id: "rating-lesson-daniel-2-0", lessonId: "lesson-daniel-2", teacherId: teacherDaniel, studentId: "student-kenji", from: "student", authorId: "student-kenji", authorName: "Kenji Watanabe", score: 4, createdAt: now });

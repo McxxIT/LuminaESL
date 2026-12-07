@@ -84,7 +84,7 @@ export function ManagerFormModal({ initial, emailNote, onSubmit, onClose }: {
 
 // Teachers --------------------------------------------------------------------------------
 
-export type TeacherFormValues = { name: string; email: string; headline: string; specializations: string; bio: string; managerId: string };
+export type TeacherFormValues = { name: string; email: string; headline: string; specializations: string; bio: string; managerId: string; meetingUrl: string };
 
 export function TeacherFormModal({ initial, managers, lockEmail, emailNote, onSubmit, onClose }: {
   initial?: TeacherFormValues;
@@ -96,7 +96,7 @@ export function TeacherFormModal({ initial, managers, lockEmail, emailNote, onSu
   onSubmit: Submit<TeacherFormValues>;
   onClose: () => void;
 }) {
-  const [form, setForm] = useState<TeacherFormValues>(initial ?? { name: "", email: "", headline: "", specializations: "", bio: "", managerId: managers?.[0]?.id ?? "" });
+  const [form, setForm] = useState<TeacherFormValues>(initial ?? { name: "", email: "", headline: "", specializations: "", bio: "", managerId: managers?.[0]?.id ?? "", meetingUrl: "" });
   return <FormModal id="teacher-form" eyebrow={initial ? "EDIT TEACHER" : "NEW TEACHER"} title={initial ? `Edit ${initial.name}` : "Add a teacher"}
     description={initial ? undefined : (isApiDataMode() ? `${INVITE_NOTE} Then they can start opening booking slots.` : "The teacher can sign in right away with this email and start opening booking slots.")}
     submitLabel={initial ? "Save changes" : "Add teacher"} onClose={onClose} onSubmit={() => onSubmit(form)}>
@@ -109,6 +109,7 @@ export function TeacherFormModal({ initial, managers, lockEmail, emailNote, onSu
       <option value="">No manager yet</option>
     </select></label>}
     <label className="full-field">Bio<textarea rows={3} value={form.bio} onChange={(event) => setForm({ ...form, bio: event.target.value })} placeholder="Optional. Shown on the teacher's profile." /></label>
+    <label className="full-field">Personal meeting URL<input type="url" value={form.meetingUrl} onChange={(event) => setForm({ ...form, meetingUrl: event.target.value })} placeholder="https://meet.example.com/your-room" /><small>Optional. Used for Join buttons when no meeting room is generated automatically. Leave empty to clear it.</small></label>
   </FormModal>;
 }
 

@@ -65,6 +65,8 @@ export function createLesson(draft: SchoolData, input: { teacherId: string; stud
   const plan = nextPlanForEnrollment(draft, enrollment?.id);
   // Plans are credited to the course owner (the manager who wrote them), not whoever booked.
   const planAuthor = enrollment ? get(draft, "courses", enrollment.courseId)?.ownerId : undefined;
+  // Demo lessons reuse the teacher's personal room, mirroring the static provider.
+  const teacherRoom = get(draft, "teacherProfiles", input.teacherId)?.meetingUrl;
   const now = new Date().toISOString();
   const lesson: Lesson = {
     id: createId("lesson"),
@@ -78,6 +80,7 @@ export function createLesson(draft: SchoolData, input: { teacherId: string; stud
     focus: input.focus,
     status: "scheduled",
     roomCode: `ESL-${Math.floor(1000 + Math.random() * 9000)}`,
+    meetingUrl: teacherRoom,
     lessonPlanId: plan?.id,
     planAttachedBy: plan ? planAuthor ?? input.actorId : undefined,
     planAttachedAt: plan ? now : undefined,

@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "../Icon";
+import JoinMeetingButton, { safeMeetingHref } from "../shared/JoinMeetingButton";
 import { canJoinLesson, formatStartRelative, slotStartDate } from "../../lib/scheduling";
 import { toISODate } from "../../lib/student";
 import { classifyRoom, classroomNotice, launchClassroom } from "../../lib/teacherClassroom";
@@ -37,7 +38,13 @@ export default function TeacherUpcomingToday({ lessons, now, ready = true, onNot
             {lesson.studentName}
             <small>{ready ? (lesson.status === "live" || slotStartDate(lesson.date, lesson.time).getTime() <= now.getTime() ? "Live now" : formatStartRelative(lesson.date, lesson.time, now)) : ""}</small>
           </span>
-          <button type="button" className="primary-button compact-button" disabled={classifyRoom(lesson.roomCode).type === "none"} onClick={() => void join(lesson)}><Icon name="video" size={13} /> Join</button>
+          <JoinMeetingButton
+            meetingUrl={lesson.meetingUrl}
+            className="primary-button compact-button"
+            iconSize={13}
+            disabled={!safeMeetingHref(lesson.meetingUrl) && classifyRoom(lesson.roomCode).type === "none"}
+            onUnavailable={() => void join(lesson)}
+          />
         </li>)}
       </ul>}
   </section>;

@@ -422,6 +422,7 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
               bio: row.bio,
               hireDate: row.hireDate,
               weeklyGoalHours: row.weeklyGoalHours,
+              meetingUrl: row.meetingUrl ?? undefined,
             })),
           ),
           studentProfiles: toRecord(
@@ -511,6 +512,9 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
               focus: row.focus,
               status: row.status,
               roomCode: row.roomCode ?? undefined,
+              meetingUrl: row.meetingUrl ?? undefined,
+              meetingProvider: row.meetingProvider ?? undefined,
+              externalRoomId: row.externalRoomId ?? undefined,
               lessonPlanId:
                 row.lessonPlanId && visiblePlanIds.has(row.lessonPlanId)
                   ? row.lessonPlanId

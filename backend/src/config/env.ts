@@ -122,6 +122,27 @@ export const envSchema = z
       emptyToUndefined,
       z.coerce.number().int().positive().optional(),
     ),
+    /**
+     * Where lesson video rooms come from. `static` uses the teacher's personal
+     * `meeting_url`; `daily` creates a per-lesson Daily.co room with the API key.
+     * Unset behaves like `static`.
+     */
+    MEETING_PROVIDER: z.preprocess(
+      emptyToUndefined,
+      z.enum(["static", "daily"]).optional(),
+    ),
+    /** Daily.co REST API key. Server-only: never expose it to the browser. */
+    DAILY_API_KEY: optionalString,
+    /** Minutes a generated room stays joinable past the lesson end (resolved default 15). */
+    MEETING_ROOM_EXPIRY_GRACE_MINUTES: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(0).max(240).optional(),
+    ),
+    /** Minutes before the lesson start when a generated room opens (resolved default 5). */
+    MEETING_ROOM_OPEN_EARLY_MINUTES: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(0).max(120).optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     const trustProxy = env.TRUST_PROXY?.trim();
@@ -131,6 +152,15 @@ export const envSchema = z
         path: ["TRUST_PROXY"],
         message:
           "TRUST_PROXY does not accept a hop count: Fastify fails closed on hop-only trust. Use a comma-separated IP/CIDR list, true, or false.",
+      });
+    }
+  })
+  .superRefine((env, ctx) => {
+    if (env.MEETING_PROVIDER === "daily" && !env.DAILY_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["DAILY_API_KEY"],
+        message: "DAILY_API_KEY is required when MEETING_PROVIDER=daily",
       });
     }
   })

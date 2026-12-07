@@ -66,6 +66,10 @@ export default defineConfig({
         // Keep uploads on local disk even if the developer's env file has
         // Supabase credentials: the suite must never write to the cloud.
         STORAGE_DRIVER: "local",
+        // Never reach a real video provider: lessons stay link-less so the Join
+        // controls keep their button semantics and no Daily quota is spent.
+        MEETING_PROVIDER: "static",
+        DAILY_API_KEY: "",
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

@@ -215,7 +215,7 @@ export default function ManagerTeachers({ user, onNotice }: { user: SchoolUser; 
       canResend={canResendInvite(user, { ...inviteResult.person, status: "invited", avatarColor: "", createdAt: "" })} onClose={() => setInviteResult(null)} />}
     {dialog?.kind === "create" && <TeacherFormModal managers={isAdmin ? managers : undefined} onSubmit={submitCreate} onClose={() => setDialog(null)} />}
     {dialog?.kind === "edit" && <TeacherFormModal
-      initial={{ name: dialog.row.teacher.name, email: dialog.row.teacher.email, headline: dialog.row.profile?.headline ?? "", specializations: dialog.row.profile?.specializations.join(", ") ?? "", bio: dialog.row.profile?.bio ?? "", managerId: dialog.row.managerId ?? "" }}
+      initial={{ name: dialog.row.teacher.name, email: dialog.row.teacher.email, headline: dialog.row.profile?.headline ?? "", specializations: dialog.row.profile?.specializations.join(", ") ?? "", bio: dialog.row.profile?.bio ?? "", managerId: dialog.row.managerId ?? "", meetingUrl: dialog.row.profile?.meetingUrl ?? "" }}
       lockEmail={!isAdmin}
       emailNote={!isAdmin ? EMAIL_ADMIN_ONLY_NOTE : dialog.row.teacher.status === "invited" ? EMAIL_INVITED_NOTE : undefined}
       onSubmit={(values) => submitEdit(dialog.row, values)} onClose={() => setDialog(null)} />}

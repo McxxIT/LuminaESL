@@ -48,6 +48,8 @@ export type TeacherProfileRecord = {
   bio: string;
   hireDate: ISODate;
   weeklyGoalHours: number;
+  /** Personal room link used when no provider-generated room is available. */
+  meetingUrl?: string;
 };
 
 export type Guardian = {
@@ -180,6 +182,11 @@ export type Lesson = {
   focus: string[];
   status: LessonStatus;
   roomCode?: string;
+  /** Video room the Join buttons open (generated server-side). */
+  meetingUrl?: string;
+  /** `daily` for an API-created room, `static` for the teacher's personal room. */
+  meetingProvider?: string;
+  externalRoomId?: string;
   lessonPlanId?: string;
   planAttachedBy?: string;
   planAttachedAt?: Timestamp;

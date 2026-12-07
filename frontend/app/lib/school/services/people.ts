@@ -115,6 +115,8 @@ export type TeacherInput = {
   bio?: string;
   /** Admin only. Managers always create teachers on their own team. */
   managerId?: string | null;
+  /** Personal room link used when no provider-generated room exists. */
+  meetingUrl?: string;
 };
 
 export function createTeacher(actorId: string, input: TeacherInput): ServiceResult<CreatedPerson> | Promise<ServiceResult<CreatedPerson>> {
@@ -149,6 +151,7 @@ export function createTeacher(actorId: string, input: TeacherInput): ServiceResu
       bio: input.bio?.trim() ?? "",
       hireDate: todayISO(),
       weeklyGoalHours: 20,
+      meetingUrl: input.meetingUrl?.trim() || undefined,
     });
     recordActivity(draft, { actorId, action: "teacher.created", targetType: "user", targetId: teacher.id, summary: teacher.name });
     return teacher;
@@ -205,6 +208,7 @@ export function updateTeacher(actorId: string, teacherId: string, input: Omit<Te
       specializations: splitList(input.specializations),
       languages: input.languages !== undefined ? splitList(input.languages) : profile.languages,
       bio: input.bio !== undefined ? input.bio.trim() : profile.bio,
+      meetingUrl: input.meetingUrl !== undefined ? input.meetingUrl.trim() || undefined : profile.meetingUrl,
     });
     recordActivity(draft, { actorId, action: "teacher.updated", targetType: "user", targetId: teacherId, summary: input.name });
     return {};

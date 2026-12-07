@@ -71,6 +71,13 @@
       "when": 1796522521539,
       "tag": "0009_cute_magma",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796650166967,
+      "tag": "0010_spicy_stellaris",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import Icon from "../Icon";
 import StudentModal from "./StudentModal";
 import LessonRating from "./LessonRating";
 import AsyncButton from "../shared/AsyncButton";
+import JoinMeetingButton from "../shared/JoinMeetingButton";
 import Spinner from "../shared/Spinner";
 import type { BookableTutor, BookLessonInput } from "./useStudentWorkspace";
 import type { RateLessonInput, ServiceCall } from "../../lib/school/services";
@@ -36,6 +37,12 @@ type LessonsProps = {
 
 /** Decisions are always attributed to the school, never to a named reviewer. */
 const SCHOOL_LABEL = "Your school";
+
+function missingMeetingNotice(lesson: StudentLesson) {
+  return lesson.roomCode
+    ? `Your meeting link isn't ready yet. Your tutor will share it before the lesson starts (classroom ${lesson.roomCode}).`
+    : "Your meeting link isn't ready yet. Your tutor will share it before the lesson starts.";
+}
 
 function formatDecisionDate(value: string) {
   const date = new Date(value);
@@ -360,7 +367,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
             <div className="lesson-card-actions">
               {lesson.status === "upcoming" && <>
                 {canJoinLesson(lesson, now)
-                  ? <button type="button" className="primary-button compact-button" onClick={() => onNotice(`Classroom ${lesson.roomCode} opens 5 minutes before the lesson.`)}><Icon name="video" size={14} /> Join</button>
+                  ? <JoinMeetingButton meetingUrl={lesson.meetingUrl} onUnavailable={() => onNotice(missingMeetingNotice(lesson))} />
                   : <button type="button" className="secondary-button compact-button" onClick={() => setSelectedLesson(lesson)}><Icon name="file" size={14} /> View</button>}
                 {!started && <>
                   <button type="button" className="icon-text-button" onClick={() => openReschedule(lesson)}><Icon name="calendar" size={14} /> Reschedule</button>
@@ -392,7 +399,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
         {selectedLesson.status === "upcoming" && <>
           {!selectedStarted && <button type="button" className="cancel-button" onClick={() => openReschedule(selectedLesson)}>Reschedule</button>}
           {!selectedStarted && <button type="button" className="danger-outline-button" onClick={() => { setCancelReason("Schedule conflict"); setCancelTarget(selectedLesson); }}>Cancel lesson</button>}
-          {canJoinLesson(selectedLesson, now) && <button type="button" className="primary-button" onClick={() => onNotice(`Classroom ${selectedLesson.roomCode} opens 5 minutes before the lesson.`)}>Join classroom</button>}
+          {canJoinLesson(selectedLesson, now) && <JoinMeetingButton meetingUrl={selectedLesson.meetingUrl} className="primary-button" iconSize={15} onUnavailable={() => onNotice(missingMeetingNotice(selectedLesson))}>Join classroom</JoinMeetingButton>}
         </>}
         {selectedLesson.status === "completed" && <>
           <button type="button" className="secondary-button" onClick={() => onNotice("Lesson whiteboard opened.")}>Shared whiteboard</button>

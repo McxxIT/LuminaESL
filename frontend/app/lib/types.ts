@@ -35,6 +35,7 @@ export type StudentLesson = {
   focus: string[];
   status: StudentLessonStatus;
   roomCode?: string;
+  meetingUrl?: string;
   notes?: string;
   homework?: string;
   feedback?: string;
@@ -330,6 +331,7 @@ export type TeacherLesson = {
   studentColor: string;
   status: TeacherLessonStatus;
   roomCode?: string;
+  meetingUrl?: string;
   notes?: string;
   homework?: string;
   attendance?: TeacherAttendance;

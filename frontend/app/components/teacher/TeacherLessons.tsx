@@ -5,6 +5,7 @@ import Image from "next/image";
 import Icon from "../Icon";
 import StudentModal from "../student/StudentModal";
 import AsyncButton from "../shared/AsyncButton";
+import JoinMeetingButton from "../shared/JoinMeetingButton";
 import Spinner from "../shared/Spinner";
 import TeacherCancelRequestModal from "./TeacherCancelRequestModal";
 import type { AddTeacherLessonInput, CancelLessonRequestInput, CompleteLessonInput } from "./useTeacherWorkspace";
@@ -12,6 +13,7 @@ import { teacherFocusOptions } from "../../lib/data";
 import type { ServiceCall } from "../../lib/school/services";
 import { downloadAttachmentFile } from "../../lib/school/attachment-download";
 import { buildDaySlots, canJoinLesson, hasLessonStarted, LESSON_SLOT_MINUTES } from "../../lib/scheduling";
+import { classifyRoom, classroomNotice, launchClassroom } from "../../lib/teacherClassroom";
 import {
   downloadTextFile,
   formatLessonDate,
@@ -245,8 +247,11 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
     }
   }
 
-  function joinLesson(lesson: TeacherLesson) {
-    onNotice(`Classroom ${lesson.roomCode} is open. You can join ${lesson.studentName}'s lesson in advance.`);
+  async function joinLesson(lesson: TeacherLesson) {
+    // Reached only when the lesson has no meeting URL: keep the legacy room-code
+    // behaviour (open a URL-like code, otherwise copy it).
+    const outcome = await launchClassroom(classifyRoom(lesson.roomCode));
+    onNotice(classroomNotice(outcome, lesson));
   }
 
   async function withdrawCancellation(lesson: TeacherLesson) {
@@ -327,7 +332,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
             </>}
             {lesson.status === "live" && <>
               {canJoinLesson(lesson)
-                ? <button type="button" className="primary-button compact-button" onClick={() => joinLesson(lesson)}><Icon name="video" size={14} /> Join</button>
+                ? <JoinMeetingButton meetingUrl={lesson.meetingUrl} onUnavailable={() => void joinLesson(lesson)} />
                 : <button type="button" className="secondary-button compact-button" onClick={() => setSelectedId(lesson.id)}><Icon name="file" size={14} /> View</button>}
               <button type="button" className="secondary-button compact-button" onClick={() => openComplete(lesson)}><Icon name="check" size={14} /> Complete</button>
             </>}
@@ -352,11 +357,11 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
           {selected.cancellation?.status === "pending"
             ? <AsyncButton className="danger-outline-button" pendingLabel="Withdrawing…" onAction={async () => { await withdrawCancellation(selected); setSelectedId(null); }}>Withdraw request</AsyncButton>
             : !hasLessonStarted(selected) && <button type="button" className="danger-outline-button" onClick={() => openCancel(selected)}>Request cancellation</button>}
-          {canJoinLesson(selected) && <button type="button" className="primary-button" onClick={() => joinLesson(selected)}>Join classroom</button>}
+          {canJoinLesson(selected) && <JoinMeetingButton meetingUrl={selected.meetingUrl} className="primary-button" iconSize={15} onUnavailable={() => void joinLesson(selected)}>Join classroom</JoinMeetingButton>}
         </>}
         {selected.status === "live" && <>
           <button type="button" className="secondary-button" onClick={() => openComplete(selected)}>Mark complete</button>
-          {canJoinLesson(selected) && <button type="button" className="primary-button" onClick={() => joinLesson(selected)}>Join classroom</button>}
+          {canJoinLesson(selected) && <JoinMeetingButton meetingUrl={selected.meetingUrl} className="primary-button" iconSize={15} onUnavailable={() => void joinLesson(selected)}>Join classroom</JoinMeetingButton>}
         </>}
         {selected.status === "completed" && <button type="button" className="secondary-button" onClick={() => openComplete(selected)}>Update report</button>}
       </>}>
