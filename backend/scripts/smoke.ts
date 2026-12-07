@@ -793,6 +793,10 @@ async function requestsScenario(): Promise<void> {
   check((await getLesson(done)).status === "completed", "completed lesson changed state");
   await expectNoActivity("request", doneId, "request.approved");
 
+  // A lesson that has already started cannot receive a cancellation request.
+  const started = await insertProbeLesson({ teacherLabel: "teacherA", studentLabel: "studentA", days: -1 });
+  expectStatus(await call(tok("teacherA"), "POST", "/requests", { type: "lesson-cancellation", lessonId: started, reason: "Smoke started lesson" }), 409, "request on a started lesson");
+
   // Foreign or unknown lesson.
   expectStatus(await call(tok("teacherB"), "POST", "/requests", { type: "lesson-cancellation", lessonId: done, reason: "x" }), 403, "request on another teacher's lesson");
   expectStatus(await call(tok("managerA"), "POST", "/requests", { type: "lesson-cancellation", teacherId: uid("teacherA"), lessonId: "00000000-0000-4000-8000-000000000000", reason: "x" }), 404, "request on unknown lesson");

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { creditBalance, getSchoolSnapshot } from "@/app/lib/school";
+import { creditBalance, getSchoolSnapshot, updateSchool } from "@/app/lib/school";
+import { patch } from "@/app/lib/school/repositories";
 import { reviewRequest } from "@/app/lib/school/services/approvals";
 import { LESSON_CREDIT_HOURS } from "@/app/lib/school/services/common";
 import { requestLessonCancellation } from "@/app/lib/school/services/teaching";
@@ -74,5 +75,14 @@ describe("lesson cancellation requests", () => {
     const lesson = bookAs(STUDENT, TEACHER, dayFrom(TEST_NOW, 3), "10:00");
     setLessonStatus(lesson.id, "completed");
     expect(sync(requestLessonCancellation(TEACHER, lesson.id, { reason: "Sick", comment: "Fever" }))).toEqual({ ok: false, error: "Only scheduled lessons can be cancelled." });
+  });
+
+  test("a teacher cannot request cancellation of a lesson whose start time has passed", () => {
+    const lesson = bookAs(STUDENT, TEACHER, dayFrom(TEST_NOW, 3), "10:00");
+    // Leave the status "scheduled" and move the lesson into the past, as happens when
+    // a teacher never marks an older lesson complete.
+    updateSchool((draft) => { patch(draft, "lessons", lesson.id, { date: dayFrom(TEST_NOW, -1) }); });
+    expect(sync(requestLessonCancellation(TEACHER, lesson.id, { reason: "Sick", comment: "Fever" }))).toEqual({ ok: false, error: "This lesson has already started and can no longer be cancelled." });
+    expect(Object.values(getSchoolSnapshot().collections.requests).some((item) => item.type === "lesson-cancellation" && item.lessonId === lesson.id)).toBe(false);
   });
 });

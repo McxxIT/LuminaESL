@@ -13,7 +13,7 @@ import { lockStudentCredits, isLessonCharged } from "../lib/credits.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { parsePagination } from "../lib/pagination.js";
 import { managerOwnsTeacher, managerTeam } from "../lib/scope.js";
-import { isValidClockTime } from "../lib/time.js";
+import { hoursUntil, isValidClockTime } from "../lib/time.js";
 
 const idParams = z.object({ id: z.string().uuid() });
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -124,13 +124,22 @@ export const requestRoutes: FastifyPluginAsync = async (app) => {
       if (body.type === "lesson-cancellation" && body.lessonId) {
         // The lesson must belong to the teacher the request is filed for.
         const [lesson] = await app.db
-          .select({ teacherId: lessons.teacherId })
+          .select({
+            teacherId: lessons.teacherId,
+            date: lessons.date,
+            time: lessons.time,
+          })
           .from(lessons)
           .where(eq(lessons.id, body.lessonId))
           .limit(1);
         if (!lesson) throw notFound("Lesson not found");
         if (lesson.teacherId !== teacherId) {
           throw forbidden("That lesson does not belong to this teacher");
+        }
+        if (hoursUntil(lesson.date, lesson.time) <= 0) {
+          throw conflict(
+            "This lesson has already started and can no longer be cancelled",
+          );
         }
       }
 

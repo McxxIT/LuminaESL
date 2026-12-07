@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Icon from "../Icon";
 import { studyTasks } from "../../lib/data";
-import { canJoinLesson } from "../../lib/scheduling";
-import { formatLessonDate, parseISODate } from "../../lib/student";
+import { CLASSROOM_OPEN_MINUTES, countdownParts, lessonPhase, slotStartDate, upcomingLessons } from "../../lib/scheduling";
+import { useLiveNow } from "../../lib/hooks/useLiveNow";
+import { formatLessonDate } from "../../lib/student";
 import type {
   PracticeResult,
   StudentAssignment,
@@ -28,33 +29,7 @@ type OverviewProps = {
   onNotice: (message: string) => void;
 };
 
-function lessonTimestamp(lesson: StudentLesson) {
-  return parseISODate(lesson.date).getTime() + Number(lesson.time.split(":")[0]) * 3_600_000 + Number(lesson.time.split(":")[1]) * 60_000;
-}
-
-function useCountdown(target: number) {
-  const [remaining, setRemaining] = useState(0);
-
-  useEffect(() => {
-    let timer: number | undefined;
-    const update = () => setRemaining(Math.max(0, Math.floor((target - Date.now()) / 1000)));
-    const start = window.setTimeout(() => {
-      update();
-      timer = window.setInterval(update, 1000);
-    }, 0);
-    return () => {
-      window.clearTimeout(start);
-      if (timer) window.clearInterval(timer);
-    };
-  }, [target]);
-
-  return {
-    hours: Math.floor(remaining / 3600),
-    minutes: Math.floor((remaining % 3600) / 60),
-    seconds: remaining % 60,
-    remaining,
-  };
-}
+const pad = (value: number) => String(value).padStart(2, "0");
 
 export default function StudentOverview({
   profile,
@@ -69,14 +44,36 @@ export default function StudentOverview({
   onNavigate,
   onNotice,
 }: OverviewProps) {
-  const upcoming = useMemo(
-    () => lessons
-      .filter((lesson) => canJoinLesson(lesson))
-      .sort((a, b) => lessonTimestamp(a) - lessonTimestamp(b)),
-    [lessons],
-  );
+  const { now, ready } = useLiveNow();
+  const upcoming = useMemo(() => upcomingLessons(lessons, now), [lessons, now]);
   const nextLesson = upcoming[0];
-  const countdown = useCountdown(nextLesson ? lessonTimestamp(nextLesson) : 0);
+  const followingLesson = upcoming[1];
+  const phase = nextLesson ? lessonPhase(nextLesson, now) : undefined;
+
+  // The timer counts to the next milestone: classroom open, class start, then class end.
+  const countdown = useMemo(() => {
+    if (!nextLesson || !ready) return countdownParts(0);
+    const start = slotStartDate(nextLesson.date, nextLesson.time).getTime();
+    const end = slotStartDate(nextLesson.date, nextLesson.endTime).getTime();
+    const opens = start - CLASSROOM_OPEN_MINUTES * 60_000;
+    const nowTime = now.getTime();
+    const target = nowTime < opens ? opens : nowTime < start ? start : end;
+    return countdownParts(target - nowTime);
+  }, [nextLesson, now, ready]);
+
+  const timerLabel = !nextLesson ? "NEXT CLASS"
+    : !ready ? "CALCULATING…"
+      : phase === "live" ? "CLASS IN PROGRESS"
+        : phase === "open" ? "CLASS STARTS IN"
+          : "CLASSROOM OPENS IN";
+  const chipLabel = !nextLesson ? "NO LESSON"
+    : !ready ? "NEXT CLASS"
+      : phase === "live" ? "LIVE NOW"
+        : phase === "open" ? "STARTING SOON"
+          : "CONFIRMED";
+  // Accent classes are gated on `ready` so server and first client paint agree.
+  const heroState = !ready ? "" : phase === "live" ? " is-live" : phase === "open" ? " is-soon" : "";
+
   const completed = lessons.filter((lesson) => lesson.status === "completed");
   const latestFeedback = completed[0];
   const pendingAssignments = assignments.filter((assignment) => assignment.status === "pending");
@@ -101,7 +98,7 @@ export default function StudentOverview({
       <div className="student-hero-glow" aria-hidden="true" />
       <div className="student-hero-copy">
         <div className="student-hero-meta">
-          <span className="student-live-chip"><i /> {nextLesson?.status === "upcoming" ? "CONFIRMED" : "NO LESSON"} {nextLesson?.roomCode ? `· ROOM ${nextLesson.roomCode}` : ""}</span>
+          <span className={`student-live-chip${heroState}`}><i /> {chipLabel} {nextLesson?.roomCode ? `· ROOM ${nextLesson.roomCode}` : ""}</span>
           {nextLesson && <span>{formatLessonDate(nextLesson.date)} · {nextLesson.time}–{nextLesson.endTime}</span>}
         </div>
         <h2>{nextLesson?.title ?? "Book your next lesson"}</h2>
@@ -109,30 +106,36 @@ export default function StudentOverview({
           <div className={`avatar avatar-${nextLesson.tutorColor}`}>{nextLesson.tutorInitials}</div>
           <div><strong>{nextLesson.tutor}</strong><small>{nextLesson.focus.join(" · ")}</small></div>
         </div> : <p className="student-hero-empty">Choose a tutor and time that works for your week.</p>}
+        {nextLesson && <div className="student-hero-upnext">
+          <Icon name="calendar" size={14} />
+          <span><span className="student-hero-upnext-label">Up next</span> {followingLesson
+            ? `${formatLessonDate(followingLesson.date)} · ${followingLesson.time}–${followingLesson.endTime} · ${followingLesson.title}`
+            : "No other classes scheduled"}</span>
+        </div>}
         <div className="student-hero-actions">
           <button type="button" className="hero-primary" onClick={() => nextLesson ? onNotice(`Classroom ${nextLesson.roomCode} opens 5 minutes before the lesson.`) : onNavigate("Lessons")}>
-            <Icon name="video" size={18} /> {nextLesson ? "Join live classroom" : "Find a lesson"}
+            <Icon name="video" size={18} /> {nextLesson ? (phase === "live" ? "Rejoin classroom" : "Join live classroom") : "Find a lesson"}
           </button>
           {nextLesson && <>
             <button type="button" className="hero-secondary" onClick={() => onNavigate("Practice")}><Icon name="book" size={16} /> Pre-lesson prep</button>
-            <button type="button" className="hero-link" onClick={() => onNavigate("Lessons")}>Reschedule / cancel</button>
+            {phase !== "live" && <button type="button" className="hero-link" onClick={() => onNavigate("Lessons")}>Reschedule / cancel</button>}
           </>}
         </div>
       </div>
       <div className="student-hero-timer">
-        <div className="timer-card">
+        <div className={`timer-card${heroState}`}>
           <div className="timer-card-head">
-            <span>CLASSROOM OPENS IN</span>
+            <span>{timerLabel}</span>
             <span className="timer-online"><i /> WebRTC online</span>
           </div>
-          <div className="countdown-grid">
-            <div><strong>{String(countdown.hours).padStart(2, "0")}</strong><span>Hours</span></div>
-            <div><strong>{String(countdown.minutes).padStart(2, "0")}</strong><span>Minutes</span></div>
-            <div><strong className="seconds">{String(countdown.seconds).padStart(2, "0")}</strong><span>Seconds</span></div>
+          <div className="countdown-grid" data-testid="student-countdown">
+            <div><strong>{nextLesson && ready ? pad(countdown.hours) : "--"}</strong><span>Hours</span></div>
+            <div><strong>{nextLesson && ready ? pad(countdown.minutes) : "--"}</strong><span>Minutes</span></div>
+            <div><strong className="seconds">{nextLesson && ready ? pad(countdown.seconds) : "--"}</strong><span>Seconds</span></div>
           </div>
           <div className="timer-foot">
-            <span><Icon name="mic" size={14} /> Audio / video ready</span>
-            <button type="button" onClick={() => onNotice("Device check complete. Camera and microphone are ready.")}>Test device</button>
+            <span><Icon name={phase === "live" ? "clock" : "mic"} size={14} /> {!nextLesson ? "No session booked" : phase === "live" ? `Ends at ${nextLesson.endTime}` : `Classroom opens ${CLASSROOM_OPEN_MINUTES} min before`}</span>
+            <button type="button" onClick={() => nextLesson ? onNotice("Device check complete. Camera and microphone are ready.") : onNavigate("Lessons")}>{nextLesson ? "Test device" : "Book lesson"}</button>
           </div>
         </div>
       </div>

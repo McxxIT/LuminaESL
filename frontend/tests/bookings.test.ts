@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { creditBalance, getSchoolSnapshot, updateSchool, type Lesson } from "@/app/lib/school";
 import { patch } from "@/app/lib/school/repositories";
-import { bookLesson, cancelLessonByStudent, rebookLesson } from "@/app/lib/school/services/bookings";
+import { bookLesson, cancelLessonByStudent, rebookLesson, rescheduleLesson } from "@/app/lib/school/services/bookings";
 import { LESSON_CREDIT_HOURS } from "@/app/lib/school/services/common";
 import { openSlot } from "@/app/lib/school/services/teaching";
 import { dayFrom, freezeTime, freshSchool, stubRandom, sync, TEST_NOW } from "./helpers/school";
@@ -56,6 +56,25 @@ describe("student cancellation", () => {
     const lesson = book(dayFrom(TEST_NOW, 3), "10:00");
     setStatus(lesson.id, "completed");
     expect(sync(cancelLessonByStudent(STUDENT, lesson.id, ""))).toEqual({ ok: false, error: "Only upcoming lessons can be cancelled." });
+  });
+
+  test("refuses to cancel a lesson whose start time has already passed", () => {
+    const lesson = book(dayFrom(TEST_NOW, 3), "10:00");
+    // Still `scheduled`, but its time moved behind the frozen clock (09:00 today).
+    updateSchool((draft) => { patch(draft, "lessons", lesson.id, { date: dayFrom(TEST_NOW, 0), time: "08:00", endTime: "08:25" }); });
+    expect(sync(cancelLessonByStudent(STUDENT, lesson.id, ""))).toEqual({ ok: false, error: "This lesson has already started and can no longer be cancelled." });
+    expect(getSchoolSnapshot().collections.lessons[lesson.id]?.status).toBe("scheduled");
+  });
+});
+
+describe("student reschedule", () => {
+  test("refuses to move a lesson whose start time has already passed", () => {
+    const lesson = book(dayFrom(TEST_NOW, 3), "10:00");
+    updateSchool((draft) => { patch(draft, "lessons", lesson.id, { date: dayFrom(TEST_NOW, 0), time: "08:00", endTime: "08:25" }); });
+    const target = { date: dayFrom(TEST_NOW, 4), time: "11:00" };
+    open(target.date, target.time);
+    expect(sync(rescheduleLesson(STUDENT, lesson.id, target.date, target.time))).toEqual({ ok: false, error: "This lesson has already started and can no longer be moved." });
+    expect(getSchoolSnapshot().collections.lessons[lesson.id]?.date).toBe(dayFrom(TEST_NOW, 0));
   });
 });
 

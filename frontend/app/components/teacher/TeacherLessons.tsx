@@ -11,7 +11,7 @@ import type { AddTeacherLessonInput, CancelLessonRequestInput, CompleteLessonInp
 import { teacherFocusOptions } from "../../lib/data";
 import type { ServiceCall } from "../../lib/school/services";
 import { downloadAttachmentFile } from "../../lib/school/attachment-download";
-import { buildDaySlots, canJoinLesson, LESSON_SLOT_MINUTES } from "../../lib/scheduling";
+import { buildDaySlots, canJoinLesson, hasLessonStarted, LESSON_SLOT_MINUTES } from "../../lib/scheduling";
 import {
   downloadTextFile,
   formatLessonDate,
@@ -351,7 +351,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
         {selected.status === "scheduled" && <>
           {selected.cancellation?.status === "pending"
             ? <AsyncButton className="danger-outline-button" pendingLabel="Withdrawing…" onAction={async () => { await withdrawCancellation(selected); setSelectedId(null); }}>Withdraw request</AsyncButton>
-            : <button type="button" className="danger-outline-button" onClick={() => openCancel(selected)}>Request cancellation</button>}
+            : !hasLessonStarted(selected) && <button type="button" className="danger-outline-button" onClick={() => openCancel(selected)}>Request cancellation</button>}
           {canJoinLesson(selected) && <button type="button" className="primary-button" onClick={() => joinLesson(selected)}>Join classroom</button>}
         </>}
         {selected.status === "live" && <>

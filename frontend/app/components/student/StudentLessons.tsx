@@ -8,7 +8,8 @@ import AsyncButton from "../shared/AsyncButton";
 import Spinner from "../shared/Spinner";
 import type { BookableTutor, BookLessonInput } from "./useStudentWorkspace";
 import type { RateLessonInput, ServiceCall } from "../../lib/school/services";
-import { buildDaySlots, canJoinLesson, findNextOpenSlot } from "../../lib/scheduling";
+import { buildDaySlots, canJoinLesson, findNextOpenSlot, hasLessonStarted, lessonPhase } from "../../lib/scheduling";
+import { useLiveNow } from "../../lib/hooks/useLiveNow";
 import { downloadAttachmentFile } from "../../lib/school/attachment-download";
 import { downloadTextFile, formatLessonDate, formatLongDate, isoDaysFromNow, todayISO } from "../../lib/student";
 import type { LessonDecision } from "../../lib/school";
@@ -80,6 +81,7 @@ function formatSize(size: number) {
 }
 
 export default function StudentLessons({ lessons, creditHours, tutors: bookableTutors, getTutorSchedule, onBookLesson, onRescheduleLesson, onCancelLesson, onRebookLesson, onRateLesson, onNotice, decisions = [] }: LessonsProps) {
+  const { now, ready } = useLiveNow();
   const decisionsByLesson = useMemo(() => {
     const map = new Map<string, LessonDecision[]>();
     for (const decision of decisions) map.set(decision.lessonId, [...(map.get(decision.lessonId) ?? []), decision]);
@@ -203,6 +205,10 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
   }
 
   function openReschedule(lesson: StudentLesson) {
+    if (hasLessonStarted(lesson)) {
+      onNotice("This lesson has already started, so it can no longer be moved. Contact your school if you need help.");
+      return;
+    }
     const date = lesson.date >= todayISO() ? lesson.date : isoDaysFromNow(1);
     const slots = availableSlotsFor(lesson.tutorId, date, lesson.id);
     setRescheduleForm({ date, time: slots.some((slot) => slot.time === lesson.time) ? lesson.time : slots[0]?.time ?? "" });
@@ -222,6 +228,11 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
   async function submitReschedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!rescheduleTarget || busy) return;
+    if (hasLessonStarted(rescheduleTarget)) {
+      setRescheduleTarget(null);
+      onNotice("This lesson has already started and can no longer be moved.");
+      return;
+    }
     if (!rescheduleForm.date || rescheduleForm.date < todayISO()) {
       onNotice("Choose a valid future date for the reschedule.");
       return;
@@ -248,6 +259,11 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
   async function submitCancel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!cancelTarget || busy) return;
+    if (hasLessonStarted(cancelTarget)) {
+      setCancelTarget(null);
+      onNotice("This lesson has already started and can no longer be cancelled.");
+      return;
+    }
     setBusy("cancel");
     try {
       const result = await onCancelLesson(cancelTarget.id, cancelReason.trim() || "Cancelled by student");
@@ -291,6 +307,9 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
     onNotice(`${lesson.title} rebooked with ${lesson.tutor} for ${formatLessonDate(next.date)} at ${next.time}.`);
   }
 
+  const selectedStarted = selectedLesson ? ready && hasLessonStarted(selectedLesson, now) : false;
+  const selectedPhase = selectedLesson ? lessonPhase(selectedLesson, now) : undefined;
+
   return <div className="role-workspace student-page">
     <section className="page-heading student-page-heading">
       <div><p className="eyebrow">MY LESSONS</p><h1>Lessons & schedule</h1><p className="subheading">Review upcoming sessions, open lesson reports, and manage your calendar.</p></div>
@@ -320,32 +339,43 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
       </div>
 
       <div className="student-lesson-list">
-        {filtered.map((lesson) => <article className={`student-lesson-item status-${lesson.status}`} key={lesson.id}>
-          <button type="button" className="lesson-card-main" onClick={() => setSelectedLesson(lesson)}>
-            <div className="lesson-date-block"><strong>{formatLessonDate(lesson.date)}</strong><span>{lesson.time}–{lesson.endTime}</span></div>
-            <div className={`avatar avatar-${lesson.tutorColor}`}>{lesson.tutorInitials}</div>
-            <div className="lesson-card-copy">
-              <div className="lesson-card-title"><strong>{lesson.title}</strong>{lesson.roomCode && <span className="lesson-room">{lesson.roomCode}</span>}{lesson.status !== "cancelled" && decisionsByLesson.get(lesson.id)?.[0]?.status === "rejected" && <span className="student-decision-chip">Cancellation declined</span>}</div>
-              <small>{lesson.tutor}</small>
-              <div className="lesson-tags">{lesson.focus.map((focus) => <span key={focus}>{focus}</span>)}</div>
+        {filtered.map((lesson) => {
+          const started = ready && hasLessonStarted(lesson, now);
+          const phase = lessonPhase(lesson, now);
+          return <article className={`student-lesson-item status-${lesson.status}`} key={lesson.id}>
+            <button type="button" className="lesson-card-main" onClick={() => setSelectedLesson(lesson)}>
+              <div className="lesson-date-block"><strong>{formatLessonDate(lesson.date)}</strong><span>{lesson.time}–{lesson.endTime}</span></div>
+              <div className={`avatar avatar-${lesson.tutorColor}`}>{lesson.tutorInitials}</div>
+              <div className="lesson-card-copy">
+                <div className="lesson-card-title">
+                  <strong>{lesson.title}</strong>
+                  {lesson.roomCode && <span className="lesson-room">{lesson.roomCode}</span>}
+                  {lesson.status === "upcoming" && started && <span className={`student-timing-chip ${phase}`}>{phase === "live" ? "In progress" : "Past"}</span>}
+                  {lesson.status !== "cancelled" && decisionsByLesson.get(lesson.id)?.[0]?.status === "rejected" && <span className="student-decision-chip">Cancellation declined</span>}
+                </div>
+                <small>{lesson.tutor}</small>
+                <div className="lesson-tags">{lesson.focus.map((focus) => <span key={focus}>{focus}</span>)}</div>
+              </div>
+            </button>
+            <div className="lesson-card-actions">
+              {lesson.status === "upcoming" && <>
+                {canJoinLesson(lesson, now)
+                  ? <button type="button" className="primary-button compact-button" onClick={() => onNotice(`Classroom ${lesson.roomCode} opens 5 minutes before the lesson.`)}><Icon name="video" size={14} /> Join</button>
+                  : <button type="button" className="secondary-button compact-button" onClick={() => setSelectedLesson(lesson)}><Icon name="file" size={14} /> View</button>}
+                {!started && <>
+                  <button type="button" className="icon-text-button" onClick={() => openReschedule(lesson)}><Icon name="calendar" size={14} /> Reschedule</button>
+                  <button type="button" className="icon-text-button danger-text" onClick={() => { setCancelReason("Schedule conflict"); setCancelTarget(lesson); }}><Icon name="x" size={14} /> Cancel</button>
+                </>}
+              </>}
+              {lesson.status === "completed" && <>
+                <button type="button" className="secondary-button compact-button" onClick={() => setSelectedLesson(lesson)}><Icon name="file" size={14} /> View report</button>
+                {lesson.attendance !== "no-show" && !lesson.ratings?.some((rating) => rating.from === "student") && <button type="button" className="icon-text-button lesson-rate-button" onClick={() => setSelectedLesson(lesson)}><Icon name="star" size={14} /> Rate</button>}
+                <AsyncButton className="icon-text-button" pendingLabel="Rebooking…" onAction={() => rebook(lesson)}><Icon name="repeat" size={14} /> Rebook</AsyncButton>
+              </>}
+              {lesson.status === "cancelled" && <AsyncButton className="secondary-button compact-button" pendingLabel="Rebooking…" onAction={() => rebook(lesson)}><Icon name="repeat" size={14} /> Rebook lesson</AsyncButton>}
             </div>
-          </button>
-          <div className="lesson-card-actions">
-            {lesson.status === "upcoming" && <>
-              {canJoinLesson(lesson)
-                ? <button type="button" className="primary-button compact-button" onClick={() => onNotice(`Classroom ${lesson.roomCode} opens 5 minutes before the lesson.`)}><Icon name="video" size={14} /> Join</button>
-                : <button type="button" className="secondary-button compact-button" onClick={() => setSelectedLesson(lesson)}><Icon name="file" size={14} /> View</button>}
-              <button type="button" className="icon-text-button" onClick={() => openReschedule(lesson)}><Icon name="calendar" size={14} /> Reschedule</button>
-              <button type="button" className="icon-text-button danger-text" onClick={() => { setCancelReason("Schedule conflict"); setCancelTarget(lesson); }}><Icon name="x" size={14} /> Cancel</button>
-            </>}
-            {lesson.status === "completed" && <>
-              <button type="button" className="secondary-button compact-button" onClick={() => setSelectedLesson(lesson)}><Icon name="file" size={14} /> View report</button>
-              {lesson.attendance !== "no-show" && !lesson.ratings?.some((rating) => rating.from === "student") && <button type="button" className="icon-text-button lesson-rate-button" onClick={() => setSelectedLesson(lesson)}><Icon name="star" size={14} /> Rate</button>}
-              <AsyncButton className="icon-text-button" pendingLabel="Rebooking…" onAction={() => rebook(lesson)}><Icon name="repeat" size={14} /> Rebook</AsyncButton>
-            </>}
-            {lesson.status === "cancelled" && <AsyncButton className="secondary-button compact-button" pendingLabel="Rebooking…" onAction={() => rebook(lesson)}><Icon name="repeat" size={14} /> Rebook lesson</AsyncButton>}
-          </div>
-        </article>)}
+          </article>;
+        })}
 
         {filtered.length === 0 && <div className="student-empty-state">
           <div className="student-empty-icon"><Icon name={tab === "upcoming" ? "calendar" : tab === "completed" ? "check" : "clock"} size={22} /></div>
@@ -356,13 +386,13 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
       </div>
     </section>
 
-    {selectedLesson && <StudentModal eyebrow={selectedLesson.status.toUpperCase()} title={selectedLesson.title} description={`${selectedLesson.tutor} · ${formatLongDate(selectedLesson.date)} · ${selectedLesson.time}–${selectedLesson.endTime}`} onClose={() => setSelectedLesson(null)} size="wide"
+    {selectedLesson && <StudentModal eyebrow={selectedStarted ? (selectedPhase === "live" ? "IN PROGRESS" : "PAST LESSON") : selectedLesson.status.toUpperCase()} title={selectedLesson.title} description={`${selectedLesson.tutor} · ${formatLongDate(selectedLesson.date)} · ${selectedLesson.time}–${selectedLesson.endTime}`} onClose={() => setSelectedLesson(null)} size="wide"
       footer={<>
         <button type="button" className="cancel-button" onClick={() => setSelectedLesson(null)}>Close</button>
         {selectedLesson.status === "upcoming" && <>
-          <button type="button" className="cancel-button" onClick={() => openReschedule(selectedLesson)}>Reschedule</button>
-          <button type="button" className="danger-outline-button" onClick={() => { setCancelReason("Schedule conflict"); setCancelTarget(selectedLesson); }}>Cancel lesson</button>
-          {canJoinLesson(selectedLesson) && <button type="button" className="primary-button" onClick={() => onNotice(`Classroom ${selectedLesson.roomCode} opens 5 minutes before the lesson.`)}>Join classroom</button>}
+          {!selectedStarted && <button type="button" className="cancel-button" onClick={() => openReschedule(selectedLesson)}>Reschedule</button>}
+          {!selectedStarted && <button type="button" className="danger-outline-button" onClick={() => { setCancelReason("Schedule conflict"); setCancelTarget(selectedLesson); }}>Cancel lesson</button>}
+          {canJoinLesson(selectedLesson, now) && <button type="button" className="primary-button" onClick={() => onNotice(`Classroom ${selectedLesson.roomCode} opens 5 minutes before the lesson.`)}>Join classroom</button>}
         </>}
         {selectedLesson.status === "completed" && <>
           <button type="button" className="secondary-button" onClick={() => onNotice("Lesson whiteboard opened.")}>Shared whiteboard</button>
@@ -377,6 +407,10 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
         <div><span className="lesson-detail-icon"><Icon name="clock" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">TIME</span><strong>{selectedLesson.time}–{selectedLesson.endTime}</strong></span></div>
         <div><span className="lesson-detail-icon"><Icon name="video" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">ROOM</span><strong>{selectedLesson.roomCode ?? "Not assigned"}</strong></span></div>
       </div>
+      {selectedLesson.status === "upcoming" && selectedStarted && <div className="lesson-callout warning">
+        <Icon name="clock" size={16} />
+        <div><strong>{selectedPhase === "live" ? "This lesson is in progress" : "This lesson has already started"}</strong><p>Cancelling or rescheduling is no longer available. Contact your school if you need help.</p></div>
+      </div>}
       <div className="lesson-detail-section"><span className="eyebrow">FOCUS</span><div className="lesson-tags">{selectedLesson.focus.map((focus) => <span key={focus}>{focus}</span>)}</div></div>
       {selectedLesson.notes && <div className="lesson-detail-section"><span className="eyebrow">LESSON NOTES</span><p>{selectedLesson.notes}</p></div>}
       {(() => {

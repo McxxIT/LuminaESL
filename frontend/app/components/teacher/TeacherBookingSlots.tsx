@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../Icon";
+import TeacherNextClass from "./TeacherNextClass";
 import TeacherSlotInspector from "./TeacherSlotInspector";
 import TeacherUpcomingToday from "./TeacherUpcomingToday";
 import TeacherWeekGrid, { type SlotSelection } from "./TeacherWeekGrid";
 import WeekToolbar from "../shared/WeekToolbar";
 import type { CancelLessonRequestInput, CompleteLessonInput } from "./useTeacherWorkspace";
 import type { ServiceCall } from "../../lib/school/services";
+import type { LessonAlarm } from "../../lib/hooks/useLessonAlarm";
 import { todayISO } from "../../lib/student";
 import { buildWeekSlots, deriveWeek, shiftWeek, weekDates, weekStartOf } from "../../lib/teacherWeek";
 import type {
@@ -23,6 +25,12 @@ type BookingSlotsProps = {
   timezone: string;
   closedSlots: TeacherSlotClosure[];
   openedSlots: TeacherSlotOpening[];
+  /** 1-second clock for the countdown card; the grid keeps its own 30-second tick. */
+  liveNow: Date;
+  liveReady: boolean;
+  alarm: LessonAlarm;
+  remindersEnabled: boolean;
+  onEnableReminders: () => void;
   onRequestSlotClosure: (date: string, time: string, reason: string) => ServiceCall<unknown>;
   onCancelSlotClosureRequest: (date: string, time: string) => ServiceCall<unknown>;
   onOpenSlot: (date: string, time: string) => ServiceCall<unknown>;
@@ -37,7 +45,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STACK_BREAKPOINT = 1000;
 
 /** Teacher "Booking slots": a Monday-first weekly grid with a sticky Active Slot Inspector. */
-export default function TeacherBookingSlots({ lessons, students, timezone, closedSlots, openedSlots, onNavigate, onNotice, ...actions }: BookingSlotsProps) {
+export default function TeacherBookingSlots({ lessons, students, timezone, closedSlots, openedSlots, liveNow, liveReady, alarm, remindersEnabled, onEnableReminders, onNavigate, onNotice, ...actions }: BookingSlotsProps) {
   const [weekStart, setWeekStart] = useState(() => weekStartOf(todayISO()));
   const [jumpDate, setJumpDate] = useState(() => todayISO());
   const [selection, setSelection] = useState<SlotSelection | null>(null);
@@ -104,8 +112,17 @@ export default function TeacherBookingSlots({ lessons, students, timezone, close
         </div>
 
         <div className="teacher-week-side">
+          <TeacherNextClass
+            lessons={lessons}
+            now={liveNow}
+            ready={liveReady}
+            alarm={alarm}
+            remindersEnabled={remindersEnabled}
+            onEnableReminders={onEnableReminders}
+            onNavigate={onNavigate}
+          />
           <TeacherSlotInspector ref={inspectorRef} cell={selectedCell} students={students} now={now} onNotice={onNotice} {...actions} />
-          <TeacherUpcomingToday lessons={lessons} now={now} onNotice={onNotice} />
+          <TeacherUpcomingToday lessons={lessons} now={liveNow} ready={liveReady} onNotice={onNotice} />
         </div>
       </div>
     </section>

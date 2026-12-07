@@ -140,6 +140,24 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 .timer-foot span { align-items: center; display: inline-flex; gap: 5px; }
 .timer-foot button { background: none; border: 0; color: #fff; cursor: pointer; font-size: 9px; text-decoration: underline; text-underline-offset: 2px; }
 
+/* Hero chip + timer accents follow the lesson: indigo → amber (open) → emerald (live). */
+.student-live-chip.is-soon { background: rgba(251,191,36,.16); border-color: rgba(251,191,36,.42); }
+.student-live-chip.is-soon i { background: #fcd34d; box-shadow: 0 0 0 4px rgba(252,211,77,.18); }
+.student-live-chip.is-live { background: rgba(52,211,153,.16); border-color: rgba(52,211,153,.44); }
+.student-live-chip.is-live i { animation: student-chip-pulse 1.9s ease-out infinite; }
+.timer-card.is-soon { border-color: rgba(251,191,36,.42); box-shadow: inset 0 0 0 1px rgba(251,191,36,.12); }
+.timer-card.is-soon .timer-card-head > span:first-child, .timer-card.is-soon .countdown-grid strong.seconds { color: #fcd34d; }
+.timer-card.is-live { border-color: rgba(111,251,190,.45); box-shadow: inset 0 0 0 1px rgba(111,251,190,.14); }
+.student-hero-upnext { align-items: center; color: #c7c4ff; display: flex; flex-wrap: wrap; font-size: 11px; gap: 6px; margin-top: 12px; }
+.student-hero-upnext .icon { flex: none; opacity: .8; }
+.student-hero-upnext-label { color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .08em; margin-right: 3px; text-transform: uppercase; }
+.student-timing-chip { align-items: center; border-radius: 999px; display: inline-flex; font-size: 9px; font-weight: 800; gap: 4px; letter-spacing: .04em; padding: 2px 7px; text-transform: uppercase; }
+.student-timing-chip.ended { background: #f1f5f9; color: #64748b; }
+.student-timing-chip.live { background: #ecfdf5; color: #047857; }
+.student-timing-chip.live::before { background: #10b981; border-radius: 50%; content: ""; height: 5px; width: 5px; }
+@keyframes student-chip-pulse { 0% { box-shadow: 0 0 0 0 rgba(111,251,190,.5); } 70% { box-shadow: 0 0 0 6px rgba(111,251,190,0); } 100% { box-shadow: 0 0 0 0 rgba(111,251,190,0); } }
+@media (prefers-reduced-motion: reduce) { .student-live-chip.is-live i { animation: none; } }
+
 /* Overview metrics and layout */
 .student-metrics { display: grid; gap: 15px; grid-template-columns: repeat(4, 1fr); margin-bottom: 20px; }
 .student-metrics .role-card { min-height: 104px; }
@@ -1367,6 +1385,83 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 .teacher-week-upcoming li { align-items: center; display: grid; gap: 10px; grid-template-columns: auto minmax(0, 1fr) auto; }
 .teacher-week-upcoming li span { color: #334155; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-week-upcoming-time { color: #0f172a; font-size: 13px; font-variant-numeric: tabular-nums; }
+.teacher-week-upcoming-student { display: grid; min-width: 0; }
+.teacher-week-upcoming-student small { color: #64748b; display: block; font-size: 10px; font-weight: 600; }
+/* Next-class spotlight: a deep indigo countdown card carrying the lesson, its clock and reminders. */
+.teacher-next-class { background: linear-gradient(135deg, #312e81 0%, #1e1b4b 52%, #0b1120 100%); border: 1px solid rgba(99,102,241,.34); border-radius: 14px; box-shadow: 0 18px 40px -22px rgba(30,27,75,.75); color: #e2e8f0; display: grid; gap: 14px; isolation: isolate; overflow: hidden; padding: 17px; position: relative; }
+.teacher-next-class::before { background: radial-gradient(circle, rgba(99,102,241,.55), transparent 70%); border-radius: 50%; content: ""; height: 300px; pointer-events: none; position: absolute; right: -120px; top: -160px; width: 300px; }
+.teacher-next-class::after { -webkit-mask-image: radial-gradient(circle at 82% 0%, #000 0, transparent 72%); background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 26px 26px; content: ""; inset: 0; mask-image: radial-gradient(circle at 82% 0%, #000 0, transparent 72%); pointer-events: none; position: absolute; }
+.teacher-next-class > * { position: relative; z-index: 1; }
+.teacher-next-class.is-soon::before { background: radial-gradient(circle, rgba(245,158,11,.4), transparent 70%); }
+.teacher-next-class.is-live::before { background: radial-gradient(circle, rgba(16,185,129,.42), transparent 70%); }
+.teacher-next-class.banner { margin-bottom: 20px; padding: 19px 22px; }
+
+.teacher-next-class-top { align-items: center; display: flex; gap: 10px; justify-content: space-between; }
+.teacher-next-class-state { align-items: center; color: #a5b4fc; display: inline-flex; font-size: 10px; font-weight: 800; gap: 7px; letter-spacing: .12em; text-transform: uppercase; }
+.teacher-next-class.is-soon .teacher-next-class-state { color: #fcd34d; }
+.teacher-next-class.is-live .teacher-next-class-state { color: #6ee7b7; }
+.teacher-next-class-dot { background: currentColor; border-radius: 50%; box-shadow: 0 0 0 3px rgba(165,180,252,.18); height: 6px; width: 6px; }
+.teacher-next-class.is-live .teacher-next-class-dot { animation: tnc-pulse 1.8s ease-out infinite; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.22); }
+.teacher-next-class-badge { background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; color: #e0e7ff; font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 700; padding: 4px 10px; white-space: nowrap; }
+.teacher-next-class.is-soon .teacher-next-class-badge { border-color: rgba(252,211,77,.34); color: #fef3c7; }
+.teacher-next-class.is-live .teacher-next-class-badge { border-color: rgba(110,231,183,.3); color: #d1fae5; }
+
+.teacher-next-class-main { display: grid; gap: 14px; }
+.teacher-next-class-details { align-items: center; display: flex; gap: 11px; min-width: 0; }
+.teacher-next-class-details .avatar { border: 2px solid rgba(255,255,255,.22); height: 36px; width: 36px; }
+.teacher-next-class-copy { display: grid; gap: 3px; min-width: 0; }
+.teacher-next-class-title { color: #fff; font-size: 16px; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teacher-next-class.banner .teacher-next-class-title { font-size: 18px; }
+.teacher-next-class-meta { color: rgba(199,210,254,.72); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.teacher-next-class-clock { align-items: stretch; display: flex; gap: 5px; }
+.teacher-next-class-segment { background: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 6px 16px -8px rgba(2,6,23,.8); flex: 1 1 0; min-width: 0; padding: 9px 4px 8px; text-align: center; }
+.teacher-next-class-segment strong { color: #fff; display: block; font-family: var(--font-geist-mono), monospace; font-size: 27px; font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -.05em; line-height: 1; }
+.teacher-next-class-segment span { color: rgba(199,210,254,.62); display: block; font-size: 8px; font-weight: 700; letter-spacing: .1em; margin-top: 6px; text-transform: uppercase; }
+.teacher-next-class-segment.is-accent strong { color: #a5b4fc; text-shadow: 0 0 18px rgba(129,140,248,.55); }
+.teacher-next-class.is-soon .teacher-next-class-segment.is-accent strong { color: #fcd34d; text-shadow: 0 0 18px rgba(251,191,36,.5); }
+.teacher-next-class.is-live .teacher-next-class-segment.is-accent strong { color: #6ee7b7; text-shadow: 0 0 18px rgba(52,211,153,.5); }
+.teacher-next-class-divider { align-self: center; display: grid; gap: 4px; padding: 0 1px; }
+.teacher-next-class-divider i { background: rgba(255,255,255,.28); border-radius: 50%; display: block; height: 3px; width: 3px; }
+
+.teacher-next-class-timeline { display: grid; gap: 7px; }
+.teacher-next-class-track { background: rgba(255,255,255,.13); border-radius: 999px; height: 5px; overflow: hidden; position: relative; }
+.teacher-next-class-fill { background: linear-gradient(90deg, #818cf8, #6366f1); border-radius: 999px; display: block; height: 100%; transition: width 1s linear; }
+.teacher-next-class.is-soon .teacher-next-class-fill { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+.teacher-next-class.is-live .teacher-next-class-fill { background: linear-gradient(90deg, #34d399, #10b981); }
+.teacher-next-class-caption { align-items: baseline; display: flex; gap: 10px; justify-content: space-between; }
+.teacher-next-class-label { color: #e2e8f0; font-size: 12px; font-weight: 600; }
+.teacher-next-class-length { color: rgba(199,210,254,.6); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.teacher-next-class-foot { align-items: center; border-top: 1px solid rgba(255,255,255,.12); display: flex; flex-wrap: wrap; gap: 9px 12px; justify-content: space-between; padding-top: 12px; }
+.teacher-next-class-alert { align-items: center; display: flex; flex: 1 1 170px; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.teacher-next-class-alert-hint { color: rgba(226,232,240,.62); flex: 1 1 140px; font-size: 11px; line-height: 1.35; }
+.teacher-next-class-alert-blocked { align-items: center; color: #fca5a5; display: inline-flex; font-size: 11px; gap: 6px; }
+.teacher-next-class-alert-on { align-items: center; color: #6ee7b7; display: inline-flex; font-size: 11px; font-weight: 700; gap: 6px; }
+.teacher-next-class-alert-on i { background: #34d399; border-radius: 50%; box-shadow: 0 0 0 3px rgba(52,211,153,.16); height: 6px; width: 6px; }
+.teacher-next-class-alert-button { align-items: center; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; color: #fff; cursor: pointer; display: inline-flex; font-size: 11px; font-weight: 600; gap: 6px; padding: 6px 11px; transition: background .15s, border-color .15s; }
+.teacher-next-class-alert-button:hover { background: rgba(255,255,255,.17); border-color: rgba(255,255,255,.3); }
+.teacher-next-class-link { background: none; border: 0; color: #c7d2fe; cursor: pointer; font-size: 11px; font-weight: 600; padding: 4px 2px; }
+.teacher-next-class-link:hover { color: #fff; }
+.teacher-next-class-cta { align-items: center; background: #fff; border: 0; border-radius: 9px; box-shadow: 0 8px 20px -8px rgba(2,6,23,.7); color: #312e81; cursor: pointer; display: inline-flex; font-size: 12px; font-weight: 700; gap: 7px; margin-left: auto; padding: 9px 13px; transition: background .15s, transform .15s; }
+.teacher-next-class-cta:hover { background: #eef2ff; transform: translateY(-1px); }
+/* In the narrow sidebar the action becomes a full-width bar under the alert row. */
+.teacher-next-class.panel .teacher-next-class-cta { justify-content: center; margin-left: 0; width: 100%; }
+
+.teacher-next-class.is-empty { background: #fff; border: 1px dashed #c7d2fe; box-shadow: none; color: #0f172a; padding: 14px 16px; }
+.teacher-next-class.is-empty::before, .teacher-next-class.is-empty::after { content: none; }
+.teacher-next-class-empty { align-items: center; display: flex; flex-wrap: wrap; gap: 11px; }
+.teacher-next-class-empty-icon { align-items: center; background: #eef2ff; border-radius: 10px; color: #4f46e5; display: inline-flex; height: 34px; justify-content: center; width: 34px; }
+.teacher-next-class-empty-copy { display: grid; gap: 2px; min-width: 0; }
+.teacher-next-class-empty-copy strong { font-size: 13px; }
+.teacher-next-class-empty-copy p { color: #64748b; font-size: 11px; margin: 0; }
+.teacher-next-class-empty .text-button { margin-left: auto; }
+
+@keyframes tnc-pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.5); } 70% { box-shadow: 0 0 0 7px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+
+@media (min-width: 621px) { .teacher-next-class.banner .teacher-next-class-main { align-items: center; gap: 26px; grid-template-columns: minmax(0, 1fr) minmax(250px, 340px); } }
+@media (max-width: 620px) { .teacher-next-class-segment strong { font-size: 23px; } .teacher-next-class-cta { justify-content: center; margin-left: 0; width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .teacher-next-class.is-live .teacher-next-class-dot { animation: none; } .teacher-next-class-fill { transition: none; } .teacher-next-class-cta:hover { transform: none; } }
 .manager-week-summary { align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; color: #475569; display: flex; flex-wrap: wrap; font-size: 13px; gap: 8px 20px; margin-bottom: 16px; padding: 12px 16px; }
 .manager-week-summary strong { color: #0f172a; font-variant-numeric: tabular-nums; }
 .manager-week-paused { color: #b45309; font-weight: 600; }

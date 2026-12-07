@@ -51,6 +51,7 @@ export function rescheduleLesson(actorId: string, lessonId: string, date: string
     const lesson = requireLesson(draft, lessonId);
     assertCan(draft, actor, "lesson.book", { lessonId });
     if (lesson.status !== "scheduled") throw new ServiceError("Only upcoming lessons can be rescheduled.");
+    if (hoursUntil(lesson.date, lesson.time) <= 0) throw new ServiceError("This lesson has already started and can no longer be moved.");
     assertSlotOpen(draft, lesson.teacherId, date, time, lesson.id);
     recordActivity(draft, { actorId, action: "lesson.rescheduled", targetType: "lesson", targetId: lesson.id, summary: `Moved to ${date} at ${time}` });
     return patch(draft, "lessons", lesson.id, { date, time, endTime: addMinutes(time, LESSON_SLOT_MINUTES) })!;
@@ -65,6 +66,7 @@ export function cancelLessonByStudent(actorId: string, lessonId: string, reason:
     const lesson = requireLesson(draft, lessonId);
     assertCan(draft, actor, "lesson.book", { lessonId });
     if (lesson.status !== "scheduled") throw new ServiceError("Only upcoming lessons can be cancelled.");
+    if (hoursUntil(lesson.date, lesson.time) <= 0) throw new ServiceError("This lesson has already started and can no longer be cancelled.");
     const refunded = hoursUntil(lesson.date, lesson.time) >= draft.settings.studentLateCancellationHours;
     patch(draft, "lessons", lesson.id, { status: "cancelled", cancelReason: reason || "Cancelled by student" });
     if (refunded) changeCredits(draft, { studentId: lesson.studentId, hours: LESSON_CREDIT_HOURS, reason: "refund", description: "Cancelled lesson credit return", actorId, lessonId: lesson.id });

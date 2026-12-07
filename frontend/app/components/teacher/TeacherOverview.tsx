@@ -2,8 +2,10 @@
 
 import { useMemo } from "react";
 import Icon from "../Icon";
-import { buildDaySlots, formatSlotTiming, type DaySlot } from "../../lib/scheduling";
+import TeacherNextClass from "./TeacherNextClass";
+import { buildDaySlots, formatSlotTiming, slotStartDate, type DaySlot } from "../../lib/scheduling";
 import { formatLessonDate, parseISODate, todayISO } from "../../lib/student";
+import type { LessonAlarm } from "../../lib/hooks/useLessonAlarm";
 import type {
   TeacherLesson,
   TeacherProfile,
@@ -20,6 +22,11 @@ type OverviewProps = {
   tasks: TeacherTask[];
   closedSlots: TeacherSlotClosure[];
   openedSlots: TeacherSlotOpening[];
+  now: Date;
+  nowReady: boolean;
+  alarm: LessonAlarm;
+  remindersEnabled: boolean;
+  onEnableReminders: () => void;
   onToggleTask: (id: string) => void;
   onNavigate: (page: string) => void;
   onNotice: (message: string) => void;
@@ -30,7 +37,7 @@ function withinLastDays(date: string, days: number) {
   return diff >= 0 && diff < days;
 }
 
-export default function TeacherOverview({ profile, lessons, students, tasks, closedSlots, openedSlots, onToggleTask, onNavigate, onNotice }: OverviewProps) {
+export default function TeacherOverview({ profile, lessons, students, tasks, closedSlots, openedSlots, now, nowReady, alarm, remindersEnabled, onEnableReminders, onToggleTask, onNavigate, onNotice }: OverviewProps) {
   const today = todayISO();
   const todaysLessons = useMemo(
     () => lessons.filter((lesson) => lesson.date === today).sort((a, b) => a.time.localeCompare(b.time)),
@@ -52,9 +59,9 @@ export default function TeacherOverview({ profile, lessons, students, tasks, clo
     () => buildDaySlots({ date: today, closures: closedSlots, openedSlots, lessons, includeClosed: true }),
     [closedSlots, openedSlots, lessons, today],
   );
-  const nextBookedSlot = todaySlots.find((slot) => slot.status === "booked" && slot.lesson);
+  const nextBookedSlot = todaySlots.find((slot) => slot.status === "booked" && slot.lesson && slotStartDate(today, slot.lesson.endTime ?? slot.endTime).getTime() > now.getTime());
   const nextBookingTiming = nextBookedSlot?.lesson
-    ? formatSlotTiming(today, nextBookedSlot.lesson.time, nextBookedSlot.lesson.endTime ?? nextBookedSlot.endTime)
+    ? formatSlotTiming(today, nextBookedSlot.lesson.time, nextBookedSlot.lesson.endTime ?? nextBookedSlot.endTime, now)
     : "";
   const openSlotCount = todaySlots.filter((slot) => slot.status === "open").length;
   const pendingClosureCount = todaySlots.filter((slot) => slot.status === "pending").length;
@@ -73,6 +80,18 @@ export default function TeacherOverview({ profile, lessons, students, tasks, clo
         <button type="button" className="primary-button" onClick={() => onNavigate("Booking slots")}><Icon name="clock" size={16} /> Open slots</button>
       </div>
     </section>
+
+    <TeacherNextClass
+      lessons={lessons}
+      now={now}
+      ready={nowReady}
+      alarm={alarm}
+      remindersEnabled={remindersEnabled}
+      onEnableReminders={onEnableReminders}
+      onNavigate={onNavigate}
+      variant="banner"
+      showEmpty={false}
+    />
 
     <section className="student-metrics">
       <article className="role-card"><div className="metric-icon blue"><Icon name="calendar" /></div><div><span>TODAY&apos;S LESSONS</span><strong>{todaysLessons.length}</strong><small>{todaysLessons.filter((lesson) => lesson.status === "completed").length} completed · {todaysLessons.filter((lesson) => lesson.status === "scheduled" || lesson.status === "live").length} remaining</small></div></article>

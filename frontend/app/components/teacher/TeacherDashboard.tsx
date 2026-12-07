@@ -9,6 +9,8 @@ import TeacherSettingsPage from "./TeacherSettings";
 import TeacherStudents from "./TeacherStudents";
 import useTeacherWorkspace from "./useTeacherWorkspace";
 import FeedbackPage from "../shared/FeedbackPage";
+import { useLiveNow } from "../../lib/hooks/useLiveNow";
+import { useLessonAlarm } from "../../lib/hooks/useLessonAlarm";
 import type { Account } from "../../lib/types";
 
 type TeacherDashboardProps = {
@@ -23,6 +25,15 @@ type TeacherDashboardProps = {
 export default function TeacherDashboard({ account, activeNav, onNavigate, onNotice, onUpdateAccount, onRequestLogout }: TeacherDashboardProps) {
   const workspace = useTeacherWorkspace(account);
   const { state } = workspace;
+  const { now, ready } = useLiveNow(1000);
+  const alarm = useLessonAlarm({
+    lessons: state.lessons,
+    now,
+    enabled: state.settings.lessonReminders,
+    accountEmail: account.email,
+    onNotice,
+  });
+  const enableReminders = () => workspace.updateSettings({ ...state.settings, lessonReminders: true });
 
   if (activeNav === "Booking slots") return <TeacherBookingSlots
     lessons={state.lessons}
@@ -30,6 +41,11 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     timezone={state.profile.timezone}
     closedSlots={state.closedSlots}
     openedSlots={state.openedSlots}
+    liveNow={now}
+    liveReady={ready}
+    alarm={alarm}
+    remindersEnabled={state.settings.lessonReminders}
+    onEnableReminders={enableReminders}
     onRequestSlotClosure={workspace.requestSlotClosure}
     onCancelSlotClosureRequest={workspace.cancelSlotClosureRequest}
     onOpenSlot={workspace.openSlot}
@@ -100,6 +116,11 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     tasks={state.tasks}
     closedSlots={state.closedSlots}
     openedSlots={state.openedSlots}
+    now={now}
+    nowReady={ready}
+    alarm={alarm}
+    remindersEnabled={state.settings.lessonReminders}
+    onEnableReminders={enableReminders}
     onToggleTask={workspace.toggleTask}
     onNavigate={onNavigate}
     onNotice={onNotice}

@@ -1,4 +1,4 @@
-import { isSlotInPast } from "../../scheduling";
+import { hasLessonStarted, isSlotInPast } from "../../scheduling";
 import { fileStorageKey, saveFile } from "../files";
 import { assertCan } from "../permissions";
 import { createId, get, patch, query, recordActivity, remove, upsert } from "../repositories";
@@ -75,6 +75,7 @@ export function requestLessonCancellation(actorId: string, lessonId: string, inp
     const lesson = requireLesson(draft, lessonId);
     assertCan(draft, actor, "request.create", { lessonId });
     if (lesson.status !== "scheduled") throw new ServiceError("Only scheduled lessons can be cancelled.");
+    if (hasLessonStarted(lesson)) throw new ServiceError("This lesson has already started and can no longer be cancelled.");
     const reason = input.reason.trim();
     const comment = input.comment.trim();
     if (!reason || !comment) throw new ServiceError("Add a reason and a comment.");

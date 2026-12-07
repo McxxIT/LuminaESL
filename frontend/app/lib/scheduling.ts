@@ -161,6 +161,33 @@ export function isSlotInPast(date: string, time: string, now = new Date()) {
   return slotStartDate(date, time).getTime() < now.getTime();
 }
 
+/** Minutes before the lesson start that its classroom opens. */
+export const CLASSROOM_OPEN_MINUTES = 5;
+
+/**
+ * Where a lesson sits relative to `now`:
+ * - `waiting` — the classroom is not open yet,
+ * - `open` — the classroom is open but the lesson has not started,
+ * - `live` — the lesson is in progress,
+ * - `ended` — the lesson end time has passed.
+ */
+export type LessonPhase = "waiting" | "open" | "live" | "ended";
+
+export function lessonPhase(lesson: { date: string; time: string; endTime: string }, now = new Date()) {
+  const start = slotStartDate(lesson.date, lesson.time).getTime();
+  const end = slotStartDate(lesson.date, lesson.endTime).getTime();
+  const nowTime = now.getTime();
+  if (nowTime >= end) return "ended" as const;
+  if (nowTime >= start) return "live" as const;
+  if (nowTime >= start - CLASSROOM_OPEN_MINUTES * 60_000) return "open" as const;
+  return "waiting" as const;
+}
+
+/** True once the start time has passed, so the lesson can no longer be cancelled or moved. */
+export function hasLessonStarted(lesson: { date: string; time: string }, now = new Date()) {
+  return slotStartDate(lesson.date, lesson.time).getTime() <= now.getTime();
+}
+
 /** A lesson can be joined only while it is not completed/cancelled and its end time has not passed. */
 export function canJoinLesson(lesson: { date: string; endTime: string; status: string }, now = new Date()) {
   if (lesson.status === "completed" || lesson.status === "cancelled") return false;
@@ -190,6 +217,50 @@ export function formatSlotTiming(date: string, time: string, endTime: string, no
   if (now >= end) return "Finished";
   if (now >= start) return "In progress";
   return formatStartRelative(date, time, now);
+}
+
+/** Split a millisecond duration into whole hours/minutes/seconds for a live countdown. */
+export function countdownParts(milliseconds: number) {
+  const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  return {
+    hours: Math.floor(totalSeconds / 3600),
+    minutes: Math.floor((totalSeconds % 3600) / 60),
+    seconds: totalSeconds % 60,
+    totalSeconds,
+  };
+}
+
+/**
+ * Every lesson that has not ended yet, earliest first. Cancelled and completed lessons are
+ * dropped, which leaves `scheduled`/`live`/`upcoming` statuses working for every role.
+ */
+export function upcomingLessons<T extends { date: string; time: string; endTime: string; status: string }>(
+  lessons: T[],
+  now = new Date(),
+): T[] {
+  const nowTime = now.getTime();
+  return lessons
+    .filter((lesson) => lesson.status !== "completed" && lesson.status !== "cancelled")
+    .filter((lesson) => {
+      const end = slotStartDate(lesson.date, lesson.endTime).getTime();
+      return !Number.isNaN(end) && end > nowTime;
+    })
+    .sort((a, b) => {
+      const aStart = slotStartDate(a.date, a.time).getTime();
+      const bStart = slotStartDate(b.date, b.time).getTime();
+      return aStart - bStart;
+    });
+}
+
+/**
+ * The next lesson that is scheduled or already live and has not ended yet. A live lesson wins
+ * over a later one because it started earlier. Cancelled and completed lessons are ignored.
+ */
+export function nextUpcomingLesson<T extends { date: string; time: string; endTime: string; status: string }>(
+  lessons: T[],
+  now = new Date(),
+): T | undefined {
+  return upcomingLessons(lessons, now)[0];
 }
 
 export function formatTimestamp(value?: string) {

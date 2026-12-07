@@ -8,7 +8,7 @@ import TeacherCancelRequestModal from "./TeacherCancelRequestModal";
 import type { InspectorActions } from "./TeacherSlotInspector";
 import type { CompleteLessonInput } from "./useTeacherWorkspace";
 import { downloadAttachmentFile, type DownloadableAttachment } from "../../lib/school/attachment-download";
-import { canJoinLesson } from "../../lib/scheduling";
+import { canJoinLesson, hasLessonStarted } from "../../lib/scheduling";
 import { initials } from "../../lib/student";
 import { classifyRoom, classroomNotice, launchClassroom } from "../../lib/teacherClassroom";
 import type { WeekCellKind } from "../../lib/teacherWeek";
@@ -35,7 +35,7 @@ export default function TeacherSlotInspectorBooked({ lesson, kind, students, now
   const room = classifyRoom(lesson.roomCode);
   const joinable = canJoinLesson(lesson, now) && room.type !== "none";
   const completed = lesson.status === "completed";
-  const cancellable = lesson.status === "scheduled";
+  const cancellable = lesson.status === "scheduled" && !hasLessonStarted(lesson, now);
   const files: (DownloadableAttachment & { label: string; size: number })[] = [
     ...(lesson.material?.files ?? []).map((file) => ({ ...file, label: file.name })),
     ...(lesson.libraryMaterials ?? []).map((item) => ({ id: item.attachmentId, name: item.fileName, type: item.type, size: item.size, storageKey: item.storageKey ?? "", label: `${item.title} · ${item.category}` })),
