@@ -8,7 +8,7 @@ date: 24-11-26
 
 # Auth Context
 
-BLUF: Auth is custom (no Clerk/NextAuth): Fastify JWT access token (in memory on the client) + httpOnly refresh cookie, scrypt password hashes, four roles (admin, manager, teacher, student). The frontend runs in DEMO mode by default; real API auth only when `NEXT_PUBLIC_DEMO_MODE=false`. Keeping the two modes separate is a user-flagged care area.
+BLUF: Auth is custom (no Clerk/NextAuth): Fastify JWT access token (in memory on the client) + httpOnly refresh cookie, scrypt password hashes, four roles (admin, manager, teacher, student). The frontend runs in DEMO mode by default; real API auth only when `NEXT_PUBLIC_DEMO_MODE=false`. The web app proxies `/api/v1/*` to the API so the refresh cookie stays first-party (no surprise sign-out after the 15-minute access token). Keeping demo/API modes separate is a user-flagged care area.
 
 Use this file after `process/context/all-context.md` for login, tokens, roles, scope, or mode-switching work.
 

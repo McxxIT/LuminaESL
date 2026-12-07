@@ -21,6 +21,10 @@ export type RefreshCookieOptions = {
 /**
  * Cookie attributes for the refresh token. Pure so it can be tested without a
  * database: `secure` is only set in production (local dev runs over http).
+ *
+ * The refresh cookie is first-party in every normal deployment because
+ * `frontend/next.config.ts` proxies `/api/v1/*` to the backend. If you ever call
+ * the API directly cross-site, the cookie must be `SameSite=None; Secure`.
  */
 export function refreshCookieOptions(
   env: Pick<Env, "NODE_ENV" | "REFRESH_TOKEN_TTL_DAYS">,

@@ -1,8 +1,20 @@
 import type { ApiErrorBody, AuthResponse } from "./types";
 
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1"
-).replace(/\/+$/, "");
+/**
+ * Browser-facing API base. Requests go to the Next app, which proxies
+ * `/api/v1/*` to the Fastify backend (see `next.config.ts`). Keeping the API
+ * same-origin is what lets the httpOnly refresh cookie work: browsers do not
+ * send `SameSite=Lax` cookies on cross-site fetches, so a direct
+ * `frontend.vercel.app -> backend.vercel.app` call could never refresh the
+ * access token and signed users out after ~15 minutes.
+ */
+export const API_BASE_URL = "/api/v1";
+
+/** Backoff between refresh retries; a temporarily unreachable API is not a logout. */
+const REFRESH_RETRY_BASE_MS = 5_000;
+const REFRESH_RETRY_MAX_MS = 60_000;
+/** Two tabs share one rotating cookie; give the other tab's Set-Cookie a moment to land. */
+const REFRESH_CONFLICT_RETRY_MS = 400;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -18,6 +30,18 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * `refreshed`  - a new access token is in memory.
+ * `unavailable` - the API/proxy is unreachable or answered 5xx/429. The session
+ *                 may still be valid, so the caller must not sign the user out.
+ * `rejected`   - the server definitively refused the refresh cookie (expired,
+ *                 revoked, account paused/archived). Only then do we end it.
+ */
+export type RefreshOutcome =
+  | { status: "refreshed"; session: AuthResponse }
+  | { status: "unavailable" }
+  | { status: "rejected" };
+
 type RequestOptions = {
   method?: string;
   body?: unknown;
@@ -29,8 +53,10 @@ type RequestOptions = {
 // The access token lives in memory only. The refresh token is an httpOnly cookie
 // the browser sends with `credentials: "include"`; no token touches localStorage.
 let accessToken: string | null = null;
-let refreshPromise: Promise<AuthResponse | null> | null = null;
+let refreshPromise: Promise<RefreshOutcome> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
+let refreshRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let refreshRetryDelay = 0;
 
 export function getAccessToken(): string | null {
   return accessToken;
@@ -40,7 +66,7 @@ export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
-/** Called when a token refresh fails, so the session store can become anonymous. */
+/** Called when the server definitively rejects the session, so the store can become anonymous. */
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
@@ -50,11 +76,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const response = await send(path, { method, body, headers, auth });
 
   if (response.status === 401 && auth && !isPublicAuthPath(path)) {
-    const refreshed = await refreshSession();
-    if (refreshed) {
+    const outcome = await refreshSession();
+    if (outcome.status === "refreshed") {
       return parse<T>(await send(path, { method, body, headers, auth }));
     }
-    unauthorizedHandler?.();
+    if (outcome.status === "rejected") unauthorizedHandler?.();
+    // `unavailable`: report the 401 to the caller without ending the session.
+    // The background retry above mints a token as soon as the API is back.
   }
 
   return parse<T>(response);
@@ -62,38 +90,103 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 /** Binary GET (downloads). Same 401 refresh contract as `request`, but returns a Blob. */
 export async function requestBlob(path: string): Promise<Blob> {
-  const response = await send(path, { method: "GET", auth: true });
+  let response = await send(path, { method: "GET", auth: true });
+
   if (response.status === 401) {
-    const refreshed = await refreshSession();
-    if (refreshed) return requestBlob(path);
-    unauthorizedHandler?.();
+    const outcome = await refreshSession();
+    if (outcome.status === "refreshed") {
+      response = await send(path, { method: "GET", auth: true });
+    } else if (outcome.status === "rejected") {
+      unauthorizedHandler?.();
+    }
   }
+
   if (!response.ok) throw await toApiError(response);
   return response.blob();
 }
 
-/** Exchange the httpOnly refresh cookie for a new access token. Single-flight per tab. */
-export function refreshSession(): Promise<AuthResponse | null> {
+/**
+ * Exchange the httpOnly refresh cookie for a new access token. Single-flight
+ * per tab. A transient failure keeps the session alive and schedules a retry;
+ * only a definitive 401/403 ends it.
+ */
+export function refreshSession(): Promise<RefreshOutcome> {
   if (!refreshPromise) {
-    refreshPromise = (async () => {
-      try {
-        const response = await send("/auth/refresh", { method: "POST", auth: false });
-        if (!response.ok) {
-          setAccessToken(null);
-          return null;
-        }
-        const session = await parse<AuthResponse>(response);
-        setAccessToken(session.accessToken);
-        return session;
-      } catch {
-        setAccessToken(null);
-        return null;
-      } finally {
-        refreshPromise = null;
-      }
-    })();
+    refreshPromise = attemptRefresh(true).finally(() => {
+      refreshPromise = null;
+    });
   }
   return refreshPromise;
+}
+
+async function attemptRefresh(canRetryConflict: boolean): Promise<RefreshOutcome> {
+  let response: Response;
+  try {
+    response = await send("/auth/refresh", { method: "POST", auth: false });
+  } catch {
+    scheduleRefreshRetry();
+    return { status: "unavailable" };
+  }
+
+  if (response.ok) {
+    try {
+      const session = await parse<AuthResponse>(response);
+      setAccessToken(session.accessToken);
+      resetRefreshRetry();
+      return { status: "refreshed", session };
+    } catch {
+      scheduleRefreshRetry();
+      return { status: "unavailable" };
+    }
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    // Two tabs share one rotating cookie. If another tab refreshed a moment ago
+    // this request may have carried the previous value; its new cookie is
+    // already in the jar, so one short retry recovers instead of signing out.
+    if (canRetryConflict) {
+      await delay(REFRESH_CONFLICT_RETRY_MS);
+      return attemptRefresh(false);
+    }
+    setAccessToken(null);
+    return { status: "rejected" };
+  }
+
+  // 5xx, 429, or a proxy hiccup: the cookie was not judged. Retry in the
+  // background instead of throwing the user back to the login screen.
+  scheduleRefreshRetry();
+  return { status: "unavailable" };
+}
+
+function scheduleRefreshRetry(): void {
+  if (refreshRetryTimer !== null || typeof window === "undefined") return;
+  refreshRetryDelay =
+    refreshRetryDelay === 0
+      ? REFRESH_RETRY_BASE_MS
+      : Math.min(refreshRetryDelay * 2, REFRESH_RETRY_MAX_MS);
+  refreshRetryTimer = setTimeout(() => {
+    refreshRetryTimer = null;
+    void refreshSession().then((outcome) => {
+      if (outcome.status === "unavailable") {
+        scheduleRefreshRetry();
+      } else {
+        refreshRetryDelay = 0;
+        if (outcome.status === "rejected") unauthorizedHandler?.();
+      }
+    });
+  }, refreshRetryDelay);
+}
+
+function resetRefreshRetry(): void {
+  refreshRetryDelay = 0;
+  if (refreshRetryTimer !== null) {
+    clearTimeout(refreshRetryTimer);
+    refreshRetryTimer = null;
+  }
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isPublicAuthPath(path: string): boolean {

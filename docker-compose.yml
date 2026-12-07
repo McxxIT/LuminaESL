@@ -71,9 +71,10 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       args:
-        # Browser-reachable URL: the image is built once, so this cannot be the
-        # internal api:4000 hostname.
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+        # Server-side proxy target: the web container reaches the API over the
+        # Compose network, not the browser's localhost. next.config.ts rewrites
+        # `/api/v1/*` here so the refresh cookie stays first-party.
+        API_PROXY_TARGET: ${API_PROXY_TARGET:-http://api:4000/api/v1}
         NEXT_PUBLIC_DEMO_MODE: "false"
         NEXT_PUBLIC_DATA_SOURCE: "api"
     image: lumina-web:dev

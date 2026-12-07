@@ -47,6 +47,7 @@ export default function LuminaApp() {
   const currentUser = useCurrentUser(effectiveAccount);
   const accountAvatarSrc = useAvatarSrc(currentUser?.avatarUrl);
   const noticeTimer = useRef<number | null>(null);
+  const schoolRetry = useRef(0);
   // Invitation token from `/#set-password=<token>` (API auth only; demo ignores the hash).
   const [inviteToken, setInviteToken] = useState<string | null>(null);
 
@@ -110,6 +111,7 @@ export default function LuminaApp() {
     loadSchoolFromApi(authEmail)
       .then(({ source }) => {
         if (cancelled) return;
+        schoolRetry.current = 0;
         setSchoolStale(source === "cache");
         setSchoolFor(authEmail);
         setSchoolStatus("ready");
@@ -124,6 +126,25 @@ export default function LuminaApp() {
       cancelled = true;
     };
   }, [apiData, authEmail, schoolAttempt]);
+
+  // A transient API/proxy outage must not leave a teacher on the error card:
+  // retry with backoff so the workspace (and its class-start reminders) comes
+  // back on its own. The manual "Try again" still works and resets the count.
+  useEffect(() => {
+    schoolRetry.current = 0;
+  }, [authEmail]);
+
+  useEffect(() => {
+    if (!apiData || !authEmail || schoolStatus !== "error") return;
+    if (schoolRetry.current >= 5) return;
+    const delay = Math.min(5_000 * 2 ** schoolRetry.current, 60_000);
+    const timer = window.setTimeout(() => {
+      schoolRetry.current += 1;
+      setSchoolStatus("loading");
+      setSchoolAttempt((attempt) => attempt + 1);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [apiData, authEmail, schoolStatus]);
 
   // API mode has no storage events, so re-read on focus/visibility instead.
   useEffect(() => {
@@ -189,6 +210,7 @@ export default function LuminaApp() {
       setAccount(null);
       setActiveNav("Overview");
       setStudentCredits(24);
+      schoolRetry.current = 0;
       window.localStorage.removeItem("lumina-account");
       setOpenPopover(null);
       setModal(null);

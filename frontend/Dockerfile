@@ -10,12 +10,15 @@ COPY frontend/package.json ./frontend/package.json
 COPY backend/package.json ./backend/package.json
 RUN npm ci --workspace @lumina/frontend --include-workspace-root
 COPY frontend ./frontend
-# NEXT_PUBLIC_* values are inlined into the client bundle at build time, so they
-# must be supplied as build args. .env.local is excluded by .dockerignore.
+# API destination for the server-side `/api/v1/*` proxy. `NEXT_PUBLIC_*` values
+# are inlined into the client bundle at build time; the API target is only read
+# by next.config.ts (server-side), so it can be the internal service hostname.
 ARG NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
+ARG API_PROXY_TARGET=http://localhost:4000/api/v1
 ARG NEXT_PUBLIC_DEMO_MODE=false
 ARG NEXT_PUBLIC_DATA_SOURCE=api
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    API_PROXY_TARGET=$API_PROXY_TARGET \
     NEXT_PUBLIC_DEMO_MODE=$NEXT_PUBLIC_DEMO_MODE \
     NEXT_PUBLIC_DATA_SOURCE=$NEXT_PUBLIC_DATA_SOURCE
 RUN npm run build --workspace @lumina/frontend

@@ -54,10 +54,11 @@ npm run db:migrate
 npm run db:seed
 ```
 
-`frontend/.env.local` sets `NEXT_PUBLIC_API_URL`. `NEXT_PUBLIC_DEMO_MODE`
-defaults to `true` (browser-store demo login, any password). Set it to `false`
-to sign in through `POST /auth/login` and restore sessions with the httpOnly
-refresh cookie.
+`frontend/.env.local` sets `NEXT_PUBLIC_API_URL`. The Next app proxies
+`/api/v1/*` to that URL server-side, so the browser and the refresh cookie stay
+on the same origin. `NEXT_PUBLIC_DEMO_MODE` defaults to `true` (browser-store
+demo login, any password). Set it to `false` to sign in through
+`POST /auth/login` and restore sessions with the httpOnly refresh cookie.
 
 Run both apps:
 
@@ -98,11 +99,14 @@ The overlay requires `POSTGRES_PASSWORD`, `JWT_SECRET`, `CORS_ORIGIN`,
 loudly when one is missing), sets `NODE_ENV=production`, and enables SMTP.
 
 > **TLS is required in production.** The refresh cookie is `Secure` when
-> `NODE_ENV=production`, so terminate TLS in front of `web` (and proxy `/api` to
-> `api` on the same site). Split-origin deployments are not supported: the
-> refresh cookie is `SameSite=Lax`. If a proxy you control is in front of the
-> API, set `TRUST_PROXY` to its IP/CIDR list; a hop count is rejected because
-> Fastify fails closed on hop-only trust. Leave it `false` otherwise.
+> `NODE_ENV=production`, so terminate TLS in front of `web`. The browser only
+> calls the web origin: `frontend/next.config.ts` proxies `/api/v1/*` to the
+> Fastify API, which keeps the refresh cookie first-party (`SameSite=Lax`).
+> Do not point the browser directly at a different API origin; cross-site
+> cookies are blocked by browsers and the session cannot refresh. If a proxy you
+> control is in front of the API, set `TRUST_PROXY` to its IP/CIDR list; a hop
+> count is rejected because Fastify fails closed on hop-only trust. Leave it
+> `false` otherwise.
 
 Create the first admin on an empty database (it refuses once an admin exists):
 
@@ -125,7 +129,7 @@ prints the token, the link, or a password.
 | `JWT_SECRET` | dev placeholder | yes | Access-token signing key, 32+ characters |
 | `CORS_ORIGIN` | `http://localhost:3000` | yes | Allowed browser origins (never `*`) |
 | `APP_URL` | `http://localhost:3000` | yes | Public web origin for invite links |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:4000/api/v1` | build arg | Browser-reachable API URL, inlined at build |
+| `API_PROXY_TARGET` | `http://api:4000/api/v1` | build arg | Server-side proxy target for `/api/v1/*`; the browser never calls it directly |
 | `RATE_LIMIT_MAX` / `AUTH_RATE_LIMIT_MAX` | `300` / `30` | no | Per-minute limits; production rejects values above `1000` |
 | `TRUST_PROXY` | `false` | no | Trust `X-Forwarded-For` from a known proxy |
 | `MAIL_*` | `MAIL_MAILER=log` | yes | SMTP host, port, credentials, encryption, from address |
@@ -230,10 +234,10 @@ migrations and the seed. It refuses to run when `NODE_ENV=production`.
 ## Notes
 
 - The frontend authenticates through `/auth/*` when `NEXT_PUBLIC_DEMO_MODE=false`
-  (access token in memory, refresh cookie httpOnly). School data still comes from
-  the browser-side store (`frontend/app/lib/school`); point it at
-  `NEXT_PUBLIC_API_URL` and replace the store adapter module by module as
-  endpoints come online.
+  (access token in memory, refresh cookie httpOnly). The Next app proxies
+  `/api/v1/*` to the backend so the cookie stays first-party. School data still
+  comes from the browser-side store (`frontend/app/lib/school`); replace the
+  store adapter module by module as endpoints come online.
 - `uploads/` is git-ignored. Attachment bytes go through
   `backend/src/lib/storage.ts`, which is env-driven: Supabase Storage is the
   primary backend for hosted deployments (Vercel now, the dedicated host
