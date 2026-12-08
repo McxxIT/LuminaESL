@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Icon from "./Icon";
+import AuthPrivacyLink from "./shared/AuthPrivacyLink";
 import { PasswordInput } from "./shared/PasswordInput";
 import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
@@ -59,5 +60,6 @@ export default function LoginScreen({ onLogin }: { onLogin: (account: Account) =
     </form>
     {!demoMode && <p className="auth-note">Invited? Open the link in your invitation email to set your password.</p>}
     <p className="auth-note">Demo accounts: admin@lumina.school · manager@lumina.school · manager2@lumina.school · teacher@lumina.school · student@lumina.school</p>
+    <AuthPrivacyLink />
   </section></main>;
 }

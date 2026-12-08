@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import Spinner from "./shared/Spinner";
+import AuthPrivacyLink from "./shared/AuthPrivacyLink";
 import LoginScreen from "./LoginScreen";
 import SetPasswordScreen from "./SetPasswordScreen";
 import ManagerWorkspace from "./manager/ManagerWorkspace";
@@ -289,6 +290,7 @@ export default function LuminaApp() {
   if (booting) return <main className="auth-shell"><section className="auth-card">
     <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
     <div className="auth-heading"><p className="eyebrow">WELCOME BACK</p><h1>Restoring your session</h1><p>Checking your Lumina account.</p></div>
+    <AuthPrivacyLink />
   </section></main>;
 
   if (!effectiveAccount) return <LoginScreen onLogin={login} />;
@@ -299,10 +301,12 @@ export default function LuminaApp() {
       <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
       <div className="auth-heading"><p className="eyebrow">CONNECTION LOST</p><h1>Could not load your school</h1><p>The Lumina API did not return your school data. Check that the backend is running, then try again.</p></div>
       <div className="auth-form"><button type="button" className="primary-button" onClick={() => { setSchoolStatus("loading"); setSchoolAttempt((attempt) => attempt + 1); }}>Try again</button><button type="button" className="cancel-button" onClick={logout} disabled={signingOut} aria-busy={signingOut || undefined}>{signingOut ? <><Spinner />Logging out…</> : "Log out"}</button></div>
+      <AuthPrivacyLink />
     </section></main>;
     return <main className="auth-shell"><section className="auth-card">
       <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
       <div className="auth-heading"><p className="eyebrow">LOADING</p><h1>Loading your school</h1><p>Fetching your courses, lessons, and team from the Lumina API.</p></div>
+      <AuthPrivacyLink />
     </section></main>;
   }
 

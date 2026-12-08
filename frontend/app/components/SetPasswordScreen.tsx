@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Icon from "./Icon";
+import AuthPrivacyLink from "./shared/AuthPrivacyLink";
 import { PasswordInput } from "./shared/PasswordInput";
 import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
@@ -74,5 +75,6 @@ export default function SetPasswordScreen({ token, onDone }: { token: string; on
         <p className="auth-note"><button type="button" className="text-button" onClick={onDone}>Back to sign in</button></p>
       </>
     )}
+    <AuthPrivacyLink />
   </section></main>;
 }
