@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import { PasswordInput } from "../shared/PasswordInput";
 import ProfileAvatar from "../shared/ProfileAvatar";
-import GoogleCalendarCard from "./GoogleCalendarCard";
+import GoogleCalendarCard from "../shared/GoogleCalendarCard";
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import type { Account, TeacherProfile, TeacherStudent } from "../../lib/types";
 

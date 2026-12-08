@@ -5,12 +5,18 @@ import Icon from "../Icon";
 import { ApiError, API_BASE_URL, request } from "../../lib/api/client";
 import { isApiDataMode } from "../../lib/auth/mode";
 
-/** Mirrors `GET /auth/google/status`; the refresh token itself never leaves the server. */
+/**
+ * Mirrors `GET /auth/google/status`; the refresh token itself never leaves the
+ * server. An admin manages the single school account (`scope: "school"`); a
+ * teacher manages a personal fallback unless the school account is live.
+ */
 type GoogleCalendarStatus = {
   configured: boolean;
+  scope: "school" | "teacher";
   connected: boolean;
   accountEmail: string | null;
   connectedAt: string | null;
+  schoolManaged: boolean;
 };
 
 type GoogleCalendarCardProps = {
@@ -18,9 +24,10 @@ type GoogleCalendarCardProps = {
 };
 
 /**
- * Teacher-facing Google Calendar connection card. Connecting navigates the
- * whole page to the API's OAuth start route (the refresh cookie is sent for
- * `/api/v1/auth`), and the callback returns here with `?google=connected`.
+ * Google Calendar connection card shared by teacher settings and admin
+ * settings. Connecting navigates the whole page to the API's OAuth start route
+ * (the refresh cookie is sent for `/api/v1/auth`), and the callback returns
+ * here with `?google=connected`.
  */
 export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps) {
   const apiMode = isApiDataMode();
@@ -45,7 +52,7 @@ export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps
         setError(
           cause instanceof ApiError
             ? cause.message
-            : "Could not check your Google Calendar connection.",
+            : "Could not check the Google Calendar connection.",
         );
       })
       .finally(() => {
@@ -74,11 +81,23 @@ export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps
         method: "POST",
       });
       setStatus((current) =>
-        current
-          ? { ...current, connected: false, accountEmail: null, connectedAt: null }
-          : { configured: true, connected: false, accountEmail: null, connectedAt: null },
+        current && {
+          ...current,
+          connected: false,
+          accountEmail: null,
+          connectedAt: null,
+          // Disconnecting the school account switches every teacher back to
+          // their personal link, so the managed note no longer applies.
+          schoolManaged: current.scope === "school" ? false : current.schoolManaged,
+        },
       );
-      onNotice?.("Google Calendar disconnected. Lessons now use your personal meeting link.");
+      const message =
+        status?.scope === "school"
+          ? "School Google account disconnected. Lessons now fall back to each teacher's personal meeting link."
+          : status?.schoolManaged
+            ? "Fallback Google connection removed. The school account still creates every Meet link."
+            : "Google Calendar disconnected. Lessons now use your personal meeting link.";
+      onNotice?.(message);
     } catch (cause) {
       setError(
         cause instanceof ApiError
@@ -90,6 +109,8 @@ export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps
     }
   }
 
+  const schoolScope = status?.scope === "school";
+
   let body;
   if (!apiMode) {
     body = (
@@ -98,7 +119,7 @@ export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps
       </p>
     );
   } else if (loading) {
-    body = <p className="student-form-note">Checking your Google Calendar connection…</p>;
+    body = <p className="student-form-note">Checking the Google Calendar connection…</p>;
   } else if (error && !status) {
     body = (
       <div className="student-settings-note">
@@ -109,9 +130,33 @@ export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps
   } else if (status && !status.configured) {
     body = (
       <p className="student-form-note">
-        Google Meet links are not enabled on this server yet. Lessons use your personal meeting
+        Google Meet links are not enabled on this server yet. Lessons use the personal meeting
         link.
       </p>
+    );
+  } else if (!schoolScope && status?.schoolManaged) {
+    // Teacher view when the school account is live: no personal connection is
+    // needed, and the school token takes precedence anyway. A leftover personal
+    // token is only a fallback, so offer to remove it without hiding the state.
+    body = (
+      <div className="student-settings-list">
+        <div className="student-settings-note">
+          <Icon name="check" size={16} />
+          <span>
+            Your school manages Google Meet links for every lesson. You do not need to connect a
+            Google account.
+          </span>
+        </div>
+        {status.connected && (
+          <div className="student-form-actions">
+            <button type="button" className="secondary-button" onClick={disconnect} disabled={busy}>
+              <Icon name="x" size={15} />{" "}
+              {busy ? "Removing…" : "Remove my fallback connection"}
+            </button>
+          </div>
+        )}
+        {error && <p className="student-form-note">{error}</p>}
+      </div>
     );
   } else if (status?.connected) {
     body = (
@@ -119,7 +164,11 @@ export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps
         <div className="student-settings-note">
           <Icon name="check" size={16} />
           <span>
-            Connected as <strong>{status.accountEmail ?? "your Google account"}</strong>
+            {schoolScope ? "School account" : "Connected as"}{" "}
+            <strong>
+              {status.accountEmail ??
+                (schoolScope ? "the school Google account" : "your Google account")}
+            </strong>
             {status.connectedAt
               ? ` since ${new Date(status.connectedAt).toLocaleDateString()}`
               : ""}
@@ -128,9 +177,32 @@ export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps
         </div>
         <div className="student-form-actions">
           <button type="button" className="secondary-button" onClick={disconnect} disabled={busy}>
-            <Icon name="x" size={15} /> {busy ? "Disconnecting…" : "Disconnect"}
+            <Icon name="x" size={15} />{" "}
+            {busy ? "Disconnecting…" : schoolScope ? "Disconnect school account" : "Disconnect"}
           </button>
         </div>
+        {error && <p className="student-form-note">{error}</p>}
+      </div>
+    );
+  } else if (schoolScope) {
+    body = (
+      <div className="student-settings-list">
+        <div className="student-settings-note">
+          <Icon name="video" size={16} />
+          <span>
+            Connect the school Gmail account once. Every lesson then gets its own Google Meet link
+            from that account, and teachers do not need to connect Google.
+          </span>
+        </div>
+        <div className="student-form-actions">
+          <button type="button" className="primary-button" onClick={connect}>
+            <Icon name="calendar" size={15} /> Connect school Google account
+          </button>
+        </div>
+        <p className="student-form-note">
+          Sign in with the central school account that should own the calendar events. You can
+          disconnect it at any time.
+        </p>
         {error && <p className="student-form-note">{error}</p>}
       </div>
     );
@@ -162,8 +234,12 @@ export default function GoogleCalendarCard({ onNotice }: GoogleCalendarCardProps
     <section className="panel student-panel student-settings-card">
       <div className="panel-header">
         <div>
-          <h2>Google Calendar</h2>
-          <p>Automatic per-lesson Google Meet links</p>
+          <h2>{schoolScope ? "School Google account" : "Google Calendar"}</h2>
+          <p>
+            {schoolScope
+              ? "One school account creates every Meet link"
+              : "Automatic per-lesson Google Meet links"}
+          </p>
         </div>
         {status?.connected && <span className="metric-icon green"><Icon name="check" /></span>}
       </div>

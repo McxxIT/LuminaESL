@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
+import GoogleCalendarCard from "../shared/GoogleCalendarCard";
 import Spinner from "../shared/Spinner";
 import { useSchool } from "../../lib/hooks/useSchool";
 import { recentActivity, type ActivityEntry, type SchoolData, type SchoolUser } from "../../lib/school";
@@ -279,6 +280,7 @@ export default function AdminSettings({ user, onNotice }: { user: SchoolUser; on
 
     {/* Remount the form when saved settings change so it shows the stored values. */}
     {tab === "rules" && <RulesForm key={JSON.stringify(view.settings)} user={user} settings={view.settings} onNotice={onNotice} />}
+    {tab === "rules" && <GoogleCalendarCard onNotice={onNotice} />}
     {isApiDataMode() && tab === "import" && <ImportPanel onNotice={onNotice} />}
 
     {tab === "activity" && <section className="panel student-panel">

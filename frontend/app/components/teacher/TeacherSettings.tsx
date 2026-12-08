@@ -4,7 +4,7 @@ import { useState } from "react";
 import Icon from "../Icon";
 import PasswordChangeCard from "../shared/PasswordChangeCard";
 import Toggle from "../student/Toggle";
-import GoogleCalendarCard from "./GoogleCalendarCard";
+import GoogleCalendarCard from "../shared/GoogleCalendarCard";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { downloadTextFile } from "../../lib/student";
 import type { TeacherProfile, TeacherSettings } from "../../lib/types";
