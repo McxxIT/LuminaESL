@@ -124,12 +124,13 @@ export const envSchema = z
     ),
     /**
      * Where lesson video rooms come from. `static` uses the teacher's personal
-     * `meeting_url`; `daily` creates a per-lesson Daily.co room with the API key.
-     * Unset behaves like `static`.
+     * `meeting_url`; `daily` creates a per-lesson Daily.co room with the API key;
+     * `google` creates a Google Calendar event with a Meet link, using the
+     * teacher's stored Google refresh token. Unset behaves like `static`.
      */
     MEETING_PROVIDER: z.preprocess(
       emptyToUndefined,
-      z.enum(["static", "daily"]).optional(),
+      z.enum(["static", "daily", "google"]).optional(),
     ),
     /** Daily.co REST API key. Server-only: never expose it to the browser. */
     DAILY_API_KEY: optionalString,
@@ -143,6 +144,27 @@ export const envSchema = z
       emptyToUndefined,
       z.coerce.number().int().min(0).max(120).optional(),
     ),
+    /**
+     * Google Cloud OAuth client used by the per-teacher "Connect Google
+     * Calendar" flow. All three are required when MEETING_PROVIDER=google.
+     * Server-only secrets: never expose them through NEXT_PUBLIC_*.
+     */
+    GOOGLE_CLIENT_ID: optionalString,
+    GOOGLE_CLIENT_SECRET: optionalString,
+    /** Must match the authorized redirect URI in the Google Cloud console. */
+    GOOGLE_REDIRECT_URI: optionalString,
+    /**
+     * IANA timezone for Calendar events, e.g. `Asia/Singapore`. Times in the
+     * database are naive local clock times, so this keeps events from shifting
+     * when the server runs in UTC. Unset: the server's timezone.
+     */
+    GOOGLE_CALENDAR_TIMEZONE: optionalString,
+    /**
+     * Optional 32-byte base64 key used to encrypt stored Google refresh
+     * tokens (AES-256-GCM). Unset: a key derived from JWT_SECRET, which means
+     * rotating JWT_SECRET disconnects every Google Calendar integration.
+     */
+    GOOGLE_TOKEN_ENCRYPTION_KEY: optionalString,
   })
   .superRefine((env, ctx) => {
     const trustProxy = env.TRUST_PROXY?.trim();
@@ -161,6 +183,39 @@ export const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ["DAILY_API_KEY"],
         message: "DAILY_API_KEY is required when MEETING_PROVIDER=daily",
+      });
+    }
+  })
+  .superRefine((env, ctx) => {
+    if (env.MEETING_PROVIDER !== "google") return;
+    const missing: Array<"GOOGLE_CLIENT_ID" | "GOOGLE_CLIENT_SECRET" | "GOOGLE_REDIRECT_URI"> = [];
+    if (!env.GOOGLE_CLIENT_ID) missing.push("GOOGLE_CLIENT_ID");
+    if (!env.GOOGLE_CLIENT_SECRET) missing.push("GOOGLE_CLIENT_SECRET");
+    if (!env.GOOGLE_REDIRECT_URI) missing.push("GOOGLE_REDIRECT_URI");
+    for (const key of missing) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: `${key} is required when MEETING_PROVIDER=google`,
+      });
+    }
+    if (env.GOOGLE_REDIRECT_URI && !isHttpOrigin(env.GOOGLE_REDIRECT_URI)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["GOOGLE_REDIRECT_URI"],
+        message: "GOOGLE_REDIRECT_URI must be an absolute http(s) URL",
+      });
+    }
+  })
+  .superRefine((env, ctx) => {
+    const key = env.GOOGLE_TOKEN_ENCRYPTION_KEY;
+    if (!key) return;
+    if (Buffer.from(key, "base64").length !== 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["GOOGLE_TOKEN_ENCRYPTION_KEY"],
+        message:
+          "GOOGLE_TOKEN_ENCRYPTION_KEY must be 32 bytes encoded as base64 (e.g. `openssl rand -base64 32`)",
       });
     }
   })

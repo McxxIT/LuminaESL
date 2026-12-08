@@ -69,6 +69,38 @@ export default function LuminaApp() {
   }, []);
 
   useEffect(() => {
+    if (isDemoMode()) return;
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("google");
+    if (!result) return;
+
+    // Strip the one-shot flag so a refresh does not replay the toast.
+    params.delete("google");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+    );
+
+    const message =
+      result === "connected"
+        ? "Google Calendar connected. Every new lesson gets its own Google Meet link."
+        : result === "denied"
+          ? "Google Calendar connection was cancelled."
+          : "Google Calendar could not be connected. Please try again.";
+
+    // Deferred so the effect body itself never calls setState (cascading-render rule).
+    const initial = window.setTimeout(() => {
+      setNotice(message);
+      if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+      noticeTimer.current = window.setTimeout(() => setNotice(""), 6000);
+    }, 0);
+
+    return () => window.clearTimeout(initial);
+  }, []);
+
+  useEffect(() => {
     if (isDemoMode()) {
       const stored = window.localStorage.getItem("lumina-account");
       const restore = window.setTimeout(() => {

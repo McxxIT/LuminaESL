@@ -184,6 +184,14 @@ export const teacherProfiles = pgTable("teacher_profiles", {
   weeklyGoalHours: integer("weekly_goal_hours").default(0).notNull(),
   /** Personal room (Zoom/Meet/Jitsi) used when no provider-generated room is available. */
   meetingUrl: text("meeting_url"),
+  /**
+   * OAuth refresh token for the teacher's Google Calendar (AES-256-GCM
+   * ciphertext, never the raw token). Null when the teacher has not connected.
+   */
+  googleRefreshToken: text("google_refresh_token"),
+  /** Google account the calendar is connected to, shown in the settings card. */
+  googleAccountEmail: text("google_account_email"),
+  googleConnectedAt: timestamp("google_connected_at", { withTimezone: true }),
 });
 
 export const studentProfiles = pgTable("student_profiles", {

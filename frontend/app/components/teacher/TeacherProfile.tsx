@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import { PasswordInput } from "../shared/PasswordInput";
 import ProfileAvatar from "../shared/ProfileAvatar";
+import GoogleCalendarCard from "./GoogleCalendarCard";
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import type { Account, TeacherProfile, TeacherStudent } from "../../lib/types";
 
@@ -145,6 +146,8 @@ export default function TeacherProfilePage({ account, profile, students, onSaveP
           </div>
           <div className="student-form-actions"><button type="button" className="text-button" onClick={() => onNavigate("Booking slots")}>Open booking slots <Icon name="arrow" size={14} /></button><button type="button" className="primary-button" disabled={!changed} onClick={() => saveProfile()}>Save teaching focus</button></div>
         </section>
+
+        <GoogleCalendarCard onNotice={onNotice} />
 
         <section className="panel student-panel">
           <div className="panel-header"><div><h2>Password & security</h2><p>Use a strong password you do not reuse elsewhere</p></div><span className="metric-icon green"><Icon name="shield" /></span></div>

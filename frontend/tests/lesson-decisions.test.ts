@@ -21,8 +21,12 @@ const PRIYA = "manager-priya";
 const SENTINEL_COMMENT = "SENTINEL-COMMENT-never-for-students";
 
 const CUTOFF = Date.parse(STUDENT_VISIBLE_NOTE_SINCE);
-/** After the note cutoff, so a decision made "now" keeps its note. */
-const AFTER_CUTOFF = new Date(CUTOFF + 2 * 86_400_000);
+/**
+ * After the note cutoff, so a decision made "now" keeps its note. Anchored to
+ * the later of the cutoff and the real clock: a fixed date would drift into the
+ * past and every booking in this file would be rejected as a past slot.
+ */
+const AFTER_CUTOFF = new Date(Math.max(CUTOFF, Date.now()) + 2 * 86_400_000);
 
 function file(studentId = STUDENT, days = 3, time = "10:00") {
   const lesson = bookAs(studentId, TEACHER, dayFrom(AFTER_CUTOFF, days), time);

@@ -17,7 +17,7 @@ import {
 import { logActivity } from "../lib/activity.js";
 import { getCreditBalance, isLessonCharged, lockStudentCredits } from "../lib/credits.js";
 import { resolveLessonDefaults } from "../lib/lesson-defaults.js";
-import { attachMeetingRoom, meetingConfigFromEnv } from "../lib/meeting-rooms.js";
+import { attachMeetingRoom, detachMeetingRoom, meetingConfigFromEnv } from "../lib/meeting-rooms.js";
 import {
   ACTIVE_LESSON_CONFLICT_MESSAGE,
   badRequest,
@@ -554,7 +554,7 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
       }
 
       // Lazily attach a link to lessons created before meeting rooms existed, and
-      // regenerate a Daily room after a reschedule invalidated its expiry window.
+      // regenerate a Daily room / move a Google Calendar event after a reschedule.
       const moved =
         updated.date !== existing.date || updated.time !== existing.time;
       const upcoming =
@@ -563,7 +563,9 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
         updated.status !== "cancelled" &&
         upcoming &&
         (!updated.meetingUrl ||
-          (moved && updated.meetingProvider === "daily"));
+          (moved &&
+            (updated.meetingProvider === "daily" ||
+              updated.meetingProvider === "google")));
       if (needsRoom) {
         const meeting = await attachMeetingRoom(app.db, {
           lesson: updated,
@@ -583,6 +585,22 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
             externalRoomId: meeting.externalRoomId,
           };
         }
+      }
+
+      // Cancel means the Meet event should disappear from both calendars. A
+      // provider failure is logged, never surfaced: the cancellation already
+      // committed and must not be undone by a video-provider outage.
+      if (existing.status !== "cancelled" && updated.status === "cancelled") {
+        await detachMeetingRoom(app.db, {
+          lesson: updated,
+          config: meetingConfigFromEnv(app.config),
+          onError: (error) =>
+            app.log.warn(
+              { err: error, lessonId: updated.id },
+              "Could not remove the meeting room for the cancelled lesson",
+            ),
+        });
+        updated = { ...updated, externalRoomId: null };
       }
 
       return updated;

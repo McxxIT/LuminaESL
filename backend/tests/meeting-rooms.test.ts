@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { envSchema } from "../src/config/env";
-import { lessons, teacherProfiles } from "../src/db/schema";
+import { lessons, teacherProfiles, users } from "../src/db/schema";
 import type { DbOrTx } from "../src/lib/db-handle";
 import {
   attachMeetingRoom,
@@ -10,6 +10,11 @@ import {
   resolveMeetingRoom,
   type MeetingRoomConfig,
 } from "../src/lib/meeting-rooms";
+import {
+  encryptToken,
+  type createGoogleMeetEvent,
+  type updateGoogleMeetEvent,
+} from "../src/lib/google-calendar";
 import { slotStartDate } from "../src/lib/time";
 
 const lesson = {
@@ -25,6 +30,7 @@ const dailyConfig: MeetingRoomConfig = {
   dailyApiKey: "daily-test-key",
   expiryGraceMinutes: 15,
   openEarlyMinutes: 5,
+  google: null,
 };
 
 const staticConfig: MeetingRoomConfig = {
@@ -32,6 +38,21 @@ const staticConfig: MeetingRoomConfig = {
   dailyApiKey: null,
   expiryGraceMinutes: 15,
   openEarlyMinutes: 5,
+  google: null,
+};
+
+const googleConfig: MeetingRoomConfig = {
+  provider: "google",
+  dailyApiKey: null,
+  expiryGraceMinutes: 15,
+  openEarlyMinutes: 5,
+  google: {
+    clientId: "client-id.apps.googleusercontent.com",
+    clientSecret: "client-secret",
+    redirectUri: "http://localhost:4000/api/v1/auth/google/callback",
+    timezone: "Asia/Singapore",
+    tokenKey: Buffer.alloc(32, 1),
+  },
 };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -132,6 +153,75 @@ describe("meeting provider selection", () => {
       expect(room, teacherMeetingUrl).toBeNull();
     }
   });
+
+  it("creates a Google Meet event for a connected teacher", async () => {
+    const createGoogleEvent = vi.fn(async (_input: unknown) => ({
+      eventId: "event-1",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+    }));
+
+    const room = await resolveMeetingRoom({
+      lesson: { ...lesson, title: "Business English" },
+      config: googleConfig,
+      teacherMeetingUrl: "https://meet.example.com/teacher",
+      googleRefreshToken: "refresh-token",
+      teacherEmail: "teacher@example.com",
+      studentEmail: "student@example.com",
+      createGoogleEvent: createGoogleEvent as unknown as typeof createGoogleMeetEvent,
+    });
+
+    expect(room).toEqual({
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      provider: "google",
+      externalRoomId: "event-1",
+    });
+    expect(createGoogleEvent).toHaveBeenCalledTimes(1);
+    expect(createGoogleEvent.mock.calls[0]?.[0]).toMatchObject({
+      refreshToken: "refresh-token",
+      teacherEmail: "teacher@example.com",
+      studentEmail: "student@example.com",
+    });
+  });
+
+  it("falls back to the teacher's room when Google fails", async () => {
+    const onError = vi.fn();
+    const room = await resolveMeetingRoom({
+      lesson,
+      config: googleConfig,
+      teacherMeetingUrl: "https://meet.example.com/teacher",
+      googleRefreshToken: "refresh-token",
+      teacherEmail: "teacher@example.com",
+      createGoogleEvent: vi.fn(async () => {
+        throw new Error("Google is down");
+      }) as unknown as typeof createGoogleMeetEvent,
+      onError,
+    });
+
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(room).toEqual({
+      meetingUrl: "https://meet.example.com/teacher",
+      provider: "static",
+      externalRoomId: null,
+    });
+  });
+
+  it("uses the static room when the teacher has not connected Google", async () => {
+    const createGoogleEvent = vi.fn();
+    const onError = vi.fn();
+    const room = await resolveMeetingRoom({
+      lesson,
+      config: googleConfig,
+      teacherMeetingUrl: "https://meet.example.com/teacher",
+      googleRefreshToken: null,
+      teacherEmail: "teacher@example.com",
+      createGoogleEvent: createGoogleEvent as unknown as typeof createGoogleMeetEvent,
+      onError,
+    });
+
+    expect(createGoogleEvent).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(room?.provider).toBe("static");
+  });
 });
 
 describe("dailyRoomWindow", () => {
@@ -164,6 +254,7 @@ describe("meetingConfigFromEnv", () => {
       dailyApiKey: null,
       expiryGraceMinutes: 15,
       openEarlyMinutes: 5,
+      google: null,
     });
   });
 
@@ -180,7 +271,28 @@ describe("meetingConfigFromEnv", () => {
       dailyApiKey: "key",
       expiryGraceMinutes: 30,
       openEarlyMinutes: 10,
+      google: null,
     });
+  });
+
+  it("builds the Google config from the OAuth values", () => {
+    const config = meetingConfigFromEnv({
+      MEETING_PROVIDER: "google",
+      GOOGLE_CLIENT_ID: "id.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "secret",
+      GOOGLE_REDIRECT_URI: "http://localhost:4000/api/v1/auth/google/callback",
+      GOOGLE_CALENDAR_TIMEZONE: "Asia/Singapore",
+      JWT_SECRET: "test-secret-that-is-long-enough-to-pass",
+    });
+
+    expect(config.provider).toBe("google");
+    expect(config.google).toMatchObject({
+      clientId: "id.apps.googleusercontent.com",
+      clientSecret: "secret",
+      redirectUri: "http://localhost:4000/api/v1/auth/google/callback",
+      timezone: "Asia/Singapore",
+    });
+    expect(config.google?.tokenKey).toHaveLength(32);
   });
 
   it("rejects daily without an API key in the env schema", () => {
@@ -197,22 +309,73 @@ describe("meetingConfigFromEnv", () => {
       envSchema.safeParse({ ...base, MEETING_PROVIDER: "daily", DAILY_API_KEY: "key" }).success,
     ).toBe(true);
   });
+
+  it("rejects google without the OAuth client values in the env schema", () => {
+    const base = {
+      DATABASE_URL: "postgres://x@localhost/x",
+      JWT_SECRET: "test-secret-that-is-long-enough-to-pass",
+    };
+    const missing = envSchema.safeParse({ ...base, MEETING_PROVIDER: "google" });
+    expect(missing.success).toBe(false);
+    if (!missing.success) {
+      const paths = missing.error.issues.map((issue) => issue.path.join("."));
+      expect(paths).toContain("GOOGLE_CLIENT_ID");
+      expect(paths).toContain("GOOGLE_CLIENT_SECRET");
+      expect(paths).toContain("GOOGLE_REDIRECT_URI");
+    }
+
+    expect(
+      envSchema.safeParse({
+        ...base,
+        MEETING_PROVIDER: "google",
+        GOOGLE_CLIENT_ID: "id",
+        GOOGLE_CLIENT_SECRET: "secret",
+        GOOGLE_REDIRECT_URI: "http://localhost:4000/api/v1/auth/google/callback",
+      }).success,
+    ).toBe(true);
+  });
 });
 
 type FakeDbOptions = {
   existingUrl?: string | null;
+  existingProvider?: string | null;
+  existingExternalId?: string | null;
   teacherUrl?: string | null;
+  teacherGoogleToken?: string | null;
+  teacherEmail?: string | null;
+  studentEmail?: string | null;
 };
 
-function fakeDb({ existingUrl = null, teacherUrl = null }: FakeDbOptions = {}) {
+function fakeDb({
+  existingUrl = null,
+  existingProvider = null,
+  existingExternalId = null,
+  teacherUrl = null,
+  teacherGoogleToken = null,
+  teacherEmail = null,
+  studentEmail = null,
+}: FakeDbOptions = {}) {
   const updates: Record<string, unknown>[] = [];
   const db = {
     select: () => ({
       from: (table: unknown) => ({
         where: () => ({
           limit: async () => {
-            if (table === lessons) return [{ meetingUrl: existingUrl }];
-            if (table === teacherProfiles) return [{ meetingUrl: teacherUrl }];
+            if (table === lessons) {
+              return [
+                {
+                  meetingUrl: existingUrl,
+                  meetingProvider: existingProvider,
+                  externalRoomId: existingExternalId,
+                },
+              ];
+            }
+            if (table === teacherProfiles) {
+              return [{ meetingUrl: teacherUrl, googleRefreshToken: teacherGoogleToken }];
+            }
+            if (table === users) {
+              return [{ email: teacherEmail ?? studentEmail }];
+            }
             return [];
           },
         }),
@@ -284,6 +447,66 @@ describe("attachMeetingRoom", () => {
     const room = await attachMeetingRoom(db, { lesson, config: staticConfig });
 
     expect(room).toBeNull();
+    expect(updates).toHaveLength(0);
+  });
+
+  it("persists a Google Meet event for a connected teacher", async () => {
+    const key = Buffer.alloc(32, 3);
+    const config: MeetingRoomConfig = {
+      ...googleConfig,
+      google: { ...googleConfig.google!, tokenKey: key },
+    };
+    const { db, updates } = fakeDb({
+      teacherGoogleToken: encryptToken("refresh-token", key),
+      teacherEmail: "teacher@example.com",
+    });
+    const createGoogleEvent = vi.fn(async () => ({
+      eventId: "event-1",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+    }));
+
+    const room = await attachMeetingRoom(db, {
+      lesson: { ...lesson, studentId: "33333333-3333-3333-3333-333333333333" },
+      config,
+      createGoogleEvent: createGoogleEvent as unknown as typeof createGoogleMeetEvent,
+    });
+
+    expect(room?.provider).toBe("google");
+    expect(createGoogleEvent).toHaveBeenCalledTimes(1);
+    expect(updates[0]).toMatchObject({
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      meetingProvider: "google",
+      externalRoomId: "event-1",
+    });
+  });
+
+  it("moves the existing Google event instead of creating a duplicate", async () => {
+    const key = Buffer.alloc(32, 4);
+    const config: MeetingRoomConfig = {
+      ...googleConfig,
+      google: { ...googleConfig.google!, tokenKey: key },
+    };
+    const { db, updates } = fakeDb({
+      existingUrl: "https://meet.google.com/abc-defg-hij",
+      existingProvider: "google",
+      existingExternalId: "event-1",
+      teacherGoogleToken: encryptToken("refresh-token", key),
+      teacherEmail: "teacher@example.com",
+    });
+    const createGoogleEvent = vi.fn();
+    const updateGoogleEvent = vi.fn(async () => undefined);
+
+    const room = await attachMeetingRoom(db, {
+      lesson,
+      config,
+      replace: true,
+      createGoogleEvent: createGoogleEvent as unknown as typeof createGoogleMeetEvent,
+      updateGoogleEvent: updateGoogleEvent as unknown as typeof updateGoogleMeetEvent,
+    });
+
+    expect(createGoogleEvent).not.toHaveBeenCalled();
+    expect(updateGoogleEvent).toHaveBeenCalledTimes(1);
+    expect(room?.externalRoomId).toBe("event-1");
     expect(updates).toHaveLength(0);
   });
 });

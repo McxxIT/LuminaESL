@@ -19,6 +19,15 @@ x-api-env: &api-env
   # No reverse proxy in this topology, so X-Forwarded-For must not be trusted.
   TRUST_PROXY: "false"
   MAIL_MAILER: log
+  # Lesson video rooms. static/daily/google; Google values are optional unless
+  # MEETING_PROVIDER=google (the API then refuses to boot without them).
+  MEETING_PROVIDER: ${MEETING_PROVIDER:-static}
+  DAILY_API_KEY: ${DAILY_API_KEY:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+  GOOGLE_CALENDAR_TIMEZONE: ${GOOGLE_CALENDAR_TIMEZONE:-}
+  GOOGLE_TOKEN_ENCRYPTION_KEY: ${GOOGLE_TOKEN_ENCRYPTION_KEY:-}
 
 services:
   db:

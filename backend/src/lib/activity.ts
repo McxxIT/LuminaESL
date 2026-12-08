@@ -54,6 +54,8 @@ export type ActivityAction =
   | "teacher.updated"
   | "user.created"
   | "user.email_changed"
+  | "user.google_calendar_connected"
+  | "user.google_calendar_disconnected"
   | "user.invite_accepted"
   | "user.invite_resent"
   | "user.password_changed"

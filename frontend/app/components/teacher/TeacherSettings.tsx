@@ -4,6 +4,7 @@ import { useState } from "react";
 import Icon from "../Icon";
 import PasswordChangeCard from "../shared/PasswordChangeCard";
 import Toggle from "../student/Toggle";
+import GoogleCalendarCard from "./GoogleCalendarCard";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { downloadTextFile } from "../../lib/student";
 import type { TeacherProfile, TeacherSettings } from "../../lib/types";
@@ -71,6 +72,8 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
           </div>
           <div className="student-settings-note"><Icon name="globe" size={16} /><span>Current timezone: <strong>{profile.timezone}</strong></span><button type="button" className="text-button" onClick={() => onNavigate("Profile")}>Change</button></div>
         </section>
+
+        <GoogleCalendarCard onNotice={onNotice} />
 
         <section className="panel student-panel student-settings-card">
           <div className="panel-header"><div><h2>Booking rules</h2><p>Slots are closed by default, opening is instant, and closures need manager review</p></div><button type="button" className="text-button" onClick={() => onNavigate("Booking slots")}>Manage <Icon name="arrow" size={14} /></button></div>

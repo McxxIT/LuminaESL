@@ -17,11 +17,20 @@ import {
 import { logActivity } from "../lib/activity.js";
 import { avatarUrl } from "../lib/avatars.js";
 import { AppError, forbidden, unauthorized } from "../lib/errors.js";
+import {
+  encryptToken,
+  exchangeGoogleCode,
+  googleAuthUrl,
+  googleCalendarConfigFromEnv,
+  signGoogleState,
+  verifyGoogleState,
+} from "../lib/google-calendar.js";
 import type { ObjectStorage } from "../lib/storage.js";
 import {
   consumeInvite,
   findInviteUserId,
   lockUserForInvite,
+  appBaseUrl,
 } from "../lib/invites.js";
 import {
   changePasswordSchema,
@@ -56,6 +65,13 @@ const setPasswordSchema = z
     password: passwordSchema,
   })
   .strict();
+
+/** Google OAuth callback query: `code` on success, `error` when consent was denied. */
+const googleCallbackSchema = z.object({
+  code: z.string().min(1).optional(),
+  state: z.string().min(1).optional(),
+  error: z.string().optional(),
+});
 
 const loginSchema = z.object({
   email: z
@@ -135,6 +151,52 @@ function invalidInviteToken(): AppError {
     "INVALID_OR_EXPIRED_TOKEN",
     "This invitation link is invalid or has expired",
   );
+}
+
+/**
+ * The signed-in user behind the refresh cookie, without rotating it. The Google
+ * connect flow is a top-level browser navigation, so it cannot carry the
+ * in-memory access token; the refresh cookie (path `/api/v1/auth`, which
+ * includes these routes) is the only credential the browser sends. Rotating it
+ * here would sign every other open tab out.
+ */
+async function userFromRefreshCookie(
+  app: FastifyInstance,
+  request: FastifyRequest,
+): Promise<User> {
+  const rawToken = request.cookies[REFRESH_COOKIE];
+  if (!rawToken) throw unauthorized("Missing session");
+
+  const [stored] = await app.db
+    .select()
+    .from(refreshTokens)
+    .where(eq(refreshTokens.tokenHash, hashToken(rawToken)))
+    .limit(1);
+  if (
+    !stored ||
+    stored.revokedAt ||
+    stored.expiresAt.getTime() <= Date.now()
+  ) {
+    throw unauthorized("Session is invalid or expired");
+  }
+
+  const [user] = await app.db
+    .select()
+    .from(users)
+    .where(eq(users.id, stored.userId))
+    .limit(1);
+  if (!user || user.status !== "active") {
+    throw unauthorized("This account is not active");
+  }
+  return user;
+}
+
+/** Same-origin page to land on after the Google consent round trip. */
+function googleResultUrl(
+  app: FastifyInstance,
+  result: "connected" | "denied" | "error",
+): string {
+  return `${appBaseUrl(app.config)}/?google=${result}`;
 }
 
 async function issueSession(
@@ -411,6 +473,135 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get(
+    "/google/connect",
+    async (request, reply) => {
+      const config = googleCalendarConfigFromEnv(app.config);
+      if (!config) {
+        throw new AppError(
+          503,
+          "GOOGLE_NOT_CONFIGURED",
+          "Google Calendar is not configured on this server",
+        );
+      }
+
+      const user = await userFromRefreshCookie(app, request);
+      if (user.role !== "teacher") {
+        throw forbidden("Only teachers can connect Google Calendar");
+      }
+
+      const state = signGoogleState(user.id, app.config.JWT_SECRET);
+      return reply.redirect(googleAuthUrl(config, state));
+    },
+  );
+
+  app.get(
+    "/google/callback",
+    async (request, reply) => {
+      const query = googleCallbackSchema.parse(request.query);
+      const config = googleCalendarConfigFromEnv(app.config);
+      if (!config) return reply.redirect(googleResultUrl(app, "error"));
+      if (query.error) return reply.redirect(googleResultUrl(app, "denied"));
+
+      const userId = verifyGoogleState(query.state, app.config.JWT_SECRET);
+      if (!userId || !query.code) {
+        return reply.redirect(googleResultUrl(app, "error"));
+      }
+
+      try {
+        const [user] = await app.db
+          .select()
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        if (!user || user.status !== "active" || user.role !== "teacher") {
+          return reply.redirect(googleResultUrl(app, "error"));
+        }
+
+        const { refreshToken, accountEmail } = await exchangeGoogleCode(
+          config,
+          query.code,
+        );
+        await app.db
+          .update(teacherProfiles)
+          .set({
+            googleRefreshToken: encryptToken(refreshToken, config.tokenKey),
+            googleAccountEmail: accountEmail,
+            googleConnectedAt: new Date(),
+          })
+          .where(eq(teacherProfiles.userId, userId));
+
+        await logActivity(app.db, {
+          actorId: userId,
+          action: "user.google_calendar_connected",
+          targetType: "user",
+          targetId: userId,
+          summary: accountEmail ?? "Google Calendar connected",
+        });
+        return reply.redirect(googleResultUrl(app, "connected"));
+      } catch (error) {
+        request.log.warn({ err: error }, "Google Calendar connect failed");
+        return reply.redirect(googleResultUrl(app, "error"));
+      }
+    },
+  );
+
+  app.get(
+    "/google/status",
+    { preHandler: app.authenticate },
+    async (request) => {
+      if (request.user.role !== "teacher") {
+        throw forbidden("Only teachers can connect Google Calendar");
+      }
+
+      const [profile] = await app.db
+        .select({
+          googleRefreshToken: teacherProfiles.googleRefreshToken,
+          googleAccountEmail: teacherProfiles.googleAccountEmail,
+          googleConnectedAt: teacherProfiles.googleConnectedAt,
+        })
+        .from(teacherProfiles)
+        .where(eq(teacherProfiles.userId, request.user.sub))
+        .limit(1);
+
+      return {
+        configured: Boolean(googleCalendarConfigFromEnv(app.config)),
+        connected: Boolean(profile?.googleRefreshToken),
+        accountEmail: profile?.googleAccountEmail ?? null,
+        connectedAt: profile?.googleConnectedAt?.toISOString() ?? null,
+      };
+    },
+  );
+
+  app.post(
+    "/google/disconnect",
+    { preHandler: app.authenticate },
+    async (request) => {
+      if (request.user.role !== "teacher") {
+        throw forbidden("Only teachers can connect Google Calendar");
+      }
+
+      await app.db
+        .update(teacherProfiles)
+        .set({
+          googleRefreshToken: null,
+          googleAccountEmail: null,
+          googleConnectedAt: null,
+        })
+        .where(eq(teacherProfiles.userId, request.user.sub));
+
+      await logActivity(app.db, {
+        actorId: request.user.sub,
+        action: "user.google_calendar_disconnected",
+        targetType: "user",
+        targetId: request.user.sub,
+        summary: "Google Calendar disconnected",
+      });
+
+      return { success: true };
+    },
+  );
+
+  app.get(
     "/me",
     { preHandler: app.authenticate },
     async (request) => {
@@ -423,8 +614,23 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
       let profile: unknown = null;
       if (user.role === "teacher") {
+        // Explicit columns: the raw row now holds the encrypted Google refresh
+        // token, which must never reach the browser.
         const [teacher] = await app.db
-          .select()
+          .select({
+            id: teacherProfiles.id,
+            userId: teacherProfiles.userId,
+            managerId: teacherProfiles.managerId,
+            headline: teacherProfiles.headline,
+            specializations: teacherProfiles.specializations,
+            languages: teacherProfiles.languages,
+            bio: teacherProfiles.bio,
+            hireDate: teacherProfiles.hireDate,
+            weeklyGoalHours: teacherProfiles.weeklyGoalHours,
+            meetingUrl: teacherProfiles.meetingUrl,
+            googleAccountEmail: teacherProfiles.googleAccountEmail,
+            googleConnectedAt: teacherProfiles.googleConnectedAt,
+          })
           .from(teacherProfiles)
           .where(eq(teacherProfiles.userId, user.id))
           .limit(1);
