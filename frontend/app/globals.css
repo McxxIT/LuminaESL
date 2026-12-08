@@ -81,7 +81,7 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 .student-page { --student-card-radius: 10px; }
 .student-page-heading { align-items: flex-start; }
 .page-heading-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 9px; justify-content: flex-end; }
-.secondary-button { align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; color: #334155; cursor: pointer; display: inline-flex; font-size: 12px; font-weight: 600; gap: 7px; justify-content: center; padding: 10px 14px; transition: background .15s, border-color .15s, color .15s; }
+.secondary-button { align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; color: #334155; cursor: pointer; display: inline-flex; font-size: 12px; font-weight: 600; gap: 7px; justify-content: center; padding: 10px 14px; text-decoration: none; transition: background .15s, border-color .15s, color .15s; }
 .secondary-button:hover { background: #f8fafc; border-color: #cbd5e1; }
 .primary-button:disabled, .secondary-button:disabled, .cancel-button:disabled, .danger-button:disabled { cursor: not-allowed; opacity: .52; }
 .compact-button { font-size: 11px; padding: 8px 11px; }

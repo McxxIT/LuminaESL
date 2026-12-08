@@ -83,7 +83,7 @@ export default function StudentSettings({ profile, settings, onSaveSettings, onR
           <div className="panel-header"><div><h2>Data & privacy</h2><p>Download a copy of your profile and preferences</p></div></div>
           <div className="student-data-actions">
             <div><span className="metric-icon blue"><Icon name="download" /></span><div><strong>Export my data</strong><small>Download a JSON copy of your profile and settings.</small></div><button type="button" className="secondary-button" onClick={exportData}>Download</button></div>
-            <div><span className="metric-icon orange"><Icon name="shield" /></span><div><strong>Privacy policy</strong><small>Review how your learning data is stored and used.</small></div><button type="button" className="secondary-button" onClick={() => onNotice("Privacy policy opened in a new tab.")}>Read policy</button></div>
+            <div><span className="metric-icon orange"><Icon name="shield" /></span><div><strong>Privacy policy</strong><small>Review how your learning data is stored and used.</small></div><a className="secondary-button" href="/privacy" target="_blank" rel="noopener noreferrer">Read policy</a></div>
           </div>
         </section>
 

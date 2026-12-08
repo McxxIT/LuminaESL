@@ -1,0 +1,182 @@
+﻿
+> src\db\migrations\0011_short_ultron.sql:1:ALTER TABLE "teacher_profiles" ADD 
+COLUMN "google_refresh_token" text;--> statement-breakpoint
+  src\db\migrations\0011_short_ultron.sql:2:ALTER TABLE "teacher_profiles" ADD 
+COLUMN "google_account_email" text;--> statement-breakpoint
+  src\db\migrations\0011_short_ultron.sql:3:ALTER TABLE "teacher_profiles" ADD 
+COLUMN "google_connected_at" timestamp with time zone;
+  src\db\schema.ts:189:   * ciphertext, never the raw token). Null when the teacher 
+has not connected.
+  src\db\schema.ts:190:   */
+> src\db\schema.ts:191:  googleRefreshToken: text("google_refresh_token"),
+  src\db\schema.ts:192:  /** Google account the calendar is connected to, shown in 
+the settings card. */
+  src\db\schema.ts:193:  googleAccountEmail: text("google_account_email"),
+  src\db\seed.ts:313:        focus: demoPlan?.focus ?? [],
+  src\db\seed.ts:314:        status: "completed",
+> src\db\seed.ts:315:        roomCode: "ESL-1042",
+> src\db\seed.ts:316:        meetingUrl: "https://meet.jit.si/lumina-esl-demo-room",
+  src\db\seed.ts:317:        meetingProvider: "static",
+  src\db\seed.ts:318:        lessonPlanId: demoPlan?.id ?? null,
+  src\db\seed.ts:337:        focus: ["questions", "modal verbs"],
+  src\db\seed.ts:338:        status: "scheduled",
+> src\db\seed.ts:339:        roomCode: "ESL-2077",
+> src\db\seed.ts:340:        meetingUrl: "https://meet.jit.si/lumina-esl-demo-room",
+  src\db\seed.ts:341:        meetingProvider: "static",
+  src\db\seed.ts:342:        lessonPlanId: demoPlan?.id ?? null,
+  src\lib\google-calendar.ts:21:
+  src\lib\google-calendar.ts:22:export const GOOGLE_CALENDAR_SCOPE =
+> src\lib\google-calendar.ts:23:  "https://www.googleapis.com/auth/calendar.events";
+  src\lib\google-calendar.ts:24:/** `openid email` only so the callback can record 
+which account was connected. */
+  src\lib\google-calendar.ts:25:export const GOOGLE_OAUTH_SCOPES = [
+  src\lib\google-calendar.ts:29:] as const;
+  src\lib\google-calendar.ts:30:
+> src\lib\google-calendar.ts:31:const GOOGLE_AUTH_URL = 
+"https://accounts.google.com/o/oauth2/v2/auth";
+  src\lib\google-calendar.ts:32:/** A stale "Connect" tab must not be usable hours 
+later. */
+  src\lib\google-calendar.ts:33:const STATE_TTL_MS = 10 * 60_000;
+  src\lib\google-calendar.ts:215:
+  src\lib\google-calendar.ts:216:function oauthClient(config: GoogleCalendarConfig) 
+{
+> src\lib\google-calendar.ts:217:  return new google.auth.OAuth2({
+  src\lib\google-calendar.ts:218:    clientId: config.clientId,
+  src\lib\google-calendar.ts:219:    clientSecret: config.clientSecret,
+  src\lib\google-calendar.ts:336:}: CreateGoogleMeetEventInput): 
+Promise<GoogleMeetEvent> {
+  src\lib\google-calendar.ts:337:  const calendar = calendarFor(config, 
+refreshToken);
+> src\lib\google-calendar.ts:338:  const { data } = await calendar.events.insert({
+  src\lib\google-calendar.ts:339:    calendarId: "primary",
+  src\lib\google-calendar.ts:340:    conferenceDataVersion: 1,
+  src\lib\google-calendar.ts:372:}: UpdateGoogleMeetEventInput): Promise<void> {
+  src\lib\google-calendar.ts:373:  const calendar = calendarFor(config, 
+refreshToken);
+> src\lib\google-calendar.ts:374:  await calendar.events.patch({
+  src\lib\google-calendar.ts:375:    calendarId: "primary",
+  src\lib\google-calendar.ts:376:    eventId,
+  src\lib\google-calendar.ts:395:  const calendar = calendarFor(config, 
+refreshToken);
+  src\lib\google-calendar.ts:396:  try {
+> src\lib\google-calendar.ts:397:    await calendar.events.delete({
+  src\lib\google-calendar.ts:398:      calendarId: "primary",
+  src\lib\google-calendar.ts:399:      eventId,
+  src\lib\lesson-defaults.ts:18:
+  src\lib\lesson-defaults.ts:19:export function generateRoomCode(): string {
+> src\lib\lesson-defaults.ts:20:  return `ESL-${Math.floor(1000 + Math.random() * 
+9000)}`;
+  src\lib\lesson-defaults.ts:21:}
+  src\lib\lesson-defaults.ts:22:
+  src\lib\lesson-defaults.ts:25: * `frontend/app/lib/school/services/common.ts`: 
+the pair's active enrollment, the
+  src\lib\lesson-defaults.ts:26: * plan at `nextPlanIndex` plus upcoming lessons 
+already holding plans, the course
+> src\lib\lesson-defaults.ts:27: * owner credited as plan author (actor as 
+fallback), and an `ESL-####` room code.
+  src\lib\lesson-defaults.ts:28: */
+  src\lib\lesson-defaults.ts:29:export async function resolveLessonDefaults(
+  src\lib\meeting-rooms.ts:119:
+  src\lib\meeting-rooms.ts:120:function dailyRoomName(): string {
+> src\lib\meeting-rooms.ts:121:  return `esl-${randomUUID().replace(/-/g, 
+"").slice(0, 20)}`;
+  src\lib\meeting-rooms.ts:122:}
+  src\lib\meeting-rooms.ts:123:
+  src\lib\meeting-rooms.ts:169:  teacherMeetingUrl?: string | null;
+  src\lib\meeting-rooms.ts:170:  /** Decrypted Google refresh token, when the 
+teacher has connected Calendar. */
+> src\lib\meeting-rooms.ts:171:  googleRefreshToken?: string | null;
+  src\lib\meeting-rooms.ts:172:  /** Attendee addresses for a Google Calendar 
+event. */
+  src\lib\meeting-rooms.ts:173:  teacherEmail?: string | null;
+  src\lib\meeting-rooms.ts:184:  config,
+  src\lib\meeting-rooms.ts:185:  teacherMeetingUrl,
+> src\lib\meeting-rooms.ts:186:  googleRefreshToken,
+  src\lib\meeting-rooms.ts:187:  teacherEmail,
+  src\lib\meeting-rooms.ts:188:  studentEmail,
+  src\lib\meeting-rooms.ts:192:}: ResolveMeetingRoomInput): Promise<MeetingRoom | 
+null> {
+  src\lib\meeting-rooms.ts:193:  if (config.provider === "google" && config.google) 
+{
+> src\lib\meeting-rooms.ts:194:    if (googleRefreshToken && teacherEmail) {
+  src\lib\meeting-rooms.ts:195:      try {
+  src\lib\meeting-rooms.ts:196:        const event = await createGoogleEvent({
+  src\lib\meeting-rooms.ts:197:          config: config.google,
+> src\lib\meeting-rooms.ts:198:          refreshToken: googleRefreshToken,
+  src\lib\meeting-rooms.ts:199:          lesson,
+  src\lib\meeting-rooms.ts:200:          teacherEmail,
+  src\lib\meeting-rooms.ts:249:
+  src\lib\meeting-rooms.ts:250:  const [teacher] = await db
+> src\lib\meeting-rooms.ts:251:    .select({ googleRefreshToken: 
+teacherProfiles.googleRefreshToken })
+  src\lib\meeting-rooms.ts:252:    .from(teacherProfiles)
+  src\lib\meeting-rooms.ts:253:    .where(eq(teacherProfiles.userId, 
+lesson.teacherId))
+  src\lib\meeting-rooms.ts:254:    .limit(1);
+  src\lib\meeting-rooms.ts:255:
+> src\lib\meeting-rooms.ts:256:  const stored = teacher?.googleRefreshToken;
+  src\lib\meeting-rooms.ts:257:  if (!stored) return null;
+  src\lib\meeting-rooms.ts:258:
+  src\lib\meeting-rooms.ts:313:    .limit(1);
+  src\lib\meeting-rooms.ts:314:
+> src\lib\meeting-rooms.ts:315:  const googleRefreshToken = await 
+readGoogleToken(db, lesson, config, onError);
+  src\lib\meeting-rooms.ts:316:
+  src\lib\meeting-rooms.ts:317:  // A reschedule keeps the same event and simply 
+moves it.
+  src\lib\meeting-rooms.ts:321:    existing.externalRoomId &&
+  src\lib\meeting-rooms.ts:322:    existing.meetingUrl &&
+> src\lib\meeting-rooms.ts:323:    googleRefreshToken &&
+  src\lib\meeting-rooms.ts:324:    config.google
+  src\lib\meeting-rooms.ts:325:  ) {
+  src\lib\meeting-rooms.ts:327:      await updateGoogleEvent({
+  src\lib\meeting-rooms.ts:328:        config: config.google,
+> src\lib\meeting-rooms.ts:329:        refreshToken: googleRefreshToken,
+  src\lib\meeting-rooms.ts:330:        eventId: existing.externalRoomId,
+  src\lib\meeting-rooms.ts:331:        lesson,
+  src\lib\meeting-rooms.ts:354:    config,
+  src\lib\meeting-rooms.ts:355:    teacherMeetingUrl: teacher?.meetingUrl ?? null,
+> src\lib\meeting-rooms.ts:356:    googleRefreshToken,
+  src\lib\meeting-rooms.ts:357:    teacherEmail,
+  src\lib\meeting-rooms.ts:358:    studentEmail,
+  src\lib\meeting-rooms.ts:409:  if (row?.meetingProvider !== "google" || 
+!row.externalRoomId) return;
+  src\lib\meeting-rooms.ts:410:
+> src\lib\meeting-rooms.ts:411:  const googleRefreshToken = await 
+readGoogleToken(db, lesson, config, onError);
+> src\lib\meeting-rooms.ts:412:  if (!googleRefreshToken) return;
+  src\lib\meeting-rooms.ts:413:
+  src\lib\meeting-rooms.ts:414:  try {
+  src\lib\meeting-rooms.ts:415:    await deleteGoogleEvent({
+  src\lib\meeting-rooms.ts:416:      config: config.google,
+> src\lib\meeting-rooms.ts:417:      refreshToken: googleRefreshToken,
+  src\lib\meeting-rooms.ts:418:      eventId: row.externalRoomId,
+  src\lib\meeting-rooms.ts:419:    });
+  src\routes\auth.ts:525:          .update(teacherProfiles)
+  src\routes\auth.ts:526:          .set({
+> src\routes\auth.ts:527:            googleRefreshToken: encryptToken(refreshToken, 
+config.tokenKey),
+  src\routes\auth.ts:528:            googleAccountEmail: accountEmail,
+  src\routes\auth.ts:529:            googleConnectedAt: new Date(),
+  src\routes\auth.ts:556:      const [profile] = await app.db
+  src\routes\auth.ts:557:        .select({
+> src\routes\auth.ts:558:          googleRefreshToken: 
+teacherProfiles.googleRefreshToken,
+  src\routes\auth.ts:559:          googleAccountEmail: 
+teacherProfiles.googleAccountEmail,
+  src\routes\auth.ts:560:          googleConnectedAt: 
+teacherProfiles.googleConnectedAt,
+  src\routes\auth.ts:566:      return {
+  src\routes\auth.ts:567:        configured: 
+Boolean(googleCalendarConfigFromEnv(app.config)),
+> src\routes\auth.ts:568:        connected: Boolean(profile?.googleRefreshToken),
+  src\routes\auth.ts:569:        accountEmail: profile?.googleAccountEmail ?? null,
+  src\routes\auth.ts:570:        connectedAt: 
+profile?.googleConnectedAt?.toISOString() ?? null,
+  src\routes\auth.ts:584:        .update(teacherProfiles)
+  src\routes\auth.ts:585:        .set({
+> src\routes\auth.ts:586:          googleRefreshToken: null,
+  src\routes\auth.ts:587:          googleAccountEmail: null,
+  src\routes\auth.ts:588:          googleConnectedAt: null,
+
+
