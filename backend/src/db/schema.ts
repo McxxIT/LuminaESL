@@ -194,6 +194,29 @@ export const teacherProfiles = pgTable("teacher_profiles", {
   googleConnectedAt: timestamp("google_connected_at", { withTimezone: true }),
 });
 
+/**
+ * Singleton school Google account. Every lesson booking uses this account to
+ * create a Calendar event with a Meet link, so teachers do not each need to
+ * connect Google. The refresh token is AES-256-GCM ciphertext (same key as the
+ * per-teacher tokens). `id` is pinned to 1 and the row is upserted by the
+ * admin OAuth callback.
+ */
+export const googleMeetAccount = pgTable(
+  "google_meet_account",
+  {
+    id: integer("id").primaryKey().default(1),
+    refreshToken: text("refresh_token"),
+    accountEmail: text("account_email"),
+    connectedAt: timestamp("connected_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check("google_meet_account_singleton", sql`${table.id} = 1`),
+  ],
+);
+
 export const studentProfiles = pgTable("student_profiles", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")
@@ -738,6 +761,7 @@ export type Lesson = typeof lessons.$inferSelect;
 export type Assignment = typeof assignments.$inferSelect;
 export type CreditEntry = typeof creditEntries.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
+export type GoogleMeetAccount = typeof googleMeetAccount.$inferSelect;
 export type LibraryItem = typeof libraryItems.$inferSelect;
 export type LessonLibraryItem = typeof lessonLibraryItems.$inferSelect;
 export type Feedback = typeof feedback.$inferSelect;

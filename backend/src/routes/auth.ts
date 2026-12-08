@@ -8,6 +8,7 @@ import type {
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
+  googleMeetAccount,
   refreshTokens,
   studentProfiles,
   teacherProfiles,
@@ -22,6 +23,7 @@ import {
   exchangeGoogleCode,
   googleAuthUrl,
   googleCalendarConfigFromEnv,
+  googleConnectScope,
   signGoogleState,
   verifyGoogleState,
 } from "../lib/google-calendar.js";
@@ -485,8 +487,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const user = await userFromRefreshCookie(app, request);
-      if (user.role !== "teacher") {
-        throw forbidden("Only teachers can connect Google Calendar");
+      if (!googleConnectScope(user.role)) {
+        throw forbidden("Only admins and teachers can connect Google Calendar");
       }
 
       const state = signGoogleState(user.id, app.config.JWT_SECRET);
@@ -513,30 +515,64 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
           .from(users)
           .where(eq(users.id, userId))
           .limit(1);
-        if (!user || user.status !== "active" || user.role !== "teacher") {
+        if (!user || user.status !== "active") {
           return reply.redirect(googleResultUrl(app, "error"));
         }
+        const scope = googleConnectScope(user.role);
+        if (!scope) return reply.redirect(googleResultUrl(app, "error"));
 
         const { refreshToken, accountEmail } = await exchangeGoogleCode(
           config,
           query.code,
         );
-        await app.db
-          .update(teacherProfiles)
-          .set({
-            googleRefreshToken: encryptToken(refreshToken, config.tokenKey),
-            googleAccountEmail: accountEmail,
-            googleConnectedAt: new Date(),
-          })
-          .where(eq(teacherProfiles.userId, userId));
+        const encrypted = encryptToken(refreshToken, config.tokenKey);
+        const now = new Date();
 
-        await logActivity(app.db, {
-          actorId: userId,
-          action: "user.google_calendar_connected",
-          targetType: "user",
-          targetId: userId,
-          summary: accountEmail ?? "Google Calendar connected",
-        });
+        if (scope === "school") {
+          await app.db
+            .insert(googleMeetAccount)
+            .values({
+              id: 1,
+              refreshToken: encrypted,
+              accountEmail,
+              connectedAt: now,
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: googleMeetAccount.id,
+              set: {
+                refreshToken: encrypted,
+                accountEmail,
+                connectedAt: now,
+                updatedAt: now,
+              },
+            });
+
+          await logActivity(app.db, {
+            actorId: userId,
+            action: "school.google_calendar_connected",
+            targetType: "school",
+            targetId: "google_meet_account",
+            summary: accountEmail ?? "School Google Calendar connected",
+          });
+        } else {
+          await app.db
+            .update(teacherProfiles)
+            .set({
+              googleRefreshToken: encrypted,
+              googleAccountEmail: accountEmail,
+              googleConnectedAt: now,
+            })
+            .where(eq(teacherProfiles.userId, userId));
+
+          await logActivity(app.db, {
+            actorId: userId,
+            action: "user.google_calendar_connected",
+            targetType: "user",
+            targetId: userId,
+            summary: accountEmail ?? "Google Calendar connected",
+          });
+        }
         return reply.redirect(googleResultUrl(app, "connected"));
       } catch (error) {
         request.log.warn({ err: error }, "Google Calendar connect failed");
@@ -549,8 +585,31 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     "/google/status",
     { preHandler: app.authenticate },
     async (request) => {
-      if (request.user.role !== "teacher") {
-        throw forbidden("Only teachers can connect Google Calendar");
+      const scope = googleConnectScope(request.user.role);
+      if (!scope) {
+        throw forbidden("Only admins and teachers can connect Google Calendar");
+      }
+
+      const [school] = await app.db
+        .select({
+          refreshToken: googleMeetAccount.refreshToken,
+          accountEmail: googleMeetAccount.accountEmail,
+          connectedAt: googleMeetAccount.connectedAt,
+        })
+        .from(googleMeetAccount)
+        .where(eq(googleMeetAccount.id, 1))
+        .limit(1);
+      const schoolManaged = Boolean(school?.refreshToken);
+
+      if (scope === "school") {
+        return {
+          configured: Boolean(googleCalendarConfigFromEnv(app.config)),
+          scope,
+          connected: schoolManaged,
+          accountEmail: school?.accountEmail ?? null,
+          connectedAt: school?.connectedAt?.toISOString() ?? null,
+          schoolManaged,
+        };
       }
 
       const [profile] = await app.db
@@ -565,9 +624,11 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
       return {
         configured: Boolean(googleCalendarConfigFromEnv(app.config)),
+        scope,
         connected: Boolean(profile?.googleRefreshToken),
         accountEmail: profile?.googleAccountEmail ?? null,
         connectedAt: profile?.googleConnectedAt?.toISOString() ?? null,
+        schoolManaged,
       };
     },
   );
@@ -576,26 +637,47 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     "/google/disconnect",
     { preHandler: app.authenticate },
     async (request) => {
-      if (request.user.role !== "teacher") {
-        throw forbidden("Only teachers can connect Google Calendar");
+      const scope = googleConnectScope(request.user.role);
+      if (!scope) {
+        throw forbidden("Only admins and teachers can connect Google Calendar");
       }
 
-      await app.db
-        .update(teacherProfiles)
-        .set({
-          googleRefreshToken: null,
-          googleAccountEmail: null,
-          googleConnectedAt: null,
-        })
-        .where(eq(teacherProfiles.userId, request.user.sub));
+      if (scope === "school") {
+        await app.db
+          .update(googleMeetAccount)
+          .set({
+            refreshToken: null,
+            accountEmail: null,
+            connectedAt: null,
+            updatedAt: new Date(),
+          })
+          .where(eq(googleMeetAccount.id, 1));
 
-      await logActivity(app.db, {
-        actorId: request.user.sub,
-        action: "user.google_calendar_disconnected",
-        targetType: "user",
-        targetId: request.user.sub,
-        summary: "Google Calendar disconnected",
-      });
+        await logActivity(app.db, {
+          actorId: request.user.sub,
+          action: "school.google_calendar_disconnected",
+          targetType: "school",
+          targetId: "google_meet_account",
+          summary: "School Google Calendar disconnected",
+        });
+      } else {
+        await app.db
+          .update(teacherProfiles)
+          .set({
+            googleRefreshToken: null,
+            googleAccountEmail: null,
+            googleConnectedAt: null,
+          })
+          .where(eq(teacherProfiles.userId, request.user.sub));
+
+        await logActivity(app.db, {
+          actorId: request.user.sub,
+          action: "user.google_calendar_disconnected",
+          targetType: "user",
+          targetId: request.user.sub,
+          summary: "Google Calendar disconnected",
+        });
+      }
 
       return { success: true };
     },

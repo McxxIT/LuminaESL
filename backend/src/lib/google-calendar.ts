@@ -196,6 +196,15 @@ export function verifyGoogleState(
   }
 }
 
+/** Which Google connection a role may manage: admin -> school, teacher -> personal. */
+export function googleConnectScope(
+  role: string,
+): "school" | "teacher" | null {
+  if (role === "admin") return "school";
+  if (role === "teacher") return "teacher";
+  return null;
+}
+
 /** Consent URL. `prompt=consent` is what makes Google return a refresh token again. */
 export function googleAuthUrl(
   config: GoogleCalendarConfig,

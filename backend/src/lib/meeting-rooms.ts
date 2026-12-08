@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Env } from "../config/env.js";
-import { lessons, teacherProfiles, users } from "../db/schema.js";
+import {
+  googleMeetAccount,
+  lessons,
+  teacherProfiles,
+  users,
+} from "../db/schema.js";
 import type { DbOrTx } from "./db-handle.js";
 import {
   createGoogleMeetEvent,
@@ -247,13 +252,23 @@ async function readGoogleToken(
 ): Promise<string | null> {
   if (config.provider !== "google" || !config.google) return null;
 
-  const [teacher] = await db
-    .select({ googleRefreshToken: teacherProfiles.googleRefreshToken })
-    .from(teacherProfiles)
-    .where(eq(teacherProfiles.userId, lesson.teacherId))
+  // The school account is the default. The teacher's own token is a legacy
+  // fallback for classrooms connected before the school account existed.
+  const [school] = await db
+    .select({ refreshToken: googleMeetAccount.refreshToken })
+    .from(googleMeetAccount)
+    .where(eq(googleMeetAccount.id, 1))
     .limit(1);
 
-  const stored = teacher?.googleRefreshToken;
+  let stored = school?.refreshToken ?? null;
+  if (!stored) {
+    const [teacher] = await db
+      .select({ googleRefreshToken: teacherProfiles.googleRefreshToken })
+      .from(teacherProfiles)
+      .where(eq(teacherProfiles.userId, lesson.teacherId))
+      .limit(1);
+    stored = teacher?.googleRefreshToken ?? null;
+  }
   if (!stored) return null;
 
   try {

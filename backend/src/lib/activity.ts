@@ -42,6 +42,8 @@ export type ActivityAction =
   | "request.approved"
   | "request.rejected"
   | "request.withdrawn"
+  | "school.google_calendar_connected"
+  | "school.google_calendar_disconnected"
   | "school.imported"
   | "settings.updated"
   | "slot.opened"
