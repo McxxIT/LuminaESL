@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { envSchema } from "../src/config/env";
-import { lessons, teacherProfiles, users } from "../src/db/schema";
+import {
+  googleMeetAccount,
+  lessons,
+  teacherProfiles,
+  users,
+} from "../src/db/schema";
 import type { DbOrTx } from "../src/lib/db-handle";
 import {
   attachMeetingRoom,
@@ -342,6 +347,7 @@ type FakeDbOptions = {
   existingExternalId?: string | null;
   teacherUrl?: string | null;
   teacherGoogleToken?: string | null;
+  systemGoogleToken?: string | null;
   teacherEmail?: string | null;
   studentEmail?: string | null;
 };
@@ -352,6 +358,7 @@ function fakeDb({
   existingExternalId = null,
   teacherUrl = null,
   teacherGoogleToken = null,
+  systemGoogleToken = null,
   teacherEmail = null,
   studentEmail = null,
 }: FakeDbOptions = {}) {
@@ -369,6 +376,9 @@ function fakeDb({
                   externalRoomId: existingExternalId,
                 },
               ];
+            }
+            if (table === googleMeetAccount) {
+              return [{ refreshToken: systemGoogleToken }];
             }
             if (table === teacherProfiles) {
               return [{ meetingUrl: teacherUrl, googleRefreshToken: teacherGoogleToken }];
@@ -477,6 +487,66 @@ describe("attachMeetingRoom", () => {
       meetingUrl: "https://meet.google.com/abc-defg-hij",
       meetingProvider: "google",
       externalRoomId: "event-1",
+    });
+  });
+
+  it("persists a Google Meet event from the school account when the teacher has not connected", async () => {
+    const key = Buffer.alloc(32, 5);
+    const config: MeetingRoomConfig = {
+      ...googleConfig,
+      google: { ...googleConfig.google!, tokenKey: key },
+    };
+    const { db, updates } = fakeDb({
+      systemGoogleToken: encryptToken("school-token", key),
+      teacherEmail: "teacher@example.com",
+    });
+    const createGoogleEvent = vi.fn(async (_input: unknown) => ({
+      eventId: "school-event",
+      meetingUrl: "https://meet.google.com/school-link",
+    }));
+
+    const room = await attachMeetingRoom(db, {
+      lesson: { ...lesson, studentId: "33333333-3333-3333-3333-333333333333" },
+      config,
+      createGoogleEvent: createGoogleEvent as unknown as typeof createGoogleMeetEvent,
+    });
+
+    expect(room?.provider).toBe("google");
+    expect(createGoogleEvent).toHaveBeenCalledTimes(1);
+    expect(createGoogleEvent.mock.calls[0]?.[0]).toMatchObject({
+      refreshToken: "school-token",
+    });
+    expect(updates[0]).toMatchObject({
+      meetingUrl: "https://meet.google.com/school-link",
+      meetingProvider: "google",
+      externalRoomId: "school-event",
+    });
+  });
+
+  it("prefers the school account over the teacher's own token", async () => {
+    const key = Buffer.alloc(32, 6);
+    const config: MeetingRoomConfig = {
+      ...googleConfig,
+      google: { ...googleConfig.google!, tokenKey: key },
+    };
+    const { db } = fakeDb({
+      systemGoogleToken: encryptToken("school-token", key),
+      teacherGoogleToken: encryptToken("teacher-token", key),
+      teacherEmail: "teacher@example.com",
+    });
+    const createGoogleEvent = vi.fn(async (_input: unknown) => ({
+      eventId: "school-event",
+      meetingUrl: "https://meet.google.com/school-link",
+    }));
+
+    await attachMeetingRoom(db, {
+      lesson,
+      config,
+      createGoogleEvent: createGoogleEvent as unknown as typeof createGoogleMeetEvent,
+    });
+
+    expect(createGoogleEvent.mock.calls[0]?.[0]).toMatchObject({
+      refreshToken: "school-token",
     });
   });
 

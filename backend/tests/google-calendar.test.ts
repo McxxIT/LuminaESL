@@ -3,6 +3,7 @@ import {
   decryptToken,
   encryptToken,
   googleAuthUrl,
+  googleConnectScope,
   googleTokenKey,
   signGoogleState,
   verifyGoogleState,
@@ -34,8 +35,13 @@ describe("refresh-token encryption", () => {
 
   it("rejects a tampered payload", () => {
     const encrypted = encryptToken("token", KEY);
-    const tampered = encrypted.slice(0, -1) + (encrypted.endsWith("A") ? "B" : "A");
-    expect(() => decryptToken(tampered, KEY)).toThrow();
+    // Flip the first IV character rather than the last payload character: the
+    // final base64url character can carry unused padding bits, so changing it
+    // does not always change the decoded bytes.
+    const parts = encrypted.split(":");
+    const iv = parts[1] ?? "";
+    parts[1] = (iv.startsWith("A") ? "B" : "A") + iv.slice(1);
+    expect(() => decryptToken(parts.join(":"), KEY)).toThrow();
   });
 
   it("rejects the wrong key", () => {
@@ -62,6 +68,19 @@ describe("googleTokenKey", () => {
     expect(first).toHaveLength(32);
     expect(first).toEqual(second);
     expect(googleTokenKey({ JWT_SECRET: `${SECRET}-rotated` })).not.toEqual(first);
+  });
+});
+
+describe("googleConnectScope", () => {
+  it("maps admin to the school account and teacher to a personal account", () => {
+    expect(googleConnectScope("admin")).toBe("school");
+    expect(googleConnectScope("teacher")).toBe("teacher");
+  });
+
+  it("rejects every other role", () => {
+    for (const role of ["manager", "student", "", "unknown"]) {
+      expect(googleConnectScope(role), role).toBeNull();
+    }
   });
 });
 
