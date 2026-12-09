@@ -78,6 +78,36 @@ describe("student reschedule", () => {
   });
 });
 
+describe("past slots", () => {
+  test("refuses to open a slot whose start time has already passed", () => {
+    expect(sync(openSlot(TEACHER, dayFrom(TEST_NOW, 0), "08:00"))).toEqual({ ok: false, error: "Past slots cannot be opened." });
+  });
+
+  test("refuses to book a slot whose start time has already passed", () => {
+    const before = creditBalance(getSchoolSnapshot(), STUDENT);
+    const lessonsBefore = Object.keys(getSchoolSnapshot().collections.lessons).length;
+    const result = sync(bookLesson(STUDENT, { teacherId: TEACHER, date: dayFrom(TEST_NOW, 0), time: "08:00", title: "Speaking", focus: ["fluency"] }));
+    expect(result).toEqual({ ok: false, error: "That time has already passed. Choose a future slot." });
+    expect(Object.keys(getSchoolSnapshot().collections.lessons)).toHaveLength(lessonsBefore);
+    expect(creditBalance(getSchoolSnapshot(), STUDENT)).toBe(before);
+  });
+
+  test("refuses to reschedule an upcoming lesson onto a past slot", () => {
+    const lesson = book(dayFrom(TEST_NOW, 3), "10:00");
+    const result = sync(rescheduleLesson(STUDENT, lesson.id, dayFrom(TEST_NOW, 0), "08:00"));
+    expect(result).toEqual({ ok: false, error: "That time has already passed. Choose a future slot." });
+    expect(getSchoolSnapshot().collections.lessons[lesson.id]?.date).toBe(dayFrom(TEST_NOW, 3));
+  });
+
+  test("refuses to rebook onto a past slot", () => {
+    const original = book(dayFrom(TEST_NOW, 3), "10:00");
+    const before = creditBalance(getSchoolSnapshot(), STUDENT);
+    const result = sync(rebookLesson(STUDENT, original.id, dayFrom(TEST_NOW, 0), "08:00"));
+    expect(result).toEqual({ ok: false, error: "That time has already passed. Choose a future slot." });
+    expect(creditBalance(getSchoolSnapshot(), STUDENT)).toBe(before);
+  });
+});
+
 describe("local rebook (parity with POST /lessons/:id/rebook)", () => {
   test("takes the next plan, a fresh ESL room code and debits exactly one lesson credit", () => {
     const original = book(dayFrom(TEST_NOW, 3), "10:00");

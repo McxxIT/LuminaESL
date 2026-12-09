@@ -32,6 +32,7 @@ import { managerOwnsStudent, managerOwnsTeacher, managerTeam } from "../lib/scop
 import {
   addMinutes,
   hoursUntil,
+  isSlotInPast,
   isValidClockTime,
   LESSON_MINUTES,
   slotStartDate,
@@ -275,6 +276,9 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
       ) {
         throw forbidden("This teacher is not on your team");
       }
+      if (isSlotInPast(body.date, body.time)) {
+        throw badRequest("That time has already passed. Choose a future slot");
+      }
 
       const [teacher] = await app.db
         .select({ id: users.id, role: users.role })
@@ -437,6 +441,15 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
         !(await managerOwnsTeacher(app.db, request.user.sub, existing.teacherId))
       ) {
         throw forbidden();
+      }
+      // Moving a lesson onto an already-passed time is never valid, whatever the role.
+      const targetDate = body.date ?? existing.date;
+      const targetTime = body.time ?? existing.time;
+      if (
+        (targetDate !== existing.date || targetTime !== existing.time) &&
+        isSlotInPast(targetDate, targetTime)
+      ) {
+        throw badRequest("That time has already passed. Choose a future slot");
       }
       if (request.user.role === "student") {
         if (existing.studentId !== request.user.sub) throw forbidden();
@@ -620,6 +633,10 @@ export const lessonRoutes: FastifyPluginAsync = async (app) => {
       // Any non-live original (scheduled, completed, cancelled) can be rebooked; a lesson in
       // progress cannot.
       if (original.status === "live") throw badRequest("A lesson in progress cannot be rebooked");
+      // A rebook creates a new lesson, so its target must still be ahead of the clock.
+      if (isSlotInPast(body.date, body.time)) {
+        throw badRequest("That time has already passed. Choose a future slot");
+      }
 
       let result: typeof lessons.$inferSelect;
       try {

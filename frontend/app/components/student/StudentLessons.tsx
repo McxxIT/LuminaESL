@@ -9,7 +9,7 @@ import JoinMeetingButton from "../shared/JoinMeetingButton";
 import Spinner from "../shared/Spinner";
 import type { BookableTutor, BookLessonInput } from "./useStudentWorkspace";
 import type { RateLessonInput, ServiceCall } from "../../lib/school/services";
-import { buildDaySlots, canJoinLesson, findNextOpenSlot, hasLessonStarted, lessonPhase } from "../../lib/scheduling";
+import { buildDaySlots, canJoinLesson, findNextOpenSlot, hasLessonStarted, isSlotInPast, lessonPhase } from "../../lib/scheduling";
 import { useLiveNow } from "../../lib/hooks/useLiveNow";
 import { downloadAttachmentFile } from "../../lib/school/attachment-download";
 import { downloadTextFile, formatLessonDate, formatLongDate, isoDaysFromNow, todayISO } from "../../lib/student";
@@ -114,7 +114,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
       lessons: schedule.lessons,
       excludedLessonId: excludeLessonId,
       includeClosed: false,
-    });
+    }).filter((slot) => !isSlotInPast(date, slot.time));
   }
 
   const initialDate = isoDaysFromNow(1);

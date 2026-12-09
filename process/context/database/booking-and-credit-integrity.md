@@ -15,7 +15,12 @@ BLUF: Double-booking is prevented by deleting the `slot_openings` row inside a D
 1. Inside `app.db.transaction`: `lockStudentCredits(tx, studentId)` (`backend/src/lib/credits.ts`) takes a
    transaction-scoped advisory lock keyed on the student id. Every credit-mutating path takes this lock
    **first** (see "Ledger rules"), which is what makes the read-then-write below safe.
-2. Load slot (404 if missing).
+2. Load slot (404 if missing). A slot whose start time has already passed is refused with
+   `400 BAD_REQUEST` "That time has already passed. Choose a future slot" via `isSlotInPast`
+   (`backend/src/lib/time.ts`). The same guard blocks opening a past slot (`POST /bookings/slots`),
+   teacher/manager scheduling (`POST /lessons`), rescheduling (`PATCH /lessons/:id`), and rebooking
+   (`POST /lessons/:id/rebook`); the demo/local branch mirrors it in `assertSlotOpen`/`openSlot`.
+   `GET /bookings/slots` still lists old rows, so the server check is the authority.
 3. Balance check: `getCreditBalance(tx, studentId)` (numeric sum, no `::int` truncation); `< 1` -> 422 "Student does not have enough lesson credits".
 4. Claim: `tx.delete(slotOpenings)...returning()` (~L215); no row -> `conflict("That slot was just taken")` (409).
 5. Insert `lessons` row (25-minute: `addMinutes(time, LESSON_MINUTES)` from `lib/time.ts`), then a `credit_entries` row of -1 hour (`reason: booking`) plus an activity row (`logActivity`, action `lesson.booked`). Enrollment, next plan, and an `ESL-####` room code come from `resolveLessonDefaults` (`backend/src/lib/lesson-defaults.ts`), also used by `POST /lessons` for omitted fields.

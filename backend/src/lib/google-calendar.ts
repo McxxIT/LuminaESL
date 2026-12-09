@@ -28,6 +28,24 @@ export const GOOGLE_OAUTH_SCOPES = [
   GOOGLE_CALENDAR_SCOPE,
 ] as const;
 
+/** A broader Calendar grant also covers `calendar.events`. */
+const GOOGLE_CALENDAR_FULL_SCOPE = "https://www.googleapis.com/auth/calendar";
+
+/**
+ * True when a consent callback's `scope` response grants Calendar event
+ * access. Compare by set: Google normalizes `email` to `userinfo.email`, and a
+ * previously granted broader Calendar scope satisfies the request too.
+ */
+export function googleScopeGrantsCalendarEvents(
+  grantedScope: string | null | undefined,
+): boolean {
+  if (!grantedScope) return false;
+  const granted = new Set(grantedScope.split(/\s+/).filter(Boolean));
+  return (
+    granted.has(GOOGLE_CALENDAR_SCOPE) || granted.has(GOOGLE_CALENDAR_FULL_SCOPE)
+  );
+}
+
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 /** A stale "Connect" tab must not be usable hours later. */
 const STATE_TTL_MS = 10 * 60_000;
@@ -235,6 +253,16 @@ export type GoogleTokenExchange = {
   accountEmail: string | null;
 };
 
+/** Raised when Google completes consent but returns no refresh token. */
+export class GoogleRefreshTokenError extends Error {
+  constructor() {
+    super(
+      "Google did not return a refresh token. Remove Lumina from the account's third-party access and connect again.",
+    );
+    this.name = "GoogleRefreshTokenError";
+  }
+}
+
 /** Exchange the one-time authorization code for a refresh token. */
 export async function exchangeGoogleCode(
   config: GoogleCalendarConfig,
@@ -244,9 +272,7 @@ export async function exchangeGoogleCode(
   const { tokens } = await client.getToken(code);
   const refreshToken = tokens.refresh_token?.trim();
   if (!refreshToken) {
-    throw new Error(
-      "Google did not return a refresh token. Remove Lumina from the account's third-party access and connect again.",
-    );
+    throw new GoogleRefreshTokenError();
   }
 
   let accountEmail: string | null = null;

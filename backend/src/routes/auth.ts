@@ -17,13 +17,17 @@ import {
 } from "../db/schema.js";
 import { logActivity } from "../lib/activity.js";
 import { avatarUrl } from "../lib/avatars.js";
+import type { DbOrTx } from "../lib/db-handle.js";
 import { AppError, forbidden, unauthorized } from "../lib/errors.js";
 import {
+  GOOGLE_OAUTH_SCOPES,
+  GoogleRefreshTokenError,
   encryptToken,
   exchangeGoogleCode,
   googleAuthUrl,
   googleCalendarConfigFromEnv,
   googleConnectScope,
+  googleScopeGrantsCalendarEvents,
   signGoogleState,
   verifyGoogleState,
 } from "../lib/google-calendar.js";
@@ -73,6 +77,8 @@ const googleCallbackSchema = z.object({
   code: z.string().min(1).optional(),
   state: z.string().min(1).optional(),
   error: z.string().optional(),
+  /** Space-delimited scopes Google actually granted. */
+  scope: z.string().optional(),
 });
 
 const loginSchema = z.object({
@@ -199,6 +205,97 @@ function googleResultUrl(
   result: "connected" | "denied" | "error",
 ): string {
   return `${appBaseUrl(app.config)}/?google=${result}`;
+}
+
+/**
+ * Structured fields from a googleapis error. Only the OAuth error code and
+ * description are kept: the request body can carry the authorization code.
+ */
+function googleErrorFields(error: unknown): Record<string, unknown> {
+  const response = (error as { response?: { data?: unknown } }).response;
+  const data = response?.data;
+  if (typeof data !== "object" || data === null) return {};
+  const record = data as Record<string, unknown>;
+  return {
+    googleError: typeof record.error === "string" ? record.error : undefined,
+    googleErrorDescription:
+      typeof record.error_description === "string"
+        ? record.error_description
+        : undefined,
+  };
+}
+
+export type GoogleConnectionScope = "school" | "teacher";
+
+export type GoogleConnectionPersistInput = {
+  scope: GoogleConnectionScope;
+  userId: string;
+  encryptedToken: string;
+  accountEmail: string | null;
+  now: Date;
+};
+
+/**
+ * Save an encrypted Google refresh token for the role-scoped connection.
+ *
+ * Both branches upsert. A legacy/imported teacher account can lack a
+ * `teacher_profiles` row, and Drizzle's `UPDATE ... WHERE user_id` would then
+ * silently affect zero rows while the callback still redirected to success.
+ */
+export async function persistGoogleConnection(
+  db: DbOrTx,
+  input: GoogleConnectionPersistInput,
+): Promise<void> {
+  const { scope, userId, encryptedToken, accountEmail, now } = input;
+
+  if (scope === "school") {
+    const [row] = await db
+      .insert(googleMeetAccount)
+      .values({
+        id: 1,
+        refreshToken: encryptedToken,
+        accountEmail,
+        connectedAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: googleMeetAccount.id,
+        set: {
+          refreshToken: encryptedToken,
+          accountEmail,
+          connectedAt: now,
+          updatedAt: now,
+        },
+      })
+      .returning({ id: googleMeetAccount.id });
+    if (!row) {
+      throw new Error("Google connection was not saved to google_meet_account");
+    }
+    return;
+  }
+
+  const [row] = await db
+    .insert(teacherProfiles)
+    .values({
+      userId,
+      // NOT NULL with no default: a profile created on first connect starts today.
+      hireDate: now.toISOString().slice(0, 10),
+      googleRefreshToken: encryptedToken,
+      googleAccountEmail: accountEmail,
+      googleConnectedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: teacherProfiles.userId,
+      set: {
+        googleRefreshToken: encryptedToken,
+        googleAccountEmail: accountEmail,
+        googleConnectedAt: now,
+      },
+    })
+    .returning({ userId: teacherProfiles.userId });
+  if (!row) {
+    throw new Error("Google connection was not saved to teacher_profiles");
+  }
 }
 
 async function issueSession(
@@ -487,9 +584,22 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const user = await userFromRefreshCookie(app, request);
-      if (!googleConnectScope(user.role)) {
+      const scope = googleConnectScope(user.role);
+      if (!scope) {
         throw forbidden("Only admins and teachers can connect Google Calendar");
       }
+
+      request.log.info(
+        {
+          event: "google_oauth_connect_started",
+          userId: user.id,
+          scope,
+          requestedScopes: GOOGLE_OAUTH_SCOPES,
+          accessType: "offline",
+          prompt: "consent",
+        },
+        "Starting Google OAuth consent",
+      );
 
       const state = signGoogleState(user.id, app.config.JWT_SECRET);
       return reply.redirect(googleAuthUrl(config, state));
@@ -501,11 +611,48 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const query = googleCallbackSchema.parse(request.query);
       const config = googleCalendarConfigFromEnv(app.config);
-      if (!config) return reply.redirect(googleResultUrl(app, "error"));
-      if (query.error) return reply.redirect(googleResultUrl(app, "denied"));
+      if (!config) {
+        request.log.error(
+          { event: "google_oauth_callback_failed", reason: "not_configured" },
+          "Google OAuth callback arrived without Google configuration",
+        );
+        return reply.redirect(googleResultUrl(app, "error"));
+      }
+      if (query.error) {
+        request.log.warn(
+          { event: "google_oauth_callback_denied", reason: query.error },
+          "Google OAuth consent was denied",
+        );
+        return reply.redirect(googleResultUrl(app, "denied"));
+      }
 
       const userId = verifyGoogleState(query.state, app.config.JWT_SECRET);
       if (!userId || !query.code) {
+        request.log.error(
+          {
+            event: "google_oauth_callback_failed",
+            reason: "invalid_state_or_code",
+            hasState: Boolean(query.state),
+            hasCode: Boolean(query.code),
+          },
+          "Google OAuth callback had an invalid state or code",
+        );
+        return reply.redirect(googleResultUrl(app, "error"));
+      }
+
+      // Granular consent can return a code while omitting the Calendar grant.
+      // Storing that token would leave every lesson on the static fallback.
+      if (!googleScopeGrantsCalendarEvents(query.scope)) {
+        request.log.error(
+          {
+            event: "google_oauth_callback_failed",
+            reason: "missing_calendar_scope",
+            userId,
+            grantedScopes: query.scope ?? "",
+            requiredScopes: GOOGLE_OAUTH_SCOPES,
+          },
+          "Google OAuth callback did not grant Calendar event access",
+        );
         return reply.redirect(googleResultUrl(app, "error"));
       }
 
@@ -516,66 +663,129 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
           .where(eq(users.id, userId))
           .limit(1);
         if (!user || user.status !== "active") {
+          request.log.error(
+            {
+              event: "google_oauth_callback_failed",
+              reason: "inactive_user",
+              userId,
+            },
+            "Google OAuth callback user is missing or inactive",
+          );
           return reply.redirect(googleResultUrl(app, "error"));
         }
         const scope = googleConnectScope(user.role);
-        if (!scope) return reply.redirect(googleResultUrl(app, "error"));
-
-        const { refreshToken, accountEmail } = await exchangeGoogleCode(
-          config,
-          query.code,
-        );
-        const encrypted = encryptToken(refreshToken, config.tokenKey);
-        const now = new Date();
-
-        if (scope === "school") {
-          await app.db
-            .insert(googleMeetAccount)
-            .values({
-              id: 1,
-              refreshToken: encrypted,
-              accountEmail,
-              connectedAt: now,
-              updatedAt: now,
-            })
-            .onConflictDoUpdate({
-              target: googleMeetAccount.id,
-              set: {
-                refreshToken: encrypted,
-                accountEmail,
-                connectedAt: now,
-                updatedAt: now,
-              },
-            });
-
-          await logActivity(app.db, {
-            actorId: userId,
-            action: "school.google_calendar_connected",
-            targetType: "school",
-            targetId: "google_meet_account",
-            summary: accountEmail ?? "School Google Calendar connected",
-          });
-        } else {
-          await app.db
-            .update(teacherProfiles)
-            .set({
-              googleRefreshToken: encrypted,
-              googleAccountEmail: accountEmail,
-              googleConnectedAt: now,
-            })
-            .where(eq(teacherProfiles.userId, userId));
-
-          await logActivity(app.db, {
-            actorId: userId,
-            action: "user.google_calendar_connected",
-            targetType: "user",
-            targetId: userId,
-            summary: accountEmail ?? "Google Calendar connected",
-          });
+        if (!scope) {
+          request.log.error(
+            {
+              event: "google_oauth_callback_failed",
+              reason: "unsupported_role",
+              userId,
+              role: user.role,
+            },
+            "Google OAuth callback user cannot own a Google connection",
+          );
+          return reply.redirect(googleResultUrl(app, "error"));
         }
+
+        const exchange = await exchangeGoogleCode(config, query.code).catch(
+          (error: unknown) => {
+            request.log.error(
+              {
+                event: "google_oauth_token_exchange_failed",
+                reason:
+                  error instanceof GoogleRefreshTokenError
+                    ? "no_refresh_token"
+                    : "token_exchange_failed",
+                userId,
+                scope,
+                ...googleErrorFields(error),
+                err: error,
+              },
+              "Google OAuth token exchange failed",
+            );
+            return null;
+          },
+        );
+        if (!exchange) return reply.redirect(googleResultUrl(app, "error"));
+
+        const encrypted = encryptToken(exchange.refreshToken, config.tokenKey);
+        const now = new Date();
+        try {
+          await persistGoogleConnection(app.db, {
+            scope,
+            userId,
+            encryptedToken: encrypted,
+            accountEmail: exchange.accountEmail,
+            now,
+          });
+        } catch (error) {
+          request.log.error(
+            {
+              event: "google_oauth_persist_failed",
+              reason: "db_write_failed",
+              userId,
+              scope,
+              accountEmail: exchange.accountEmail,
+              err: error,
+            },
+            "Google Calendar connection was not saved",
+          );
+          return reply.redirect(googleResultUrl(app, "error"));
+        }
+
+        // The token is already stored; an audit-log failure must not turn a
+        // successful connection into an error redirect.
+        try {
+          if (scope === "school") {
+            await logActivity(app.db, {
+              actorId: userId,
+              action: "school.google_calendar_connected",
+              targetType: "school",
+              targetId: "google_meet_account",
+              summary:
+                exchange.accountEmail ?? "School Google Calendar connected",
+            });
+          } else {
+            await logActivity(app.db, {
+              actorId: userId,
+              action: "user.google_calendar_connected",
+              targetType: "user",
+              targetId: userId,
+              summary: exchange.accountEmail ?? "Google Calendar connected",
+            });
+          }
+        } catch (error) {
+          request.log.warn(
+            {
+              event: "google_oauth_activity_log_failed",
+              userId,
+              scope,
+              err: error,
+            },
+            "Google Calendar connection activity log failed",
+          );
+        }
+
+        request.log.info(
+          {
+            event: "google_oauth_callback_succeeded",
+            userId,
+            scope,
+            accountEmail: exchange.accountEmail,
+          },
+          "Google Calendar connected",
+        );
         return reply.redirect(googleResultUrl(app, "connected"));
       } catch (error) {
-        request.log.warn({ err: error }, "Google Calendar connect failed");
+        request.log.error(
+          {
+            event: "google_oauth_callback_failed",
+            reason: "unexpected_failure",
+            userId,
+            err: error,
+          },
+          "Google Calendar connect failed",
+        );
         return reply.redirect(googleResultUrl(app, "error"));
       }
     },

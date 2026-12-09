@@ -26,3 +26,8 @@ export function slotStartDate(date: string, time: string): Date {
 export function hoursUntil(date: string, time: string, now = new Date()): number {
   return (slotStartDate(date, time).getTime() - now.getTime()) / 3_600_000;
 }
+
+/** True once the slot's start time has passed, so it can no longer be opened or booked. */
+export function isSlotInPast(date: string, time: string, now = new Date()): boolean {
+  return slotStartDate(date, time).getTime() < now.getTime();
+}

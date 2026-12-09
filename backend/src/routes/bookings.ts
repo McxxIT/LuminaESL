@@ -21,7 +21,7 @@ import { getCreditBalance, lockStudentCredits } from "../lib/credits.js";
 import { resolveLessonDefaults } from "../lib/lesson-defaults.js";
 import { attachMeetingRoom, meetingConfigFromEnv } from "../lib/meeting-rooms.js";
 import { managerOwnsStudent, managerOwnsTeacher, managerTeam } from "../lib/scope.js";
-import { addMinutes, isValidClockTime, LESSON_MINUTES } from "../lib/time.js";
+import { addMinutes, isSlotInPast, isValidClockTime, LESSON_MINUTES } from "../lib/time.js";
 
 const idParams = z.object({ id: z.string().uuid() });
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -93,6 +93,9 @@ export const bookingRoutes: FastifyPluginAsync = async (app) => {
         !(await managerOwnsTeacher(app.db, request.user.sub, teacherId))
       ) {
         throw forbidden("This teacher is not on your team");
+      }
+      if (isSlotInPast(body.date, body.time)) {
+        throw badRequest("Past slots cannot be opened");
       }
 
       const [existing] = await app.db
@@ -212,6 +215,11 @@ export const bookingRoutes: FastifyPluginAsync = async (app) => {
             .where(eq(slotOpenings.id, body.slotId))
             .limit(1);
           if (!slot) throw notFound("Slot not found");
+          // A slot row survives until claimed, so an old opening can outlive its start time.
+          // Reject it inside the same transaction that would claim (delete) it.
+          if (isSlotInPast(slot.date, slot.time)) {
+            throw badRequest("That time has already passed. Choose a future slot");
+          }
 
           const balance = await getCreditBalance(tx, studentId);
           if (balance < 1) {

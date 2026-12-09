@@ -4,6 +4,7 @@ import {
   encryptToken,
   googleAuthUrl,
   googleConnectScope,
+  googleScopeGrantsCalendarEvents,
   googleTokenKey,
   signGoogleState,
   verifyGoogleState,
@@ -118,5 +119,33 @@ describe("googleAuthUrl", () => {
     expect(url.searchParams.get("access_type")).toBe("offline");
     expect(url.searchParams.get("prompt")).toBe("consent");
     expect(url.searchParams.get("state")).toBe("state-value");
+  });
+});
+
+describe("googleScopeGrantsCalendarEvents", () => {
+  it("accepts the requested calendar.events scope", () => {
+    expect(
+      googleScopeGrantsCalendarEvents(
+        "openid email https://www.googleapis.com/auth/calendar.events",
+      ),
+    ).toBe(true);
+  });
+
+  it("accepts a broader calendar grant that includes events", () => {
+    expect(
+      googleScopeGrantsCalendarEvents(
+        "https://www.googleapis.com/auth/calendar",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects identity-only grants (the reported callback scope)", () => {
+    expect(
+      googleScopeGrantsCalendarEvents(
+        "email https://www.googleapis.com/auth/userinfo.email openid",
+      ),
+    ).toBe(false);
+    expect(googleScopeGrantsCalendarEvents("")).toBe(false);
+    expect(googleScopeGrantsCalendarEvents(undefined)).toBe(false);
   });
 });
