@@ -6,6 +6,7 @@ import Spinner from "./shared/Spinner";
 import AuthPrivacyLink from "./shared/AuthPrivacyLink";
 import LoginScreen from "./LoginScreen";
 import SetPasswordScreen from "./SetPasswordScreen";
+import GoogleConnectPrompt from "./shared/GoogleConnectPrompt";
 import ManagerWorkspace from "./manager/ManagerWorkspace";
 import TeacherDashboard from "./teacher/TeacherDashboard";
 import StudentDashboard from "./student/StudentDashboard";
@@ -17,6 +18,8 @@ import { useAvatarSrc } from "../lib/hooks/useAvatarSrc";
 import { accountForUser, restoreSession, signOut } from "../lib/auth/session";
 import { isApiDataMode, isDemoMode } from "../lib/auth/mode";
 import { readSetPasswordToken } from "../lib/auth/invite-hash";
+import { markGooglePromptSeen, shouldPromptForGoogle } from "../lib/auth/google-prompt";
+import { API_BASE_URL, request } from "../lib/api/client";
 import { loadSchoolFromApi, refreshSchoolFromApi } from "../lib/school/api/bootstrap";
 import { captureLocalSnapshot } from "../lib/school/import/capture";
 import { clearSchoolSnapshot } from "../lib/school/store";
@@ -26,6 +29,16 @@ import type { Account } from "../lib/types";
 
 type ModalName = "help" | "logout" | null;
 type SchoolStatus = "idle" | "loading" | "ready" | "error";
+
+/** Mirrors `GET /auth/google/status`; only the fields the prompt needs. */
+type GoogleCalendarStatus = {
+  configured: boolean;
+  scope: "school" | "teacher";
+  connected: boolean;
+  accountEmail: string | null;
+  connectedAt: string | null;
+  schoolManaged: boolean;
+};
 
 export default function LuminaApp() {
   const [account, setAccount] = useState<Account | null>(null);
@@ -43,6 +56,8 @@ export default function LuminaApp() {
   const { user: authUser } = useAuth();
   const apiData = isApiDataMode();
   const authEmail = authUser?.email ?? null;
+  const authUserId = authUser?.id ?? null;
+  const authUserRole = authUser?.role ?? null;
   const effectiveAccount = isDemoMode() ? account : authUser ? accountForUser(authUser) : null;
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications(effectiveAccount);
   const currentUser = useCurrentUser(effectiveAccount);
@@ -51,6 +66,8 @@ export default function LuminaApp() {
   const schoolRetry = useRef(0);
   // Invitation token from `/#set-password=<token>` (API auth only; demo ignores the hash).
   const [inviteToken, setInviteToken] = useState<string | null>(null);
+  // One-time Google Calendar prompt for a teacher's first sign-in (API mode only).
+  const [googlePromptFor, setGooglePromptFor] = useState<string | null>(null);
 
   // Read in an effect, not a state initializer, so server and client render the same
   // markup. Idempotent (StrictMode-safe); `hashchange` picks up a link pasted into an
@@ -160,6 +177,31 @@ export default function LuminaApp() {
     };
   }, [apiData, authEmail, schoolAttempt]);
 
+  // First teacher sign-in: if the school has no central Google account and this
+  // teacher has not connected their own, offer to run the OAuth consent flow once.
+  // The check runs after the school bootstrap so it never races the workspace.
+  useEffect(() => {
+    if (!authUserId) return;
+    if (!apiData || authUserRole !== "teacher") return;
+    if (schoolStatus !== "ready" || schoolFor !== authEmail) return;
+    if (!shouldPromptForGoogle(authUserId)) return;
+
+    let cancelled = false;
+    request<GoogleCalendarStatus>("/auth/google/status")
+      .then((status) => {
+        if (cancelled) return;
+        if (status.configured && !status.connected && !status.schoolManaged) {
+          setGooglePromptFor(authUserId);
+        }
+      })
+      .catch(() => {
+        // A status failure must not block the workspace; Settings still offers connect.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiData, authUserRole, authUserId, authEmail, schoolFor, schoolStatus]);
+
   // A transient API/proxy outage must not leave a teacher on the error card:
   // retry with backoff so the workspace (and its class-start reminders) comes
   // back on its own. The manual "Try again" still works and resets the count.
@@ -222,12 +264,27 @@ export default function LuminaApp() {
     noticeTimer.current = window.setTimeout(() => setNotice(""), 2800);
   }
 
+  function dismissGooglePrompt() {
+    if (googlePromptFor) markGooglePromptSeen(googlePromptFor);
+    setGooglePromptFor(null);
+  }
+
+  function connectGoogleCalendar() {
+    if (googlePromptFor) markGooglePromptSeen(googlePromptFor);
+    setGooglePromptFor(null);
+    // Full navigation: Google's consent screen cannot be framed, and
+    // /auth/google/connect authenticates with the refresh cookie.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`${API_BASE_URL}/auth/google/connect`);
+  }
+
   function login(nextAccount: Account) {
     setAccount(nextAccount);
     setActiveNav("Overview");
     setStudentCredits(24);
     setOpenPopover(null);
     setModal(null);
+    setGooglePromptFor(null);
     // `lumina-account` is the demo session blob; API mode gets its session from the JWT cookie.
     if (isDemoMode()) window.localStorage.setItem("lumina-account", JSON.stringify(nextAccount));
   }
@@ -247,6 +304,7 @@ export default function LuminaApp() {
       window.localStorage.removeItem("lumina-account");
       setOpenPopover(null);
       setModal(null);
+      setGooglePromptFor(null);
       setSigningOut(false);
       if (apiData) {
         clearSchoolSnapshot();
@@ -356,6 +414,10 @@ export default function LuminaApp() {
 
     {notice && <div className="toast" role="status">{notice}</div>}
     {!notice && schoolStale && <div className="toast" role="status">API unreachable — showing saved school data.</div>}
+
+    {googlePromptFor && googlePromptFor === authUserId && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) dismissGooglePrompt(); }}>
+      <GoogleConnectPrompt onConnect={connectGoogleCalendar} onSkip={dismissGooglePrompt} />
+    </div>}
 
     {modal && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(null); }}>
       <section className="general-modal" role="dialog" aria-modal="true">
