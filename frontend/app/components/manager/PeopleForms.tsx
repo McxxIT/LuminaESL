@@ -7,7 +7,7 @@ import Modal from "../shared/Modal";
 import Spinner from "../shared/Spinner";
 import { teacherLevelOptions } from "../../lib/data";
 import type { Course, Guardian, SchoolUser } from "../../lib/school";
-import type { ServiceResult } from "../../lib/school/services";
+import { fail, type ServiceResult } from "../../lib/school/services";
 import { isApiDataMode } from "../../lib/auth/mode";
 
 const INVITE_NOTE = "We'll email them a link to set their password.";
@@ -202,10 +202,14 @@ export function CreditAdjustModal({ studentName, balance, onSubmit, onClose }: {
   const amount = Number(hours) || 0;
   const next = Number((balance + (direction === "add" ? amount : -amount)).toFixed(2));
   return <FormModal id="credit-form" eyebrow="CREDITS" title={`Adjust credits for ${studentName}`} description={`Current balance: ${balance.toFixed(2)} credits.`}
-    submitLabel="Save adjustment" onClose={onClose} onSubmit={() => onSubmit({ hours: direction === "add" ? amount : -amount, reason })}>
+    submitLabel="Save adjustment" onClose={onClose} onSubmit={() => {
+      if (!Number.isFinite(amount) || amount <= 0) return fail("Enter how many credits to add or remove.");
+      if (!reason.trim()) return fail("Add a reason for the adjustment.");
+      return onSubmit({ hours: direction === "add" ? amount : -amount, reason });
+    }}>
     <label>Change<select value={direction} onChange={(event) => setDirection(event.target.value as "add" | "remove")}><option value="add">Add credits</option><option value="remove">Remove credits</option></select></label>
-    <label>Credits<input type="number" min="0.25" step="0.25" value={hours} onChange={(event) => setHours(event.target.value)} /></label>
-    <label className="full-field">Reason<input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="e.g. Goodwill credit for a technical issue" /></label>
+    <label>Credits<input type="number" min="0.25" max="100" step="0.25" value={hours} onChange={(event) => setHours(event.target.value)} /></label>
+    <label className="full-field">Reason<input value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} placeholder="e.g. Goodwill credit for a technical issue" /></label>
     <p className="student-form-note full-field">New balance: <strong>{next.toFixed(2)} credits</strong>{next < 0 ? " (cannot go below zero)" : ""}</p>
   </FormModal>;
 }

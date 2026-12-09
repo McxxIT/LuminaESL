@@ -357,7 +357,12 @@ export function enrollStudent(actorId: string, studentId: string, teacherId: str
 export function adjustCredits(actorId: string, studentId: string, hours: number, reason: string): ServiceResult | Promise<ServiceResult> {
   if (isApiDataMode()) {
     return runAsync(async () => {
-      await recordCreditAdjustment(studentId, hours, reason.trim());
+      // Mirror the demo-mode guards here so a blank note or zero amount is a
+      // clear inline error instead of a generic 400 from the API validator.
+      if (!Number.isFinite(hours) || hours === 0) throw new ServiceError("Enter how many credits to add or remove.");
+      const note = reason.trim();
+      if (!note) throw new ServiceError("Add a reason for the adjustment.");
+      await recordCreditAdjustment(studentId, hours, note);
       await refreshSchoolAfterCommand();
     });
   }

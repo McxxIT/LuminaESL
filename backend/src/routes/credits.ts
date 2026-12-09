@@ -15,13 +15,32 @@ const listQuerySchema = z.object({
     .optional(),
 });
 
-const createCreditSchema = z.object({
+/**
+ * A staff credit entry. `hours` may be negative (removing credits) but never
+ * zero, and `description` is optional so a client that omits the note still
+ * records the entry with a reason-derived default instead of failing 400.
+ */
+export const createCreditSchema = z.object({
   studentId: z.string().uuid(),
-  hours: z.number().finite().min(-100).max(100),
+  hours: z
+    .number()
+    .finite()
+    .min(-100)
+    .max(100)
+    .refine((value) => value !== 0, "hours must not be zero"),
   amount: z.number().int().min(0).optional(),
   reason: z.enum(["purchase", "refund", "adjustment"]),
-  description: z.string().trim().min(1).max(500),
+  description: z.string().trim().max(500).optional(),
 });
+
+/** Ledger note used when the caller does not supply one. */
+export function defaultCreditDescription(
+  reason: "purchase" | "refund" | "adjustment",
+): string {
+  if (reason === "purchase") return "Lesson credits purchase";
+  if (reason === "refund") return "Lesson credit refund";
+  return "Credit adjustment";
+}
 
 export const creditRoutes: FastifyPluginAsync = async (app) => {
   app.get(
@@ -138,6 +157,8 @@ export const creditRoutes: FastifyPluginAsync = async (app) => {
 
       const entry = await app.db.transaction(async (tx) => {
         await lockStudentCredits(tx, body.studentId);
+        const description =
+          body.description?.trim() || defaultCreditDescription(body.reason);
         const [row] = await tx
           .insert(creditEntries)
           .values({
@@ -145,7 +166,7 @@ export const creditRoutes: FastifyPluginAsync = async (app) => {
             hours: body.hours,
             amount: body.amount ?? null,
             reason: body.reason,
-            description: body.description,
+            description,
             actorId: request.user.sub,
           })
           .returning();
