@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Icon from "../Icon";
 import TeacherNextClass from "./TeacherNextClass";
-import { buildDaySlots, formatSlotTiming, slotStartDate, type DaySlot } from "../../lib/scheduling";
+import { buildDaySlots, formatSlotTiming, slotStartDate, upcomingLessons, type DaySlot } from "../../lib/scheduling";
 import { formatLessonDate, parseISODate, todayISO } from "../../lib/student";
 import type { LessonAlarm } from "../../lib/hooks/useLessonAlarm";
 import type {
@@ -43,12 +43,7 @@ export default function TeacherOverview({ profile, lessons, students, tasks, clo
     () => lessons.filter((lesson) => lesson.date === today).sort((a, b) => a.time.localeCompare(b.time)),
     [lessons, today],
   );
-  const upcoming = useMemo(
-    () => lessons
-      .filter((lesson) => (lesson.status === "scheduled" || lesson.status === "live") && lesson.date >= today)
-      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)),
-    [lessons, today],
-  );
+  const upcoming = useMemo(() => upcomingLessons(lessons, now), [lessons, now]);
   const nextLesson = upcoming[0];
   const activeStudents = students.filter((student) => student.status !== "paused");
   const weeklyHours = lessons

@@ -22,19 +22,18 @@ import {
   type SchoolUser,
 } from "../../lib/school";
 import { assignTeacherToManager, createTeacher, recordTeacherAbsence, resetPersonPassword, setPersonStatus, updateTeacher } from "../../lib/school/services";
-import { slotStartDate } from "../../lib/scheduling";
-import { formatLessonDate, isoDaysFromNow, todayISO } from "../../lib/student";
+import { slotStartDate, upcomingLessons } from "../../lib/scheduling";
+import { formatLessonDate, isoDaysFromNow } from "../../lib/student";
 import { LessonStatusBadge, PersonAvatar, ScorePill, UserStatusBadge } from "./parts";
 import { InviteResultModal, ResendInviteButton, canResendInvite, type InviteResult } from "./InviteForms";
 import type { InviteOutcome } from "../../lib/api/types";
 
 function selectTeachers(data: SchoolData, user: SchoolUser) {
-  const today = todayISO();
   const weekEnd = isoDaysFromNow(7);
   const now = Date.now();
   return teachersForUser(data, user).map((teacher) => {
     const lessons = lessonsForTeacher(data, teacher.id);
-    const upcoming = lessons.filter((lesson) => (lesson.status === "scheduled" || lesson.status === "live") && lesson.date >= today);
+    const upcoming = upcomingLessons(lessons, new Date(now));
     const absentLessonIds = new Set(absencesForTeacher(data, teacher.id).map((absence) => absence.lessonId));
     // Lessons that have started (last 14 days) and could still be marked as a teacher absence.
     const recent = lessons

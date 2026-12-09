@@ -29,19 +29,20 @@ import {
   type SchoolUser,
 } from "../../lib/school";
 import { adjustCredits, assignPlanToLesson, createStudent, enrollStudent, resetPersonPassword, setPersonStatus, updateStudent } from "../../lib/school/services";
-import { formatLessonDate, todayISO } from "../../lib/student";
+import { upcomingLessons } from "../../lib/scheduling";
+import { formatLessonDate } from "../../lib/student";
 import { LessonStatusBadge, PersonAvatar, UserStatusBadge } from "./parts";
 import { InviteResultModal, ResendInviteButton, canResendInvite, type InviteResult } from "./InviteForms";
 import type { InviteOutcome } from "../../lib/api/types";
 
 function selectStudents(data: SchoolData, user: SchoolUser) {
-  const today = todayISO();
+  const now = new Date();
   return studentsForUser(data, user).map((student) => {
     const enrollment = enrollmentsForStudent(data, student.id).find((item) => item.status === "active");
     const lessons = lessonsForStudent(data, student.id);
     const completed = lessons.filter((lesson) => lesson.status === "completed");
     const attended = completed.filter((lesson) => lesson.attendance === "attended").length;
-    const upcoming = lessons.filter((lesson) => (lesson.status === "scheduled" || lesson.status === "live") && lesson.date >= today);
+    const upcoming = upcomingLessons(lessons, now);
     return {
       student,
       profile: studentProfile(data, student.id),

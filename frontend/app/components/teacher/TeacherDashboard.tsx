@@ -61,6 +61,7 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     students={state.students}
     closedSlots={state.closedSlots}
     openedSlots={state.openedSlots}
+    now={now}
     onAddLesson={workspace.addLesson}
     onRequestLessonCancellation={workspace.requestLessonCancellation}
     onWithdrawLessonCancellationRequest={workspace.withdrawLessonCancellationRequest}
@@ -72,6 +73,7 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
   if (activeNav === "Students") return <TeacherStudents
     students={state.students}
     lessons={state.lessons}
+    now={now}
     onAddNote={workspace.addStudentNote}
     onAssignHomework={workspace.assignHomework}
     onReviewHomework={workspace.reviewHomework}

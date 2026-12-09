@@ -12,7 +12,7 @@ import type { AddTeacherLessonInput, CancelLessonRequestInput, CompleteLessonInp
 import { teacherFocusOptions } from "../../lib/data";
 import type { ServiceCall } from "../../lib/school/services";
 import { downloadAttachmentFile } from "../../lib/school/attachment-download";
-import { buildDaySlots, canJoinLesson, hasLessonStarted, LESSON_SLOT_MINUTES } from "../../lib/scheduling";
+import { buildDaySlots, canJoinLesson, hasLessonEnded, hasLessonStarted, LESSON_SLOT_MINUTES, needsLessonReport } from "../../lib/scheduling";
 import { classifyRoom, classroomNotice, launchClassroom } from "../../lib/teacherClassroom";
 import {
   downloadTextFile,
@@ -52,6 +52,7 @@ type LessonsProps = {
   students: TeacherStudent[];
   closedSlots: TeacherSlotClosure[];
   openedSlots: TeacherSlotOpening[];
+  now: Date;
   onAddLesson: (input: AddTeacherLessonInput) => ServiceCall<unknown>;
   onRequestLessonCancellation: (id: string, input: CancelLessonRequestInput) => ServiceCall<unknown>;
   onWithdrawLessonCancellationRequest: (id: string) => ServiceCall<unknown>;
@@ -78,7 +79,7 @@ function withinLastDays(date: string, days: number) {
   return diff >= 0 && diff < days;
 }
 
-export default function TeacherLessons({ lessons, students, closedSlots, openedSlots, onAddLesson, onRequestLessonCancellation, onWithdrawLessonCancellationRequest, onCompleteLesson, onNavigate, onNotice }: LessonsProps) {
+export default function TeacherLessons({ lessons, students, closedSlots, openedSlots, now, onAddLesson, onRequestLessonCancellation, onWithdrawLessonCancellationRequest, onCompleteLesson, onNavigate, onNotice }: LessonsProps) {
   function openTimesForDate(date: string, excludedLessonId?: string) {
     return buildDaySlots({ date, closures: closedSlots, openedSlots, lessons, excludedLessonId, includeClosed: false })
       .map((slot) => slot.time);
@@ -111,19 +112,24 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
     [addForm.date, closedSlots, openedSlots, lessons],
   );
   const counts = useMemo(() => ({
-    upcoming: lessons.filter((lesson) => lesson.status === "scheduled" || lesson.status === "live").length,
-    completed: lessons.filter((lesson) => lesson.status === "completed").length,
+    upcoming: lessons.filter((lesson) => (lesson.status === "scheduled" || lesson.status === "live") && !hasLessonEnded(lesson, now)).length,
+    // A lesson that has ended but was never reported is still finished, so it belongs here.
+    completed: lessons.filter((lesson) => lesson.status === "completed" || needsLessonReport(lesson, now)).length,
     cancelled: lessons.filter((lesson) => lesson.status === "cancelled").length,
-  }), [lessons]);
+  }), [lessons, now]);
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
     return lessons
-      .filter((lesson) => tab === "upcoming" ? lesson.status === "scheduled" || lesson.status === "live" : lesson.status === tab)
+      .filter((lesson) => tab === "upcoming"
+        ? (lesson.status === "scheduled" || lesson.status === "live") && !hasLessonEnded(lesson, now)
+        : tab === "completed"
+          ? lesson.status === "completed" || needsLessonReport(lesson, now)
+          : lesson.status === "cancelled")
       .filter((lesson) => studentFilter === "all" || lesson.studentId === studentFilter)
       .filter((lesson) => !search || `${lesson.title} ${lesson.studentName} ${lesson.focus.join(" ")}`.toLowerCase().includes(search))
       .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
-  }, [lessons, query, studentFilter, tab]);
+  }, [lessons, query, studentFilter, tab, now]);
 
   const today = todayISO();
   const todaysLessons = lessons.filter((lesson) => lesson.date === today);
@@ -282,6 +288,9 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
   }
 
   function statusPill(lesson: TeacherLesson) {
+    if (needsLessonReport(lesson, now)) {
+      return <span className="teacher-lesson-status needs-report">Needs report</span>;
+    }
     return <span className={`teacher-lesson-status ${lesson.status}`}>{statusLabels[lesson.status]}</span>;
   }
 
@@ -326,15 +335,21 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
             </div>
           </button>
           <div className="lesson-card-actions">
-            {lesson.status === "scheduled" && <>
+            {needsLessonReport(lesson, now) ? <>
               <button type="button" className="secondary-button compact-button" onClick={() => setSelectedId(lesson.id)}><Icon name="file" size={14} /> View</button>
               {lesson.cancellation?.status === "pending" && <span className="teacher-slot-badge pending">Cancellation pending</span>}
-            </>}
-            {lesson.status === "live" && <>
-              {canJoinLesson(lesson)
-                ? <JoinMeetingButton meetingUrl={lesson.meetingUrl} onUnavailable={() => void joinLesson(lesson)} />
-                : <button type="button" className="secondary-button compact-button" onClick={() => setSelectedId(lesson.id)}><Icon name="file" size={14} /> View</button>}
-              <button type="button" className="secondary-button compact-button" onClick={() => openComplete(lesson)}><Icon name="check" size={14} /> Complete</button>
+              <button type="button" className="secondary-button compact-button" onClick={() => openComplete(lesson)}><Icon name="check" size={14} /> Add report</button>
+            </> : <>
+              {lesson.status === "scheduled" && <>
+                <button type="button" className="secondary-button compact-button" onClick={() => setSelectedId(lesson.id)}><Icon name="file" size={14} /> View</button>
+                {lesson.cancellation?.status === "pending" && <span className="teacher-slot-badge pending">Cancellation pending</span>}
+              </>}
+              {lesson.status === "live" && <>
+                {canJoinLesson(lesson)
+                  ? <JoinMeetingButton meetingUrl={lesson.meetingUrl} onUnavailable={() => void joinLesson(lesson)} />
+                  : <button type="button" className="secondary-button compact-button" onClick={() => setSelectedId(lesson.id)}><Icon name="file" size={14} /> View</button>}
+                <button type="button" className="secondary-button compact-button" onClick={() => openComplete(lesson)}><Icon name="check" size={14} /> Complete</button>
+              </>}
             </>}
             {lesson.status === "completed" && <button type="button" className="secondary-button compact-button" onClick={() => setSelectedId(lesson.id)}><Icon name="file" size={14} /> View report</button>}
             {lesson.status === "cancelled" && <span className="teacher-cancelled-note">{lesson.cancelReason ?? "Cancelled"}</span>}
@@ -344,7 +359,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
         {filtered.length === 0 && <div className="student-empty-state">
           <div className="student-empty-icon"><Icon name={tab === "upcoming" ? "calendar" : tab === "completed" ? "check" : "clock"} size={22} /></div>
           <h3>No {tab} lessons found</h3>
-          <p>{query || studentFilter !== "all" ? "Try clearing your search or choosing another student." : tab === "upcoming" ? "Add a lesson to this week's schedule." : "Lessons will appear here after you complete or cancel them."}</p>
+          <p>{query || studentFilter !== "all" ? "Try clearing your search or choosing another student." : tab === "upcoming" ? "Add a lesson to this week's schedule." : tab === "completed" ? "Finished lessons appear here, with a report once you add one." : "Cancelled lessons will appear here."}</p>
           {tab === "upcoming" && <button type="button" className="primary-button" onClick={openAdd}><Icon name="plus" size={15} /> Add lesson</button>}
         </div>}
       </div>
@@ -354,6 +369,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
       footer={<>
         <button type="button" className="cancel-button" onClick={() => setSelectedId(null)}>Close</button>
         {selected.status === "scheduled" && <>
+          {needsLessonReport(selected, now) && <button type="button" className="secondary-button" onClick={() => openComplete(selected)}>Add report</button>}
           {selected.cancellation?.status === "pending"
             ? <AsyncButton className="danger-outline-button" pendingLabel="Withdrawing…" onAction={async () => { await withdrawCancellation(selected); setSelectedId(null); }}>Withdraw request</AsyncButton>
             : !hasLessonStarted(selected) && <button type="button" className="danger-outline-button" onClick={() => openCancel(selected)}>Request cancellation</button>}

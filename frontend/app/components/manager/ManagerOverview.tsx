@@ -15,6 +15,7 @@ import {
   type SchoolData,
   type SchoolUser,
 } from "../../lib/school";
+import { upcomingLessons } from "../../lib/scheduling";
 import { formatLessonDate, isoDaysFromNow, todayISO } from "../../lib/student";
 import { firstName, LessonStatusBadge, PersonAvatar, ScorePill } from "./parts";
 
@@ -25,10 +26,11 @@ function selectOverview(data: SchoolData, user: SchoolUser) {
   const students = studentsForUser(data, user);
   const lessons = lessonsForUser(data, user);
   const todays = lessons.filter((lesson) => lesson.date === today);
-  const upcomingWeek = lessons.filter((lesson) => lesson.status === "scheduled" && lesson.date >= today && lesson.date <= weekEnd);
+  const now = new Date();
+  const upcomingWeek = upcomingLessons(lessons, now).filter((lesson) => lesson.date <= weekEnd);
   const team = teachers.map((teacher) => {
     const teacherLessons = lessons.filter((lesson) => lesson.teacherId === teacher.id);
-    const next = teacherLessons.find((lesson) => (lesson.status === "scheduled" || lesson.status === "live") && lesson.date >= today);
+    const next = upcomingLessons(teacherLessons, now)[0];
     return {
       teacher,
       managerName: nameOf(data, managerIdForTeacher(data, teacher.id), "Unassigned"),

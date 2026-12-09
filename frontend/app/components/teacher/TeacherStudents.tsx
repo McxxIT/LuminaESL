@@ -4,13 +4,15 @@ import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import StudentModal from "../student/StudentModal";
 import Spinner from "../shared/Spinner";
-import { downloadTextFile, formatLessonDate, todayISO } from "../../lib/student";
+import { hasLessonEnded } from "../../lib/scheduling";
+import { downloadTextFile, formatLessonDate } from "../../lib/student";
 import type { ServiceCall } from "../../lib/school/services";
 import type { TeacherHomework, TeacherLesson, TeacherStudent } from "../../lib/types";
 
 type StudentsProps = {
   students: TeacherStudent[];
   lessons: TeacherLesson[];
+  now: Date;
   onAddNote: (studentId: string, body: string) => void;
   onAssignHomework: (studentId: string, title: string, dueLabel: string) => ServiceCall<unknown>;
   onReviewHomework: (homeworkId: string, feedback: string, grade: string) => ServiceCall<unknown>;
@@ -29,7 +31,7 @@ const homeworkLabels: Record<TeacherStudent["homework"][number]["status"], strin
   reviewed: "Reviewed",
 };
 
-export default function TeacherStudents({ students, lessons, onAddNote, onAssignHomework, onReviewHomework, onNotice }: StudentsProps) {
+export default function TeacherStudents({ students, lessons, now, onAddNote, onAssignHomework, onReviewHomework, onNotice }: StudentsProps) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -42,7 +44,6 @@ export default function TeacherStudents({ students, lessons, onAddNote, onAssign
 
   const selected = students.find((student) => student.id === selectedId) ?? null;
   const homeworkTarget = students.find((student) => student.id === homeworkTargetId) ?? null;
-  const today = todayISO();
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -59,7 +60,7 @@ export default function TeacherStudents({ students, lessons, onAddNote, onAssign
 
   function nextLessonFor(student: TeacherStudent) {
     return lessons
-      .filter((lesson) => lesson.studentId === student.id && (lesson.status === "scheduled" || lesson.status === "live") && lesson.date >= today)
+      .filter((lesson) => lesson.studentId === student.id && (lesson.status === "scheduled" || lesson.status === "live") && !hasLessonEnded(lesson, now))
       .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))[0];
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { countdownParts, hasLessonStarted, lessonPhase, nextUpcomingLesson, upcomingLessons } from "@/app/lib/scheduling";
+import { countdownParts, hasLessonEnded, hasLessonStarted, lessonPhase, needsLessonReport, nextUpcomingLesson, upcomingLessons } from "@/app/lib/scheduling";
 
 type Row = { id: string; date: string; time: string; endTime: string; status: string };
 
@@ -68,6 +68,29 @@ describe("upcomingLessons", () => {
       lesson({ id: "kept", date: "2026-12-02", time: "10:10" }),
     ];
     expect(upcomingLessons(lessons, now).map((item) => item.id)).toEqual(["kept"]);
+  });
+});
+
+describe("hasLessonEnded", () => {
+  const now = new Date(2026, 11, 2, 10, 40, 0);
+
+  test("is false until the end time and true once it has passed", () => {
+    const upcoming = lesson({ id: "later", date: "2026-12-02", time: "10:20" });
+    expect(hasLessonEnded(upcoming, now)).toBe(false);
+    expect(hasLessonEnded(upcoming, new Date(2026, 11, 2, 10, 45, 0))).toBe(true);
+    expect(hasLessonEnded(lesson({ id: "past", date: "2026-12-01", time: "09:00" }), now)).toBe(true);
+  });
+});
+
+describe("needsLessonReport", () => {
+  const now = new Date(2026, 11, 2, 10, 40, 0);
+
+  test("flags only scheduled or live lessons that have already ended", () => {
+    expect(needsLessonReport(lesson({ id: "ended", date: "2026-12-02", time: "10:00" }), now)).toBe(true);
+    expect(needsLessonReport(lesson({ id: "ended-live", date: "2026-12-02", time: "10:00", status: "live" }), now)).toBe(true);
+    expect(needsLessonReport(lesson({ id: "later", date: "2026-12-02", time: "11:00" }), now)).toBe(false);
+    expect(needsLessonReport(lesson({ id: "done", date: "2026-12-02", time: "10:00", status: "completed" }), now)).toBe(false);
+    expect(needsLessonReport(lesson({ id: "cancelled", date: "2026-12-02", time: "10:00", status: "cancelled" }), now)).toBe(false);
   });
 });
 

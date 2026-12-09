@@ -188,6 +188,19 @@ export function hasLessonStarted(lesson: { date: string; time: string }, now = n
   return slotStartDate(lesson.date, lesson.time).getTime() <= now.getTime();
 }
 
+/** True once the end time has passed, so the lesson is finished even if nobody completed it yet. */
+export function hasLessonEnded(lesson: { date: string; endTime: string }, now = new Date()) {
+  return slotStartDate(lesson.date, lesson.endTime).getTime() <= now.getTime();
+}
+
+/**
+ * A scheduled or live lesson whose end time has passed without being marked complete. It is
+ * finished on the calendar but still needs the teacher's lesson report.
+ */
+export function needsLessonReport(lesson: { date: string; endTime: string; status: string }, now = new Date()) {
+  return (lesson.status === "scheduled" || lesson.status === "live") && hasLessonEnded(lesson, now);
+}
+
 /** A lesson can be joined only while it is not completed/cancelled and its end time has not passed. */
 export function canJoinLesson(lesson: { date: string; endTime: string; status: string }, now = new Date()) {
   if (lesson.status === "completed" || lesson.status === "cancelled") return false;

@@ -1194,6 +1194,7 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 .teacher-lesson-status.live { background: #f0f9ff; border: 1px solid #bae6fd; color: #0284c7; }
 .teacher-lesson-status.completed { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
 .teacher-lesson-status.cancelled { background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; }
+.teacher-lesson-status.needs-report { background: #fff7ed; border: 1px solid #fed7aa; color: #c2410c; }
 
 
 
