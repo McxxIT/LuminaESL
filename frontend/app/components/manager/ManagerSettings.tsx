@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Icon from "../Icon";
-import PasswordChangeCard from "../shared/PasswordChangeCard";
 import Toggle from "../student/Toggle";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { getNotificationState, saveNotificationState } from "../../lib/school/api/notifications";
 import { DEFAULT_STAFF_PREFERENCES, staffPreferencesKey, type StaffPreferences } from "../../lib/hooks/useNotifications";
 import { usePersonalValue } from "../../lib/hooks/usePersonalValue";
 import { resetSchool, type NotificationCategory, type SchoolUser } from "../../lib/school";
+
+type SettingsTab = "notifications" | "security";
 
 const categories: { key: NotificationCategory; title: string; description: string }[] = [
   { key: "approvals", title: "Requests waiting for approval", description: "Slot closures and lesson cancellations from your teachers." },
@@ -17,14 +18,14 @@ const categories: { key: NotificationCategory; title: string; description: strin
   { key: "quality", title: "Low ratings", description: "2-star or lower ratings from students or parents in the last week." },
 ];
 
-/** Settings for the admin and managers: which notifications to get, session, and (admin) demo reset. */
-export default function ManagerSettings({ user, onNavigate, onRequestLogout, onNotice }: {
+/** Settings for the admin and managers: notifications, password security, and (admin) demo reset. */
+export default function ManagerSettings({ user, onNavigate, onNotice }: {
   user: SchoolUser;
   onNavigate: (page: string) => void;
-  onRequestLogout: () => void;
   onNotice: (message: string) => void;
 }) {
   const isAdmin = user.role === "admin";
+  const [tab, setTab] = useState<SettingsTab>("notifications");
   const [prefs, setPrefs] = usePersonalValue<StaffPreferences>(staffPreferencesKey(user.email), DEFAULT_STAFF_PREFERENCES);
   const [resetOpen, setResetOpen] = useState(false);
   const enabled = categories.filter((category) => !prefs.mutedCategories.includes(category.key)).length;
@@ -60,28 +61,39 @@ export default function ManagerSettings({ user, onNavigate, onRequestLogout, onN
       </div>
     </section>
 
+    <div className="student-tabbar settings-tabs" role="tablist" aria-label="Settings sections">
+      <button type="button" role="tab" aria-selected={tab === "notifications"} className={`student-tab ${tab === "notifications" ? "active" : ""}`} onClick={() => setTab("notifications")}>Notifications<span>{enabled}</span></button>
+      <button type="button" role="tab" aria-selected={tab === "security"} className={`student-tab ${tab === "security" ? "active" : ""}`} onClick={() => setTab("security")}>Security &amp; Account</button>
+    </div>
+
     <div className="student-settings-layout">
       <div className="student-settings-main">
-        <section className="panel student-panel student-settings-card">
+        {tab === "notifications" && <section className="panel student-panel student-settings-card">
           <div className="panel-header"><div><h2>Notifications</h2><p>{enabled} of {categories.length} types on · shown in the bell at the top right</p></div><span className="setting-count">{enabled} on</span></div>
           <div className="student-settings-list">
             {categories.map((category) => <Toggle key={category.key} checked={!prefs.mutedCategories.includes(category.key)} onChange={(on) => toggle(category.key, on)} title={category.title} description={category.description} />)}
           </div>
-        </section>
-
-        <PasswordChangeCard onNotice={onNotice} />
-
-        <section className="panel student-panel danger-zone">
-          <div><span className="eyebrow">ACCOUNT ACCESS</span><h2>Sign out</h2><p>You can sign back in at any time.</p></div>
-          <button type="button" className="danger-outline-button" onClick={onRequestLogout}><Icon name="logout" size={15} /> Sign out</button>
-        </section>
-
-        {isAdmin && !isApiDataMode() && <section className="panel student-panel danger-zone">
-          <div><span className="eyebrow">DEMO DATA</span><h2>Reset the demo school</h2><p>Restore every account&apos;s lessons, people, courses, and credits to the original demo. Personal preferences are kept.</p></div>
-          {resetOpen
-            ? <div className="inline-confirm"><span>Reset the demo school for every account?</span><button type="button" className="cancel-button" onClick={() => setResetOpen(false)}>Keep data</button><button type="button" className="danger-button" onClick={() => { resetSchool(); setResetOpen(false); onNotice("The demo school was reset."); }}>Reset now</button></div>
-            : <button type="button" className="danger-outline-button" onClick={() => setResetOpen(true)}><Icon name="repeat" size={15} /> Reset demo</button>}
         </section>}
+
+        {tab === "security" && <>
+          <section className="panel student-panel student-settings-card">
+            <div className="panel-header"><div><h2>Password &amp; security</h2><p>Manage the password you use to sign in to Lumina</p></div><span className="metric-icon green"><Icon name="shield" /></span></div>
+            <div className="settings-security-row">
+              <div>
+                <strong>Account password</strong>
+                <p>{isApiDataMode() ? "Update your current password and sign out other devices." : "Demo mode — review password behavior and security details."}</p>
+              </div>
+              <button type="button" className="secondary-button" onClick={() => onNavigate("Change password")}><Icon name="lock" size={15} /> Change password</button>
+            </div>
+          </section>
+
+          {isAdmin && !isApiDataMode() && <section className="panel student-panel danger-zone">
+            <div><span className="eyebrow">DEMO DATA</span><h2>Reset the demo school</h2><p>Restore every account&apos;s lessons, people, courses, and credits to the original demo. Personal preferences are kept.</p></div>
+            {resetOpen
+              ? <div className="inline-confirm"><span>Reset the demo school for every account?</span><button type="button" className="cancel-button" onClick={() => setResetOpen(false)}>Keep data</button><button type="button" className="danger-button" onClick={() => { resetSchool(); setResetOpen(false); onNotice("The demo school was reset."); }}>Reset now</button></div>
+              : <button type="button" className="danger-outline-button" onClick={() => setResetOpen(true)}><Icon name="repeat" size={15} /> Reset demo</button>}
+          </section>}
+        </>}
       </div>
 
       <aside className="student-settings-side">

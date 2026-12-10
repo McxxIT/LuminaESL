@@ -11,6 +11,7 @@ import ManagerWorkspace from "./manager/ManagerWorkspace";
 import TeacherDashboard from "./teacher/TeacherDashboard";
 import StudentDashboard from "./student/StudentDashboard";
 import NotificationPanel, { type AppNotification } from "./NotificationPanel";
+import ChangePasswordPage from "./shared/ChangePasswordPage";
 import { useNotifications } from "../lib/hooks/useNotifications";
 import { useAuth } from "../lib/hooks/useAuth";
 import { useCurrentUser } from "../lib/hooks/useCurrentUser";
@@ -50,7 +51,7 @@ export default function LuminaApp() {
   const [activeNav, setActiveNav] = useState("Overview");
   const [notice, setNotice] = useState("");
   const [studentCredits, setStudentCredits] = useState(24);
-  const [openPopover, setOpenPopover] = useState<"notifications" | null>(null);
+  const [openPopover, setOpenPopover] = useState<"notifications" | "account" | null>(null);
   const [modal, setModal] = useState<ModalName>(null);
   const [signingOut, setSigningOut] = useState(false);
   const { user: authUser } = useAuth();
@@ -64,6 +65,8 @@ export default function LuminaApp() {
   const accountAvatarSrc = useAvatarSrc(currentUser?.avatarUrl);
   const noticeTimer = useRef<number | null>(null);
   const schoolRetry = useRef(0);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const notificationsMenuRef = useRef<HTMLDivElement | null>(null);
   // Invitation token from `/#set-password=<token>` (API auth only; demo ignores the hash).
   const [inviteToken, setInviteToken] = useState<string | null>(null);
   // One-time Google Calendar prompt for a teacher's first sign-in (API mode only).
@@ -245,6 +248,19 @@ export default function LuminaApp() {
   }, [apiData, authEmail, schoolFor, schoolStatus]);
 
   useEffect(() => {
+    if (!openPopover) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (openPopover === "account" && accountMenuRef.current?.contains(target)) return;
+      if (openPopover === "notifications" && notificationsMenuRef.current?.contains(target)) return;
+      setOpenPopover(null);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [openPopover]);
+
+  useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       if (openPopover) setOpenPopover(null);
@@ -381,34 +397,80 @@ export default function LuminaApp() {
       </nav>
       <div className="sidebar-spacer" />
       <div className="sidebar-bottom">
-        <button type="button" className="nav-item" onClick={() => setModal("help")}><Icon name="help" /><span>Help center</span></button>
-        <button type="button" className={`nav-item ${activeNav === "Settings" ? "active" : ""}`} onClick={openSettings} aria-current={activeNav === "Settings" ? "page" : undefined}><Icon name="settings" /><span>Settings</span></button>
-        <button type="button" className="nav-item logout-nav" onClick={() => setModal("logout")}><Icon name="logout" /><span>Log out</span></button>
-        <button type="button" className={`profile-card profile-card-button ${activeNav === "Profile" ? "active" : ""}`} onClick={openProfile} aria-label="Open profile" aria-current={activeNav === "Profile" ? "page" : undefined}>
-          {accountAvatarSrc ? <img className="avatar avatar-image" src={accountAvatarSrc} alt="" /> : <div className="avatar avatar-indigo">{accountInitials}</div>}
-          <div><strong>{effectiveAccount.name}</strong><small>{roleLabel}</small></div>
-          <span className="profile-card-more"><Icon name="user" size={16} /></span>
-        </button>
+        <div className="popover-anchor sidebar-account-anchor" ref={accountMenuRef}>
+          {openPopover === "account" && (
+            <div className="popover account-panel sidebar-account-menu" role="menu" aria-label="Account menu">
+              <div className="account-summary">
+                {accountAvatarSrc ? <img className="avatar avatar-image" src={accountAvatarSrc} alt="" /> : <div className="avatar avatar-indigo">{accountInitials}</div>}
+                <div className="account-summary-copy">
+                  <strong>{effectiveAccount.name}</strong>
+                  <small>{effectiveAccount.email}</small>
+                </div>
+              </div>
+              <div className="account-actions">
+                <button type="button" role="menuitem" className={activeNav === "Profile" ? "is-active" : undefined} onClick={openProfile}>
+                  <Icon name="user" size={15} /><span>Profile</span>
+                </button>
+                <button type="button" role="menuitem" className={activeNav === "Settings" || activeNav === "Change password" ? "is-active" : undefined} onClick={openSettings}>
+                  <Icon name="settings" size={15} /><span>Settings</span>
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setOpenPopover(null); setModal("help"); }}>
+                  <Icon name="help" size={15} /><span>Help center</span>
+                </button>
+                <div className="account-divider" role="separator" />
+                <button type="button" role="menuitem" className="danger-action" onClick={() => { setOpenPopover(null); setModal("logout"); }}>
+                  <Icon name="logout" size={15} /><span>Log out</span>
+                </button>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            className={`profile-card profile-card-button ${openPopover === "account" || activeNav === "Profile" || activeNav === "Settings" || activeNav === "Change password" ? "active" : ""}`}
+            onClick={() => setOpenPopover(openPopover === "account" ? null : "account")}
+            aria-label="Account menu"
+            aria-haspopup="menu"
+            aria-expanded={openPopover === "account"}
+          >
+            {accountAvatarSrc ? <img className="avatar avatar-image" src={accountAvatarSrc} alt="" /> : <div className="avatar avatar-indigo">{accountInitials}</div>}
+            <div className="profile-card-copy"><strong>{effectiveAccount.name}</strong><small>{roleLabel}</small></div>
+            <span className={`profile-card-more ${openPopover === "account" ? "is-open" : ""}`}><Icon name="chevron" size={16} /></span>
+          </button>
+        </div>
       </div>
     </aside>
 
     <main className="main-content">
       <header className="topbar">
-        <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-slash">/</span><strong>{activeNav}</strong></div>
+        <div className="breadcrumb">
+          <span>Workspace</span>
+          <span className="breadcrumb-slash">/</span>
+          {activeNav === "Change password" ? (
+            <>
+              <button type="button" className="breadcrumb-link" onClick={() => navigate("Settings")}>Settings</button>
+              <span className="breadcrumb-slash">/</span>
+              <strong>Change password</strong>
+            </>
+          ) : (
+            <strong>{activeNav}</strong>
+          )}
+        </div>
         <div className="topbar-actions">
           {effectiveAccount.role === "student" && <button type="button" className="student-credit-chip" onClick={() => navigate("Billing")}><span>LESSON CREDITS</span><strong>{studentCredits.toFixed(1)} credits</strong></button>}
-          <div className="popover-anchor">
+          <div className="popover-anchor" ref={notificationsMenuRef}>
             <button type="button" className="icon-button notification-button" aria-label="Notifications" onClick={() => setOpenPopover(openPopover === "notifications" ? null : "notifications")}><Icon name="bell" /><span className={`notification-dot ${unreadCount > 0 ? "" : "hidden-dot"}`} /></button>
             {openPopover === "notifications" && <NotificationPanel notifications={notifications} onOpen={openNotification} onMarkAllRead={markAllRead} onClose={() => setOpenPopover(null)} />}
           </div>
         </div>
       </header>
       <div className="content-wrap">
-        {effectiveAccount.role === "admin" || effectiveAccount.role === "manager"
-          ? <ManagerWorkspace account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} onRequestLogout={() => setModal("logout")} />
-          : effectiveAccount.role === "teacher"
-            ? <TeacherDashboard account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} onRequestLogout={() => setModal("logout")} />
-            : <StudentDashboard account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} onCreditChange={setStudentCredits} onRequestLogout={() => setModal("logout")} />}
+        {activeNav === "Change password"
+          ? <ChangePasswordPage onBack={() => navigate("Settings")} onNotice={showNotice} />
+          : effectiveAccount.role === "admin" || effectiveAccount.role === "manager"
+            ? <ManagerWorkspace account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} />
+            : effectiveAccount.role === "teacher"
+              ? <TeacherDashboard account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} />
+              : <StudentDashboard account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} onCreditChange={setStudentCredits} />}
       </div>
     </main>
 

@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
-import { PasswordInput } from "../shared/PasswordInput";
 import ProfileAvatar from "../shared/ProfileAvatar";
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import type { BookableTutor } from "./useStudentWorkspace";
@@ -16,7 +15,6 @@ type ProfileProps = {
   onSaveProfile: (profile: StudentProfile) => void;
   onUpdateAccount: (account: Account) => void;
   onNavigate: (page: string) => void;
-  onRequestLogout: () => void;
   onNotice: (message: string) => void;
 };
 
@@ -24,9 +22,8 @@ const timezones = ["Asia/Singapore (UTC+8)", "Asia/Tokyo (UTC+9)", "Europe/Londo
 const languages = ["Mandarin Chinese", "Japanese", "Korean", "Spanish", "Portuguese", "Arabic", "Vietnamese", "Thai", "English"];
 const levels = ["A1 Beginner", "A2 Elementary", "B1 Intermediate", "B2 Upper intermediate", "C1 Advanced", "C2 Proficient"];
 
-export default function StudentProfile({ account, profile, tutor, onSaveProfile, onUpdateAccount, onNavigate, onRequestLogout, onNotice }: ProfileProps) {
+export default function StudentProfile({ account, profile, tutor, onSaveProfile, onUpdateAccount, onNavigate, onNotice }: ProfileProps) {
   const [draft, setDraft] = useState<StudentProfile>(profile);
-  const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
   const currentUser = useCurrentUser(account);
 
   const completion = useMemo(() => {
@@ -46,24 +43,6 @@ export default function StudentProfile({ account, profile, tutor, onSaveProfile,
     onSaveProfile(next);
     onUpdateAccount({ ...account, name: next.name });
     onNotice("Profile updated.");
-  }
-
-  function updatePassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!passwords.current.trim()) {
-      onNotice("Enter your current password.");
-      return;
-    }
-    if (passwords.next.length < 8) {
-      onNotice("Your new password must be at least 8 characters.");
-      return;
-    }
-    if (passwords.next !== passwords.confirm) {
-      onNotice("The new passwords do not match.");
-      return;
-    }
-    setPasswords({ current: "", next: "", confirm: "" });
-    onNotice("Password updated successfully.");
   }
 
   return <div className="role-workspace student-page">
@@ -116,19 +95,15 @@ export default function StudentProfile({ account, profile, tutor, onSaveProfile,
           <div className="student-form-actions"><button type="button" className="text-button" onClick={() => onNavigate("Progress")}>View progress report <Icon name="arrow" size={14} /></button><button type="button" className="primary-button" disabled={!changed} onClick={() => saveProfile()}>Save learning plan</button></div>
         </section>
 
-        <section className="panel student-panel">
-          <div className="panel-header"><div><h2>Password & security</h2><p>Use a strong password you do not reuse elsewhere</p></div><span className="metric-icon green"><Icon name="shield" /></span></div>
-          <form className="student-form-grid" onSubmit={updatePassword}>
-            <label className="full-field">Current password<PasswordInput value={passwords.current} onChange={(event) => setPasswords({ ...passwords, current: event.target.value })} autoComplete="current-password" /></label>
-            <label>New password<PasswordInput value={passwords.next} onChange={(event) => setPasswords({ ...passwords, next: event.target.value })} autoComplete="new-password" placeholder="At least 8 characters" /></label>
-            <label>Confirm new password<PasswordInput value={passwords.confirm} onChange={(event) => setPasswords({ ...passwords, confirm: event.target.value })} autoComplete="new-password" /></label>
-            <div className="full-field student-form-actions"><button type="submit" className="secondary-button"><Icon name="lock" size={15} /> Update password</button></div>
-          </form>
-        </section>
-
-        <section className="panel student-panel danger-zone">
-          <div><span className="eyebrow">ACCOUNT ACCESS</span><h2>Session & account</h2><p>Sign out on this device. Your learning history and saved work stay safe.</p></div>
-          <button type="button" className="danger-outline-button" onClick={onRequestLogout}><Icon name="logout" size={15} /> Sign out</button>
+        <section className="panel student-panel student-settings-card">
+          <div className="panel-header"><div><h2>Password &amp; security</h2><p>Use a strong password you do not reuse elsewhere</p></div><span className="metric-icon green"><Icon name="shield" /></span></div>
+          <div className="settings-security-row">
+            <div>
+              <strong>Account password</strong>
+              <p>Open the security screen to update your password.</p>
+            </div>
+            <button type="button" className="secondary-button" onClick={() => onNavigate("Change password")}><Icon name="lock" size={15} /> Change password</button>
+          </div>
         </section>
       </div>
 

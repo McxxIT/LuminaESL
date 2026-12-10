@@ -25,12 +25,11 @@ function selectScope(data: SchoolData, user: SchoolUser) {
 }
 
 /** Profile page for the admin and managers: name (shared), contact details, and their scope. */
-export default function ManagerProfile({ user, account, onUpdateAccount, onNavigate, onRequestLogout, onNotice }: {
+export default function ManagerProfile({ user, account, onUpdateAccount, onNavigate, onNotice }: {
   user: SchoolUser;
   account: Account;
   onUpdateAccount: (account: Account) => void;
   onNavigate: (page: string) => void;
-  onRequestLogout: () => void;
   onNotice: (message: string) => void;
 }) {
   const isAdmin = user.role === "admin";
@@ -92,11 +91,6 @@ export default function ManagerProfile({ user, account, onUpdateAccount, onNavig
           {error && <p className="form-error manager-profile-error" role="alert"><Icon name="x" size={14} /> {error}</p>}
           <div className="student-form-actions"><button type="button" className="cancel-button" onClick={() => setDraft({ name: user.name, title: prefs.title, phone: prefs.phone, bio: prefs.bio })} disabled={!changed || saving}>Discard changes</button><button type="submit" className="primary-button" disabled={!changed || saving} aria-busy={saving || undefined}>{saving ? <><Spinner />Saving…</> : "Save profile"}</button></div>
         </form>
-
-        <section className="panel student-panel danger-zone">
-          <div><span className="eyebrow">ACCOUNT ACCESS</span><h2>Session</h2><p>Sign out on this device. Everything you manage stays saved.</p></div>
-          <button type="button" className="danger-outline-button" onClick={onRequestLogout}><Icon name="logout" size={15} /> Sign out</button>
-        </section>
       </div>
 
       <aside className="student-profile-side">

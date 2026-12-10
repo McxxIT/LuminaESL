@@ -19,10 +19,9 @@ type TeacherDashboardProps = {
   onNavigate: (page: string) => void;
   onNotice: (message: string) => void;
   onUpdateAccount: (account: Account) => void;
-  onRequestLogout: () => void;
 };
 
-export default function TeacherDashboard({ account, activeNav, onNavigate, onNotice, onUpdateAccount, onRequestLogout }: TeacherDashboardProps) {
+export default function TeacherDashboard({ account, activeNav, onNavigate, onNotice, onUpdateAccount }: TeacherDashboardProps) {
   const workspace = useTeacherWorkspace(account);
   const { state } = workspace;
   const { now, ready } = useLiveNow(1000);
@@ -96,7 +95,6 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     onSaveProfile={workspace.updateProfile}
     onUpdateAccount={onUpdateAccount}
     onNavigate={onNavigate}
-    onRequestLogout={onRequestLogout}
     onNotice={onNotice}
   />;
 
@@ -107,7 +105,6 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     onSaveSettings={workspace.updateSettings}
     onResetWorkspace={workspace.resetWorkspace}
     onNavigate={onNavigate}
-    onRequestLogout={onRequestLogout}
     onNotice={onNotice}
   />;
 

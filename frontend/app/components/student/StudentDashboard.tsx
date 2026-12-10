@@ -21,10 +21,9 @@ type StudentDashboardProps = {
   onNotice: (message: string) => void;
   onUpdateAccount: (account: Account) => void;
   onCreditChange: (hours: number) => void;
-  onRequestLogout: () => void;
 };
 
-export default function StudentDashboard({ account, activeNav, onNavigate, onNotice, onUpdateAccount, onCreditChange, onRequestLogout }: StudentDashboardProps) {
+export default function StudentDashboard({ account, activeNav, onNavigate, onNotice, onUpdateAccount, onCreditChange }: StudentDashboardProps) {
   const workspace = useStudentWorkspace(account);
   const { state } = workspace;
 
@@ -88,7 +87,6 @@ export default function StudentDashboard({ account, activeNav, onNavigate, onNot
     onSaveProfile={workspace.updateProfile}
     onUpdateAccount={onUpdateAccount}
     onNavigate={onNavigate}
-    onRequestLogout={onRequestLogout}
     onNotice={onNotice}
   />;
 
@@ -99,7 +97,6 @@ export default function StudentDashboard({ account, activeNav, onNavigate, onNot
     onSaveSettings={workspace.updateSettings}
     onResetWorkspace={workspace.resetWorkspace}
     onNavigate={onNavigate}
-    onRequestLogout={onRequestLogout}
     onNotice={onNotice}
   />;
 
