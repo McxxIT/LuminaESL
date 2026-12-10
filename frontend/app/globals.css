@@ -282,7 +282,7 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 .student-modal-wide { max-width: 690px; }
 .student-modal-body { margin-top: 20px; }
 .student-form-grid { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
-.student-form-grid label, .student-field { color: #475569; display: grid; font-size: 12px; font-weight: 600; gap: 6px; }
+.student-form-grid label, .student-field { align-content: start; color: #475569; display: grid; font-size: 12px; font-weight: 600; gap: 6px; }
 .student-form-grid input, .student-form-grid select, .student-form-grid textarea, .student-field input, .student-field select, .student-field textarea { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; color: #0f172a; font-family: inherit; font-size: 13px; font-weight: 400; outline: 0; padding: 9px 10px; resize: vertical; width: 100%; }
 .student-form-grid input:focus, .student-form-grid select:focus, .student-form-grid textarea:focus, .student-field input:focus, .student-field select:focus, .student-field textarea:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
 .student-form-grid small, .student-field small { color: #94a3b8; font-size: 9px; font-weight: 400; }
