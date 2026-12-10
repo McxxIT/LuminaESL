@@ -139,6 +139,7 @@ test.describe("API mode carries no demo data", () => {
 
     await nav(page, "Settings");
     await expect(page.locator(".panel").first()).toBeVisible();
+    await page.getByRole("tab", { name: /Security/i }).click();
     await expect(
       page.locator('button:has-text("Reset demo")'),
       "the demo reset control is gone in API mode",
@@ -154,6 +155,7 @@ test.describe("API mode carries no demo data", () => {
     const student = await signIn(page, "student@lumina.school");
     expect(student.bootstrap).toBe(200);
     await nav(page, "Settings");
+    await page.getByRole("tab", { name: /Security/i }).click();
     await expect(page.locator('button:has-text("Reset data")')).toHaveCount(0);
     await expect(page.locator("text=Reset demo workspace")).toHaveCount(0);
 
@@ -161,6 +163,7 @@ test.describe("API mode carries no demo data", () => {
     const teacher = await signIn(page, "teacher@lumina.school");
     expect(teacher.bootstrap).toBe(200);
     await nav(page, "Settings");
+    await page.getByRole("tab", { name: /Security/i }).click();
     await expect(page.locator('button:has-text("Reset data")')).toHaveCount(0);
     await expect(page.locator("text=Reset demo workspace")).toHaveCount(0);
 

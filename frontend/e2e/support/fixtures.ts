@@ -59,8 +59,22 @@ export function collectPageErrors(page: Page): string[] {
   return errors;
 }
 
-/** Sidebar navigation is a SPA: every route is a `button.nav-item`. */
+const ACCOUNT_MENU_ITEMS = new Set(["Profile", "Settings", "Help center", "Log out"]);
+
+/** Sidebar navigation is a SPA: primary routes use `button.nav-item`; account items live in the profile dropdown. */
 export async function nav(page: Page, label: string): Promise<void> {
+  if (ACCOUNT_MENU_ITEMS.has(label)) {
+    const menu = page.getByRole("menu", { name: "Account menu" });
+    if (!(await menu.isVisible())) {
+      await page.locator("button.profile-card-button").click();
+      await expect(menu).toBeVisible();
+    }
+    await menu
+      .getByRole("menuitem", { name: new RegExp(`^\\s*${escapeRegExp(label)}\\s*$`) })
+      .first()
+      .click();
+    return;
+  }
   const item = page
     .locator("button.nav-item")
     .filter({ hasText: new RegExp(`^\\s*${escapeRegExp(label)}\\s*$`) })

@@ -99,10 +99,16 @@ test.describe("Demo mode regression", () => {
     await nav(page, "Settings");
     await expect(muteRow()).not.toBeChecked();
 
-    // Passwords are an API-auth concern: demo Settings shows only the explainer.
+    // Passwords are an API-auth concern: Change password lives on its own page and demo shows only the explainer.
+    await expect(page.locator("button:has-text(\"Sign out\")")).toHaveCount(0);
+    await page.getByRole("tab", { name: /Security/i }).click();
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByRole("heading", { name: "Change password", level: 1 })).toBeVisible();
     await expect(page.getByTestId("password-demo-card")).toContainText("Demo mode — passwords are not enforced");
     await expect(page.getByTestId("password-change-card")).toHaveCount(0);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Back to Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 
     expect(apiCalls, "demo mode must not call the API").toEqual([]);
     assertNoPageErrors(pageErrors);
@@ -163,6 +169,7 @@ test.describe("Demo mode regression", () => {
     await page.locator('button[type="submit"]').click();
 
     await nav(page, "Settings");
+    await page.getByRole("tab", { name: /Security/i }).click();
     const reset = page.locator('button:has-text("Reset demo")');
     await expect(reset, "local mode keeps the reset control").toBeVisible();
     await reset.click();
@@ -368,6 +375,75 @@ test.describe("Demo mode regression", () => {
     await expectNotice(page, /was updated/);
     await expect(page.getByRole("dialog", { name: renamed })).toBeVisible();
     await expect(page.locator("button.manager-table-row", { hasText: renamed })).toBeVisible();
+
+    expect(apiCalls, "demo mode must not call the API").toEqual([]);
+    assertNoPageErrors(pageErrors);
+  });
+
+  /**
+   * Sidebar account dropdown & tabbed Settings UX:
+   * - Profile card opens/closes the upward account menu (outside click + Escape)
+   * - Teacher Settings preserves unsaved draft changes across tab switches
+   * - No duplicate Sign out buttons in Settings or Profile
+   * - Collapsed <=900px sidebar keeps account menu unclipped with zero horizontal overflow
+   */
+  test("sidebar account dropdown and tabbed settings work across desktop and collapsed viewports", async ({ page }) => {
+    const pageErrors = collectPageErrors(page);
+    const apiCalls: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/api/v1/")) apiCalls.push(request.url());
+    });
+
+    await page.goto("/");
+    await page.locator('input[type="email"]').fill("teacher@lumina.school");
+    await page.locator('input[type="password"]').fill("demo-pass");
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator("button.nav-item").first()).toBeVisible();
+
+    // Open account menu via profile card, close via Escape, reopen and close via outside click.
+    const accountTrigger = page.locator("button.profile-card-button");
+    const menu = page.getByRole("menu", { name: "Account menu" });
+    await accountTrigger.click();
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Profile" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Help center" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Log out" })).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
+    await accountTrigger.click();
+    await expect(menu).toBeVisible();
+    await page.locator(".topbar .breadcrumb").click();
+    await expect(menu).toHaveCount(0);
+
+    // Navigate to Profile via dropdown: no duplicate Sign out and Change password opens dedicated page.
+    await nav(page, "Profile");
+    await expect(page.locator('button:has-text("Sign out")')).toHaveCount(0);
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByRole("heading", { name: "Change password", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Back to Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Teaching preferences", level: 1 })).toBeVisible();
+
+    // Switch Settings tabs while keeping unsaved draft edits intact.
+    await expect(page.locator('button:has-text("Sign out")')).toHaveCount(0);
+    const languageSelect = page.getByLabel("Interface language");
+    await languageSelect.selectOption("Japanese");
+    await page.getByRole("tab", { name: /Notifications/i }).click();
+    await expect(page.getByRole("button", { name: "Save settings" }).first()).toBeEnabled();
+    await page.getByRole("tab", { name: "Preferences" }).click();
+    await expect(languageSelect).toHaveValue("Japanese");
+
+    // Collapsed <=900px sidebar floats account menu beside rail without horizontal overflow.
+    await page.setViewportSize({ width: 820, height: 760 });
+    await accountTrigger.click();
+    await expect(menu).toBeVisible();
+    const menuBox = await menu.boundingBox();
+    expect(menuBox).not.toBeNull();
+    expect(menuBox!.x).toBeGreaterThanOrEqual(64);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
 
     expect(apiCalls, "demo mode must not call the API").toEqual([]);
     assertNoPageErrors(pageErrors);

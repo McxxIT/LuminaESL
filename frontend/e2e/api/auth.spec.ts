@@ -105,6 +105,8 @@ test.describe("API mode password lifecycle", () => {
       const session = await signIn(page, account.email, account.password);
       expect(session.login, "POST /auth/login").toBe(200);
       await nav(page, "Settings");
+      await page.getByRole("tab", { name: /Security/i }).click();
+      await page.getByRole("button", { name: "Change password" }).click();
       const card = page.getByTestId("password-change-card");
       await expect(card).toBeVisible();
 
