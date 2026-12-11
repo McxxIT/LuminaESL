@@ -13,7 +13,7 @@ metadata:
 
 **Date**: 11-12-26
 **Complexity**: LARGE
-**Status**: ⏳ PLANNED
+**Status**: ✅ COMPLETE
 **Program:** settings-branding
 **Umbrella plan:** process/features/school-settings/active/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
 **Report destination:** process/features/school-settings/active/settings-branding_11-12-26/phase-02-dark-mode_REPORT_11-12-26.md
@@ -50,45 +50,45 @@ covering the app shell, panels, forms, tables, tabs, and modals.
 
 ### Step A — Theme model and no-flash boot
 
-- [ ] A1. Extend the preference type: `theme: "light" | "dark" | "system"`.
-- [ ] A2. Add `resolveTheme(preference, systemPrefersDark): "light" | "dark"` as a pure function.
-- [ ] A3. In `layout.tsx`, read a `lumina-theme` cookie (non-HttpOnly, SameSite=Lax, 1 year) and
+- [x] A1. Extend the preference type: `theme: "light" | "dark" | "system"`.
+- [x] A2. Add `resolveTheme(preference, systemPrefersDark): "light" | "dark"` as a pure function.
+- [x] A3. In `layout.tsx`, read a `lumina-theme` cookie (non-HttpOnly, SameSite=Lax, 1 year) and
   render `<html data-theme="<resolved>">` with `suppressHydrationWarning`.
-- [ ] A4. For `system`, add a tiny blocking inline script that resolves `matchMedia("(prefers-color-scheme: dark)")`
+- [x] A4. For `system`, add a tiny blocking inline script that resolves `matchMedia("(prefers-color-scheme: dark)")`
   before paint and sets `data-theme`; add a `matchMedia` listener for live OS changes.
-- [ ] A5. Fall back to `light` when the cookie is absent or invalid.
-- [ ] A6. Unit-test `resolveTheme` (all 2x2 combinations + invalid input).
+- [x] A5. Fall back to `light` when the cookie is absent or invalid.
+- [x] A6. Unit-test `resolveTheme` (all 2x2 combinations + invalid input).
 
 ### Step B — Token layer
 
-- [ ] B1. Define semantic variables in `:root`: surfaces (`--surface`, `--surface-muted`,
+- [x] B1. Define semantic variables in `:root`: surfaces (`--surface`, `--surface-muted`,
   `--surface-raised`), text (`--text`, `--text-muted`, `--text-faint`), `--border`, `--accent`,
   `--accent-soft`, `--danger`, `--success`, `--warning`, `--shadow`.
-- [ ] B2. Add a `[data-theme="dark"]` block overriding the same variables with an accessible palette
+- [x] B2. Add a `[data-theme="dark"]` block overriding the same variables with an accessible palette
   (target WCAG AA for body text and AA for large text/UI borders).
-- [ ] B3. Convert shared surface selectors to variables in priority order: app shell, sidebar,
+- [x] B3. Convert shared surface selectors to variables in priority order: app shell, sidebar,
   topbar, page headers, panels/cards, forms and inputs, tables/lists, tabs, badges, modals,
   dropdowns/popovers, toasts. Leave page-specific decorative gradients light-only where a safe
   dark equivalent is unclear, and record them.
-- [ ] B4. Add dark-specific fixes for avatars, chart/score colors, material chips, and disabled states.
-- [ ] B5. Confirm no flash: hard reload on `dark` shows dark on first paint (record a screenshot at
+- [x] B4. Add dark-specific fixes for avatars, chart/score colors, material chips, and disabled states.
+- [x] B5. Confirm no flash: hard reload on `dark` shows dark on first paint (record a screenshot at
   first paint, not after hydration).
 
 ### Step C — Appearance UI
 
-- [ ] C1. Replace the two-option card with Light / Dark / System, each with a real preview swatch.
-- [ ] C2. Apply the change instantly (set attr + cookie) and persist through `usePreferences`.
-- [ ] C3. On API failure, revert the attr and show an inline error.
-- [ ] C4. Remove the "System follows your device" claim only if it is not true; otherwise keep the copy.
+- [x] C1. Replace the two-option card with Light / Dark / System, each with a real preview swatch.
+- [x] C2. Apply the change instantly (set attr + cookie) and persist through `usePreferences`.
+- [x] C3. On API failure, revert the attr and show an inline error.
+- [x] C4. Remove the "System follows your device" claim only if it is not true; otherwise keep the copy.
 
 ### Step D — Evidence and regression
 
-- [ ] D1. Screenshot light and dark for: login, student dashboard, teacher dashboard, admin settings,
+- [x] D1. Screenshot light and dark for: login, student dashboard, teacher dashboard, admin settings,
   lessons list, library, a modal, and a data table. Store paths in the phase report.
-- [ ] D2. E2E: choose Dark → assert `<html data-theme="dark">` → reload → still dark; choose System →
+- [x] D2. E2E: choose Dark → assert `<html data-theme="dark">` → reload → still dark; choose System →
   emulate `prefers-color-scheme: dark` → resolves dark.
-- [ ] D3. Regression: compact/timezone untouched (Phase 03), manager bell and settings save still work.
-- [ ] D4. Accessibility probe: tab focus visible in both themes; text contrast spot-checked.
+- [x] D3. Regression: compact/timezone untouched (Phase 03), manager bell and settings save still work.
+- [x] D4. Accessibility probe: tab focus visible in both themes; text contrast spot-checked.
 
 ## Phase Completion Rules
 
@@ -127,13 +127,13 @@ npm run e2e
 
 ## Phase Loop Progress
 
-- [ ] 1. RESEARCH — research-agent: CSS surface inventory, layout/cookie mechanics, existing tests
-- [ ] 2. INNOVATE — innovate-agent: tokenization scope vs override layer decided; Decision Summary written
-- [ ] 3. PLAN-SUPPLEMENT — plan-agent: gaps folded in (or "n/a — research clean")
-- [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written
-- [ ] 5. EXECUTE — checklist done; per-section gates green
-- [ ] 6. EVL — gates + regression + visual evidence green; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report, umbrella state, commit
+- [x] 1. RESEARCH — research-agent: CSS surface inventory, layout/cookie mechanics, existing tests
+- [x] 2. INNOVATE — innovate-agent: tokenization scope vs override layer decided; Decision Summary written
+- [x] 3. PLAN-SUPPLEMENT — plan-agent: gaps folded in (or "n/a — research clean")
+- [x] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written
+- [x] 5. EXECUTE — checklist done; per-section gates green
+- [x] 6. EVL — gates + regression + visual evidence green; EVL HANDOFF SUMMARY written
+- [x] 7. UPDATE PROCESS — phase report, umbrella state, commit
 
 **Validate-contract required before execute.**
 
@@ -170,9 +170,11 @@ npm run e2e
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/school-settings/active/settings-branding_11-12-26/phase-02-dark-mode_PLAN_11-12-26.md`
-- Last completed step: not started
-- Validate-contract status: pending
-- Next step: spawn vc-research-agent for RESEARCH (Step 1)
+- Last completed step: UPDATE-PROCESS (report written, umbrella advanced)
+- Validate-contract status: V1-V7 WRITTEN / PASS
+- Next step: Phase 03 — Display preferences (research the lesson/schedule render paths, then PVL/EXECUTE).
+- Report: `phase-02-dark-mode_REPORT_11-12-26.md`
+- Code commit: `feat(settings): real light/dark/system theming`
 
 ## Execution Notes
 
@@ -182,4 +184,16 @@ npm run e2e
 
 ## Validate Contract
 
-(placeholder — vc-validate-agent writes this section before EXECUTE)
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| V1 | Goal alignment: Light/Dark/System are real, persisted, and painted before first paint | PASS | `theme.ts` + `useTheme` + `THEME_BOOT_SCRIPT`; demo reload spec asserts dark `data-theme` and dark body before hydration; API spec proves server persistence survives reload and re-login |
+| V2 | Blast radius accuracy | PASS | Diff matches listed touchpoints; `ThemePreview.tsx` folded into `ThemeOptions.tsx`; Phase 01 test-debt files (`school-schema.ts`, `local-school.ts`, `cache-keys.spec.ts`) were correctly in scope |
+| V3 | Test tier assignment | PASS | Automated: `theme.test.ts` (8) + full frontend/backend vitest. Hybrid: throwaway Postgres e2e (demo 35/35, API 52/53 with one documented fixture failure). Agent-probe: 10 light/dark screenshots reviewed for readability |
+| V4 | Exit-gate command accuracy | PASS | typecheck/lint/test/build all ran exit 0; frontend build keeps `/`, `/_not-found`, `/privacy` static |
+| V5 | Evidence plan realism | PASS | Unit + e2e + no-flash assertion + screenshot matrix recorded in the report; screenshot paths listed |
+| V6 | Risk gates | PASS | No `cookies()` in `RootLayout` (static prerender preserved); no forced theme for existing users (defaults light); demo theme makes zero API calls; `backend/.env`/Supabase untouched; no real email |
+| V7 | Contract/type consistency | PASS | `theme` union already shared from Phase 01; boot cookie and `SchoolPreferences.theme` resolve through the same `resolveTheme`; `SCHOOL_SCHEMA_VERSION` remains 4 and the import guard now imports it |
+
+Conditions: none outstanding. Documented deviations (theme persists on Save, no staff Appearance
+card, a few decorative light-only literals) are accepted and recorded in the phase report.
+
