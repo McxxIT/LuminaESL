@@ -71,6 +71,12 @@ export default defineConfig({
         // controls keep their button semantics and no Daily quota is spent.
         MEETING_PROVIDER: "static",
         DAILY_API_KEY: "",
+        // A developer env file may hold real Google OAuth credentials. Reporting
+        // `configured: true` pops the one-time Meet dialog on teacher sign-ins,
+        // which blocks navigation and times out unrelated specs.
+        GOOGLE_CLIENT_ID: "",
+        GOOGLE_CLIENT_SECRET: "",
+        GOOGLE_REDIRECT_URI: "",
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
