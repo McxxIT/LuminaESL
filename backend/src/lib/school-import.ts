@@ -22,9 +22,10 @@ import {
 } from "../db/schema.js";
 import type { DbOrTx } from "./db-handle.js";
 import { unusablePasswordHash } from "./password.js";
+import { SCHOOL_SCHEMA_VERSION } from "./school-schema.js";
 
 /**
- * One-time import of a browser school store (`SchoolData` v3) into Postgres.
+ * One-time import of a browser school store (`SchoolData` v4) into Postgres.
  *
  * The public REST endpoints cannot carry this: they cannot set `createdAt`, `createdBy`,
  * `actorId`, request review state, or `endTime`, and `POST /bookings` / absence recording
@@ -265,7 +266,7 @@ const collection = <T extends z.ZodTypeAny>(schema: T) =>
 
 export const importPayloadSchema = z.object({
   source: z.object({
-    version: z.literal(3),
+    version: z.literal(SCHOOL_SCHEMA_VERSION),
     seededAt: z.string().min(1),
     settings: settingsSchema,
     collections: z.object({

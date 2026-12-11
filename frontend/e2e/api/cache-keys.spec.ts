@@ -7,6 +7,7 @@ import {
   createLocalSchoolFixture,
   seedLocalSchoolArgs,
 } from "../support/local-school";
+import { SCHOOL_SCHEMA_VERSION } from "../../app/lib/school/types";
 import { ensurePreconditions } from "../support/preconditions";
 
 /**
@@ -49,7 +50,7 @@ test.describe("API mode storage keys", () => {
     expect(storage.owner).toBe("admin@lumina.school");
 
     const cache = JSON.parse(storage.cache ?? "{}") as { version?: number; collections?: unknown };
-    expect(cache.version, "api cache holds the bootstrap payload").toBe(3);
+    expect(cache.version, "api cache holds the bootstrap payload").toBe(SCHOOL_SCHEMA_VERSION);
     expect(cache.collections).toBeTruthy();
 
     expect(storage.pending, "the local snapshot is captured before the bootstrap").toBeTruthy();

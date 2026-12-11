@@ -8,6 +8,7 @@ import {
   type ExistingSchool,
   type ImportPayload,
 } from "../src/lib/school-import";
+import { SCHOOL_SCHEMA_VERSION } from "../src/lib/school-schema";
 
 /**
  * Planner tests only: `buildImportPlan` is pure, so every mapping rule that would
@@ -44,7 +45,7 @@ function payload(overrides: {
 }): ImportPayload {
   return importPayloadSchema.parse({
     source: {
-      version: 3,
+      version: SCHOOL_SCHEMA_VERSION,
       seededAt: SEEDED_AT,
       settings: {
         schoolName: "Lumina ESL",

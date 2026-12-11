@@ -26,11 +26,11 @@ import { avatarUrl } from "../lib/avatars.js";
 import { runLimited } from "../lib/concurrency.js";
 import { studentLessonDecisions } from "../lib/lesson-decisions.js";
 import { normalizePreferences } from "../lib/preferences.js";
+import { SCHOOL_SCHEMA_VERSION } from "../lib/school-schema.js";
 import { adminIds } from "../lib/scope.js";
 import { lessonLibraryLinkRecord, libraryItemRecord } from "./library.js";
 
-/** Mirrors `SCHOOL_SCHEMA_VERSION` in `frontend/app/lib/school/types.ts`. */
-export const SCHOOL_SCHEMA_VERSION = 4;
+export { SCHOOL_SCHEMA_VERSION };
 
 /**
  * Bootstrap reads 20 tables. Firing them all at once issues more concurrent

@@ -5,6 +5,7 @@ import { defaultTeacherProfile, defaultTeacherSettings, teacherStudentsSeed, tea
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import { usePreferences } from "../../lib/hooks/usePreferences";
 import { useSchool } from "../../lib/hooks/useSchool";
+import { useTheme } from "../../lib/hooks/useTheme";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { assignmentsForTeacher, findUserByEmail, getSchoolSnapshot, resetSchool, studentProfile, studentsForUser, teacherProfile, teacherScheduleView, toTeacherHomeworkView, type SchoolData, type SchoolUser } from "../../lib/school";
 import {
@@ -150,6 +151,7 @@ export default function useTeacherWorkspace(account: Account) {
   const teacher = useCurrentUser(account);
   const teacherId = teacher?.id;
   const preferences = usePreferences({ accountEmail: account.email, role: "teacher" });
+  useTheme(preferences.preferences.theme);
 
   useEffect(() => {
     const restore = window.setTimeout(() => {

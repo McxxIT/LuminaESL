@@ -15,6 +15,7 @@ import { useNotifications } from "../lib/hooks/useNotifications";
 import { useAuth } from "../lib/hooks/useAuth";
 import { useCurrentUser } from "../lib/hooks/useCurrentUser";
 import { useAvatarSrc } from "../lib/hooks/useAvatarSrc";
+import { useTheme } from "../lib/hooks/useTheme";
 import { accountForUser, restoreSession, signOut } from "../lib/auth/session";
 import { isApiDataMode, isDemoMode } from "../lib/auth/mode";
 import { readPasswordResetToken, readSetPasswordToken } from "../lib/auth/invite-hash";
@@ -54,6 +55,9 @@ export default function LuminaApp() {
   const [modal, setModal] = useState<ModalName>(null);
   const [signingOut, setSigningOut] = useState(false);
   const { user: authUser } = useAuth();
+  // Applies the boot cookie immediately (login, manager screens). Student and
+  // teacher workspaces re-apply the stored preference once it has loaded.
+  useTheme();
   const apiData = isApiDataMode();
   const authEmail = authUser?.email ?? null;
   const authUserId = authUser?.id ?? null;

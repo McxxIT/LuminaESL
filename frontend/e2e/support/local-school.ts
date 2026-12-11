@@ -15,6 +15,8 @@ export const ATTACHMENT_FILE_KEY = `lumina-school-file:${ATTACHMENT_ID}`;
 const ATTACHMENT_BODY = "%PDF-1.4\n% import fixture\n%%EOF\n";
 export const ATTACHMENT_DATA_URL = `data:application/pdf;base64,${Buffer.from(ATTACHMENT_BODY, "utf8").toString("base64")}`;
 
+import { SCHOOL_SCHEMA_VERSION } from "../../app/lib/school/types";
+
 export type LocalSchoolFixture = ReturnType<typeof createLocalSchoolFixture>;
 
 export function createLocalSchoolFixture(runId: string) {
@@ -24,7 +26,7 @@ export function createLocalSchoolFixture(runId: string) {
   const creditCreatedAt = "2025-12-01T08:00:00.000Z";
 
   const data = {
-    version: 3,
+    version: SCHOOL_SCHEMA_VERSION,
     seededAt,
     settings: {
       schoolName: "Lumina ESL",

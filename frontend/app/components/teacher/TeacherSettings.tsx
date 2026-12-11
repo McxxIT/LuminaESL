@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../Icon";
 import Toggle from "../student/Toggle";
 import GoogleCalendarCard from "../shared/GoogleCalendarCard";
 import PasswordResetCard from "../shared/PasswordResetCard";
+import ThemeOptions from "../shared/ThemeOptions";
 import { isApiDataMode } from "../../lib/auth/mode";
+import { applyThemePreference } from "../../lib/theme";
 import { downloadTextFile } from "../../lib/student";
 import type { ServiceResult } from "../../lib/school/services/result";
 import type { TeacherProfile, TeacherSettings } from "../../lib/types";
@@ -25,12 +27,24 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
   const [tab, setTab] = useState<SettingsTab>("preferences");
   const [draft, setDraft] = useState<TeacherSettings>(settings);
   const [resetOpen, setResetOpen] = useState(false);
+  // Theme is previewed instantly; leaving the screen without saving restores it.
+  const savedTheme = useRef(settings.theme);
+  useEffect(() => {
+    savedTheme.current = settings.theme;
+  }, [settings.theme]);
+  useEffect(() => () => { applyThemePreference(savedTheme.current); }, []);
 
   const changed = JSON.stringify(draft) !== JSON.stringify(settings);
   const enabledNotifications = [draft.emailNotifications, draft.lessonReminders, draft.newBookingAlerts, draft.studentMessages, draft.weeklySummary].filter(Boolean).length;
 
+  function changeTheme(theme: TeacherSettings["theme"]) {
+    setDraft({ ...draft, theme });
+    applyThemePreference(theme);
+  }
+
   async function save() {
     const result = await onSaveSettings(draft);
+    if (!result.ok) applyThemePreference(savedTheme.current);
     onNotice(result.ok ? "Settings saved." : result.error);
   }
 
@@ -43,7 +57,7 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
     <section className="page-heading student-page-heading">
       <div><p className="eyebrow">SETTINGS</p><h1>Teaching preferences</h1><p className="subheading">Choose how Lumina handles your schedule, bookings, and communication.</p></div>
       <div className="page-heading-actions">
-        <button type="button" className="secondary-button" onClick={() => { setDraft(settings); onNotice("Unsaved settings were discarded."); }} disabled={!changed}>Reset</button>
+        <button type="button" className="secondary-button" onClick={() => { setDraft(settings); applyThemePreference(settings.theme); onNotice("Unsaved settings were discarded."); }} disabled={!changed}>Reset</button>
         <button type="button" className="primary-button" onClick={save} disabled={!changed}><Icon name="save" size={15} /> Save settings</button>
       </div>
     </section>
@@ -96,11 +110,8 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
 
           <section className="panel student-panel student-settings-card">
             <div className="panel-header"><div><h2>Appearance</h2><p>Choose how the workspace looks</p></div></div>
-            <div className="student-theme-options">
-              <button type="button" className={`theme-option ${draft.theme === "light" ? "active" : ""}`} onClick={() => setDraft({ ...draft, theme: "light" })}><span className="theme-preview light"><i /><i /><i /></span><span><strong>Light</strong><small>Bright, focused workspace</small></span>{draft.theme === "light" && <Icon name="check" size={16} />}</button>
-              <button type="button" className={`theme-option ${draft.theme === "system" ? "active" : ""}`} onClick={() => setDraft({ ...draft, theme: "system" })}><span className="theme-preview system"><i /><i /><i /></span><span><strong>System</strong><small>Follow your device setting</small></span>{draft.theme === "system" && <Icon name="check" size={16} />}</button>
-            </div>
-            <p className="student-form-note">Theme follows the device preference when System is selected. The light workspace is optimized for long teaching days.</p>
+            <ThemeOptions value={draft.theme} onChange={changeTheme} />
+            <p className="student-form-note">The preview applies right away; save your settings to keep the theme on this and every other device. System follows your device setting.</p>
           </section>
         </>}
 

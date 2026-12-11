@@ -5,6 +5,7 @@ import { defaultStudentProfile, defaultStudentSettings, studentAssignments } fro
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import { usePreferences } from "../../lib/hooks/usePreferences";
 import { useSchool } from "../../lib/hooks/useSchool";
+import { useTheme } from "../../lib/hooks/useTheme";
 import { isApiDataMode } from "../../lib/auth/mode";
 import {
   activeCourseProgress,
@@ -139,6 +140,7 @@ export default function useStudentWorkspace(account: Account) {
   const student = useCurrentUser(account);
   const studentId = student?.id;
   const preferences = usePreferences({ accountEmail: account.email, role: "student" });
+  useTheme(preferences.preferences.theme);
 
   useEffect(() => {
     const restore = window.setTimeout(() => {
