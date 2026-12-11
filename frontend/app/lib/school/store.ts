@@ -1,8 +1,9 @@
 import { createLocalStorageAdapter, type StorageAdapter } from "./adapter";
 import { isApiDataMode } from "../auth/mode";
 import { migrateLegacyWorkspaces } from "./migrate";
-import { createSeedSchool, defaultSchoolSettings } from "./seed";
-import { SCHOOL_SCHEMA_VERSION, type SchoolData } from "./types";
+import { createSeedSchool, defaultSchoolPreferences, defaultSchoolSettings } from "./seed";
+import { normalizeSchoolPreferences } from "./preferences";
+import { SCHOOL_SCHEMA_VERSION, type SchoolData, type SchoolPreferences } from "./types";
 
 /** The local/demo school. API mode never writes this key (see `API_CACHE_KEY`). */
 export const SCHOOL_STORAGE_KEY = "lumina-school:v1";
@@ -22,6 +23,8 @@ export function createEmptySchool(): SchoolData {
     version: SCHOOL_SCHEMA_VERSION,
     seededAt: "",
     settings: defaultSchoolSettings(),
+    preferences: defaultSchoolPreferences(),
+    preferencesUpdatedAt: null,
     collections: {
       users: {},
       teacherProfiles: {},
@@ -78,7 +81,12 @@ function upgrade(data: SchoolData | null): SchoolData | null {
         ? empty.collections.assignments
         : createSeedSchool().collections.assignments;
     }
-    return { ...data, settings: { ...empty.settings, ...data.settings }, collections };
+    return {
+      ...data,
+      settings: { ...empty.settings, ...data.settings },
+      preferences: normalizeSchoolPreferences(data.preferences ?? empty.preferences),
+      collections,
+    };
   }
   return null;
 }
@@ -146,6 +154,18 @@ export function updateSchool<T>(mutator: (draft: SchoolData) => T): T {
   if (dataSource === "local") adapter.save(draft);
   emit();
   return result;
+}
+
+/** Replace the signed-in user's preference set (optimistic API writes, demo edits). */
+export function applySchoolPreferences(
+  preferences: SchoolPreferences,
+  updatedAt?: string | null,
+): SchoolPreferences {
+  return updateSchool((draft) => {
+    draft.preferences = preferences;
+    if (updatedAt !== undefined) draft.preferencesUpdatedAt = updatedAt;
+    return preferences;
+  });
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { parseSchoolData, SchoolBootstrapError } from "@/app/lib/school/api/bootstrap";
+import { DEFAULT_SCHOOL_PREFERENCES } from "@/app/lib/school/preferences";
 import { createSeedSchool } from "@/app/lib/school/seed";
 
 /** A bootstrap payload as an older backend (before `lessonDecisions`) would send it. */
@@ -29,5 +30,32 @@ describe("bootstrap compatibility", () => {
     const payload = payloadWithout("lessonDecisions");
     payload.collections.lessonDecisions = null;
     expect(() => parseSchoolData(payload)).toThrow(SchoolBootstrapError);
+  });
+
+  test("a bootstrap payload without preferences hydrates with defaults", () => {
+    const payload = structuredClone(createSeedSchool("2026-03-02T09:00:00.000Z")) as unknown as {
+      preferences?: unknown;
+      preferencesUpdatedAt?: unknown;
+      collections: Record<string, unknown>;
+    };
+    delete payload.preferences;
+    delete payload.preferencesUpdatedAt;
+
+    const parsed = parseSchoolData(payload);
+    expect(parsed.preferences).toEqual(DEFAULT_SCHOOL_PREFERENCES);
+    expect(parsed.preferencesUpdatedAt).toBeNull();
+  });
+
+  test("stored preference values are sanitized before they reach a screen", () => {
+    const payload = structuredClone(createSeedSchool("2026-03-02T09:00:00.000Z")) as unknown as {
+      preferences: Record<string, unknown>;
+      collections: Record<string, unknown>;
+    };
+    payload.preferences = { theme: "neon", compactSchedule: "yes", extra: 1 };
+
+    const parsed = parseSchoolData(payload);
+    expect(parsed.preferences.theme).toBe(DEFAULT_SCHOOL_PREFERENCES.theme);
+    expect(parsed.preferences.compactSchedule).toBe(false);
+    expect(parsed.preferences).not.toHaveProperty("extra");
   });
 });

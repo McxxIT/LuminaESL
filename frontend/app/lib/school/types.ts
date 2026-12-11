@@ -5,7 +5,7 @@
  */
 
 /** Bump when the stored shape changes and add a migration in `store.ts` `upgrade()`. */
-export const SCHOOL_SCHEMA_VERSION = 3;
+export const SCHOOL_SCHEMA_VERSION = 4;
 
 /**
  * Students never see the school's `reviewNote` on a decision reviewed before this instant
@@ -348,8 +348,29 @@ export type SchoolSettings = {
   refundTeacherCancellations: boolean;
 };
 
-export type SchoolCollections = {
-  users: Record<string, SchoolUser>;
+/**
+ * Per-user workspace preferences (server `user_preferences`, or the browser key
+ * in demo mode). The field set is a superset of the student and teacher
+ * Settings screens so one store row can serve both roles.
+ */
+export type SchoolPreferences = {
+  theme: "light" | "dark" | "system";
+  compactSchedule: boolean;
+  showLocalTimezone: boolean;
+  emailNotifications: boolean;
+  lessonReminders: boolean;
+  newBookingAlerts: boolean;
+  weeklySummary: boolean;
+  productUpdates: boolean;
+  autoJoinReminder: boolean;
+  autoAcceptBookings: boolean;
+  studentMessages: boolean;
+  bufferMinutes: "0" | "15" | "30";
+  defaultDuration: "25";
+  language: "English" | "Spanish" | "Japanese" | "Korean";
+};
+
+export type SchoolCollections = {  users: Record<string, SchoolUser>;
   teacherProfiles: Record<string, TeacherProfileRecord>;
   studentProfiles: Record<string, StudentProfileRecord>;
   courses: Record<string, Course>;
@@ -380,5 +401,9 @@ export type SchoolData = {
   seededAt: Timestamp;
   migratedAt?: Timestamp;
   settings: SchoolSettings;
+  /** The signed-in user's preferences. API mode hydrates this from bootstrap. */
+  preferences: SchoolPreferences;
+  /** Null when the user has never saved preferences (enables one-time migration). */
+  preferencesUpdatedAt?: Timestamp | null;
   collections: SchoolCollections;
 };

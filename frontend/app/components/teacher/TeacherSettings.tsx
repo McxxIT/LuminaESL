@@ -7,6 +7,7 @@ import GoogleCalendarCard from "../shared/GoogleCalendarCard";
 import PasswordResetCard from "../shared/PasswordResetCard";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { downloadTextFile } from "../../lib/student";
+import type { ServiceResult } from "../../lib/school/services/result";
 import type { TeacherProfile, TeacherSettings } from "../../lib/types";
 
 type SettingsTab = "preferences" | "notifications" | "security";
@@ -14,7 +15,7 @@ type SettingsTab = "preferences" | "notifications" | "security";
 type SettingsProps = {
   profile: TeacherProfile;
   settings: TeacherSettings;
-  onSaveSettings: (settings: TeacherSettings) => void;
+  onSaveSettings: (settings: TeacherSettings) => Promise<ServiceResult<unknown>> | ServiceResult<unknown>;
   onResetWorkspace: () => void;
   onNavigate: (page: string) => void;
   onNotice: (message: string) => void;
@@ -28,9 +29,9 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
   const changed = JSON.stringify(draft) !== JSON.stringify(settings);
   const enabledNotifications = [draft.emailNotifications, draft.lessonReminders, draft.newBookingAlerts, draft.studentMessages, draft.weeklySummary].filter(Boolean).length;
 
-  function save() {
-    onSaveSettings(draft);
-    onNotice("Settings saved.");
+  async function save() {
+    const result = await onSaveSettings(draft);
+    onNotice(result.ok ? "Settings saved." : result.error);
   }
 
   function exportData() {

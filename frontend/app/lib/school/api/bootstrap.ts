@@ -2,6 +2,7 @@ import { request } from "../../api/client";
 import { createLocalStorageAdapter } from "../adapter";
 import { captureLocalSnapshot } from "../import/capture";
 import { API_CACHE_KEY, hydrateSchool } from "../store";
+import { normalizeSchoolPreferences } from "../preferences";
 import {
   SCHOOL_SCHEMA_VERSION,
   type SchoolCollections,
@@ -79,9 +80,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export function parseSchoolData(value: unknown): SchoolData {
   if (!isRecord(value)) throw new SchoolBootstrapError("School data is not an object.");
-  if (value.version !== SCHOOL_SCHEMA_VERSION) {
+  if (
+    typeof value.version !== "number" ||
+    value.version < 1 ||
+    value.version > SCHOOL_SCHEMA_VERSION
+  ) {
     throw new SchoolBootstrapError(
-      `School data version ${String(value.version)} does not match the app (${SCHOOL_SCHEMA_VERSION}).`,
+      `School data version ${String(value.version)} is newer than the app (${SCHOOL_SCHEMA_VERSION}).`,
     );
   }
   if (typeof value.seededAt !== "string" || value.seededAt.length === 0) {
@@ -110,6 +115,10 @@ export function parseSchoolData(value: unknown): SchoolData {
   if (!isRecord(value.collections)) {
     throw new SchoolBootstrapError("School data has no collections.");
   }
+  // Preferences were added after the first API payloads: default them for an
+  // older backend or a cached payload, and sanitize values the server stored.
+  value.preferences = normalizeSchoolPreferences(value.preferences);
+  if (!("preferencesUpdatedAt" in value)) value.preferencesUpdatedAt = null;
   // `lessonDecisions` was added later: an older backend or cache simply has none yet.
   // Only this key is defaulted; every other missing collection still fails below.
   if (!("lessonDecisions" in value.collections)) {

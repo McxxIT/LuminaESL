@@ -734,6 +734,20 @@ export const notificationState = pgTable("notification_state", {
     .notNull(),
 });
 
+/** Per-user workspace settings (theme, density, notification opt-ins). */
+export const userPreferences = pgTable("user_preferences", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  preferences: jsonb("preferences")
+    .$type<Record<string, unknown>>()
+    .default(sql`'{}'::jsonb`)
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),
   schoolName: text("school_name").default("Lumina ESL").notNull(),

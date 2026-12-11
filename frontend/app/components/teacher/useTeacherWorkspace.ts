@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { defaultTeacherProfile, defaultTeacherSettings, teacherStudentsSeed, teacherTasksSeed } from "../../lib/data";
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
+import { usePreferences } from "../../lib/hooks/usePreferences";
 import { useSchool } from "../../lib/hooks/useSchool";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { assignmentsForTeacher, findUserByEmail, getSchoolSnapshot, resetSchool, studentProfile, studentsForUser, teacherProfile, teacherScheduleView, toTeacherHomeworkView, type SchoolData, type SchoolUser } from "../../lib/school";
@@ -20,6 +21,10 @@ import {
   type ServiceResult,
 } from "../../lib/school/services";
 import { initials } from "../../lib/student";
+import {
+  preferencesFromTeacherSettings,
+  teacherSettingsFromPreferences,
+} from "../../lib/school/preferences";
 import type {
   Account,
   TeacherAttendance,
@@ -144,6 +149,7 @@ export default function useTeacherWorkspace(account: Account) {
   const [hydrated, setHydrated] = useState(false);
   const teacher = useCurrentUser(account);
   const teacherId = teacher?.id;
+  const preferences = usePreferences({ accountEmail: account.email, role: "teacher" });
 
   useEffect(() => {
     const restore = window.setTimeout(() => {
@@ -181,13 +187,13 @@ export default function useTeacherWorkspace(account: Account) {
 
   const state: TeacherWorkspaceState = useMemo(() => ({
     profile: personal.profile,
-    settings: personal.settings,
+    settings: teacherSettingsFromPreferences(preferences.preferences),
     tasks: personal.tasks,
     students: shared.roster,
     lessons: shared.schedule.lessons,
     closedSlots: shared.schedule.closedSlots,
     openedSlots: shared.schedule.openedSlots,
-  }), [personal, shared]);
+  }), [personal, preferences.preferences, shared]);
 
   const updateProfile = useCallback((profile: TeacherProfile) => {
     setPersonal((current) => ({ ...current, profile }));
@@ -195,9 +201,8 @@ export default function useTeacherWorkspace(account: Account) {
     if (teacherId) updateMyName(teacherId, profile.name);
   }, [teacherId]);
 
-  const updateSettings = useCallback((settings: TeacherSettings) => {
-    setPersonal((current) => ({ ...current, settings }));
-  }, []);
+  const updateSettings = useCallback((settings: TeacherSettings) =>
+    preferences.update(preferencesFromTeacherSettings(settings)), [preferences]);
 
   const openSlot = useCallback((date: string, time: string) => teacherId ? openSlotService(teacherId, date, time) : Promise.resolve(notSignedIn), [teacherId]);
   const requestSlotClosure = useCallback((date: string, time: string, reason: string) => teacherId ? requestSlotClosureService(teacherId, date, time, reason) : Promise.resolve(notSignedIn), [teacherId]);
@@ -267,7 +272,8 @@ export default function useTeacherWorkspace(account: Account) {
     if (isApiDataMode()) return;
     resetSchool();
     setPersonal(createPersonalState(account));
-  }, [account]);
+    preferences.reset();
+  }, [account, preferences]);
 
   return {
     state,

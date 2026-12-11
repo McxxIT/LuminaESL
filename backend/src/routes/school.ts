@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { eq } from "drizzle-orm";
 import {
   absences,
   activity,
@@ -18,16 +19,18 @@ import {
   slotOpenings,
   studentProfiles,
   teacherProfiles,
+  userPreferences,
   users,
 } from "../db/schema.js";
 import { avatarUrl } from "../lib/avatars.js";
 import { runLimited } from "../lib/concurrency.js";
 import { studentLessonDecisions } from "../lib/lesson-decisions.js";
+import { normalizePreferences } from "../lib/preferences.js";
 import { adminIds } from "../lib/scope.js";
 import { lessonLibraryLinkRecord, libraryItemRecord } from "./library.js";
 
 /** Mirrors `SCHOOL_SCHEMA_VERSION` in `frontend/app/lib/school/types.ts`. */
-export const SCHOOL_SCHEMA_VERSION = 3;
+export const SCHOOL_SCHEMA_VERSION = 4;
 
 /**
  * Bootstrap reads 20 tables. Firing them all at once issues more concurrent
@@ -103,6 +106,7 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
         creditRows,
         activityRows,
         settingsRows,
+        preferenceRows,
         adminRows,
         libraryItemRows,
         lessonLibraryRows,
@@ -125,6 +129,12 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
           () => app.db.select().from(creditEntries),
           () => app.db.select().from(activity),
           () => app.db.select().from(settings),
+          () =>
+            app.db
+              .select()
+              .from(userPreferences)
+              .where(eq(userPreferences.userId, actor.sub))
+              .limit(1),
           () => adminIds(app.db),
           () => app.db.select().from(libraryItems),
           () => app.db.select().from(lessonLibraryItems),
@@ -382,10 +392,13 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
       );
 
       const settingsRow = settingsRows[0];
+      const preferenceRow = preferenceRows[0];
 
       return {
         version: SCHOOL_SCHEMA_VERSION,
         seededAt: new Date().toISOString(),
+        preferences: normalizePreferences(preferenceRow?.preferences),
+        preferencesUpdatedAt: preferenceRow?.updatedAt.toISOString() ?? null,
         settings: {
           schoolName: settingsRow?.schoolName ?? "Lumina ESL",
           onTheSpotCancellationHours:

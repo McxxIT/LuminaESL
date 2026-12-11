@@ -14,6 +14,8 @@ import {
   BOOTSTRAP_SETTINGS_KEYS,
   SCHOOL_SCHEMA_VERSION,
 } from "../src/routes/school";
+import { DEFAULT_PREFERENCES } from "../src/lib/preferences";
+import { DEFAULT_SCHOOL_PREFERENCES } from "../../frontend/app/lib/school/preferences";
 
 /**
  * Contract tests between the API payloads and the frontend school types. These do
@@ -95,6 +97,29 @@ describe("school contract", () => {
     expect(settingsContract).toBeNull();
     expect(BOOTSTRAP_COLLECTION_KEYS).toHaveLength(19);
     expect(BOOTSTRAP_SETTINGS_KEYS).toHaveLength(7);
+  });
+
+  it("keeps the backend and frontend preference key sets equal", () => {
+    expect(Object.keys(DEFAULT_PREFERENCES).sort()).toEqual(
+      Object.keys(DEFAULT_SCHOOL_PREFERENCES).sort(),
+    );
+  });
+
+  it("exposes self-only preference routes behind authentication", async () => {
+    expect(app.hasRoute({ method: "GET", url: "/api/v1/preferences" })).toBe(true);
+    expect(app.hasRoute({ method: "PATCH", url: "/api/v1/preferences" })).toBe(true);
+
+    for (const call of [
+      { method: "GET" as const, url: "/api/v1/preferences" },
+      {
+        method: "PATCH" as const,
+        url: "/api/v1/preferences",
+        payload: { theme: "dark" },
+      },
+    ]) {
+      const response = await app.inject(call);
+      expect(response.statusCode).toBe(401);
+    }
   });
 
   it("registers the bootstrap and command routes the adapter uses", () => {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { defaultStudentProfile, defaultStudentSettings, studentAssignments } from "../../lib/data";
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
+import { usePreferences } from "../../lib/hooks/usePreferences";
 import { useSchool } from "../../lib/hooks/useSchool";
 import { isApiDataMode } from "../../lib/auth/mode";
 import {
@@ -39,6 +40,10 @@ import {
   type ServiceCall,
 } from "../../lib/school/services";
 import { initials } from "../../lib/student";
+import {
+  preferencesFromStudentSettings,
+  studentSettingsFromPreferences,
+} from "../../lib/school/preferences";
 import type {
   Account,
   PracticeResult,
@@ -133,6 +138,7 @@ export default function useStudentWorkspace(account: Account) {
   const [hydrated, setHydrated] = useState(false);
   const student = useCurrentUser(account);
   const studentId = student?.id;
+  const preferences = usePreferences({ accountEmail: account.email, role: "student" });
 
   useEffect(() => {
     const restore = window.setTimeout(() => {
@@ -179,11 +185,12 @@ export default function useStudentWorkspace(account: Account) {
 
   const state: StudentWorkspaceState = useMemo(() => ({
     ...personal,
+    settings: studentSettingsFromPreferences(preferences.preferences),
     assignments: shared.assignments,
     lessons: shared.lessons,
     creditHours: shared.creditHours,
     transactions: shared.transactions,
-  }), [personal, shared]);
+  }), [personal, preferences.preferences, shared]);
 
   /** A teacher's live slot rules and bookings (all students), for showing open slots. */
   const getTutorSchedule = useCallback((teacherId: string) => teacherScheduleView(getSchoolSnapshot(), teacherId), []);
@@ -194,9 +201,8 @@ export default function useStudentWorkspace(account: Account) {
     if (studentId) updateMyName(studentId, profile.name);
   }, [studentId]);
 
-  const updateSettings = useCallback((settings: StudentSettings) => {
-    setPersonal((current) => ({ ...current, settings }));
-  }, []);
+  const updateSettings = useCallback((settings: StudentSettings) =>
+    preferences.update(preferencesFromStudentSettings(settings)), [preferences]);
 
   const bookLesson = useCallback((input: BookLessonInput) => studentId ? toLessonResult(bookLessonService(studentId, input)) : Promise.resolve(notSignedIn), [studentId]);
 
@@ -231,7 +237,8 @@ export default function useStudentWorkspace(account: Account) {
     if (isApiDataMode()) return;
     resetSchool();
     setPersonal(createPersonalState(account));
-  }, [account]);
+    preferences.reset();
+  }, [account, preferences]);
 
   return {
     state,

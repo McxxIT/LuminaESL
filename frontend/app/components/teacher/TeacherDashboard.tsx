@@ -32,7 +32,7 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     accountEmail: account.email,
     onNotice,
   });
-  const enableReminders = () => workspace.updateSettings({ ...state.settings, lessonReminders: true });
+  const enableReminders = () => { void workspace.updateSettings({ ...state.settings, lessonReminders: true }); };
 
   if (activeNav === "Booking slots") return <TeacherBookingSlots
     lessons={state.lessons}

@@ -21,6 +21,7 @@ import {
   type LessonPlan,
   type Rating,
   type SchoolData,
+  type SchoolPreferences,
   type SchoolRequest,
   type SchoolSettings,
   type SchoolUser,
@@ -29,6 +30,7 @@ import {
   type TeacherAbsence,
   type TeacherProfileRecord,
 } from "./types";
+import { DEFAULT_SCHOOL_PREFERENCES } from "./preferences";
 
 /**
  * Demo school (ADMIN_PLAN.md section 8): 1 admin, 2 managers with 2 teachers each, 12 students,
@@ -46,6 +48,10 @@ export const SEED_IDS = {
   teacherSara: "teacher-sara",
   coreCourse: "course-core-1to1",
 } as const;
+
+export function defaultSchoolPreferences(): SchoolPreferences {
+  return { ...DEFAULT_SCHOOL_PREFERENCES };
+}
 
 export function defaultSchoolSettings(): SchoolSettings {
   return {
@@ -293,5 +299,5 @@ export function createSeedSchool(now = new Date().toISOString()): SchoolData {
     lessonDecisions: {},
   };
 
-  return { version: SCHOOL_SCHEMA_VERSION, seededAt: now, settings: defaultSchoolSettings(), collections };
+  return { version: SCHOOL_SCHEMA_VERSION, seededAt: now, settings: defaultSchoolSettings(), preferences: defaultSchoolPreferences(), preferencesUpdatedAt: null, collections };
 }

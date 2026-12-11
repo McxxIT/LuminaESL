@@ -135,7 +135,7 @@ export type StudentSettings = {
   showLocalTimezone: boolean;
   defaultDuration: "25";
   language: "English" | "Spanish" | "Japanese" | "Korean";
-  theme: "light" | "system";
+  theme: "light" | "dark" | "system";
 };
 
 export type CreditTransaction = {
@@ -253,7 +253,7 @@ export type TeacherSettings = {
   defaultDuration: "25";
   bufferMinutes: "0" | "15" | "30";
   language: "English" | "Spanish" | "Japanese" | "Korean";
-  theme: "light" | "system";
+  theme: "light" | "dark" | "system";
 };
 
 export type TeacherSlotClosureStatus = "pending" | "approved" | "rejected";
