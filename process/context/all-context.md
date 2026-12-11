@@ -127,6 +127,7 @@ For most substantial tasks:
 | `process/features/launch-readiness/` | v1 finish program — **complete and archived** 29-11-26 (`completed/lumina-v1-finish_23-11-26/`): dev DB 0004 alignment, upload scoping & staff credits, auth hardening, Curriculum Library, polish/Vitest, CI & Docker Compose. Open carry-overs live in its `backlog/` |
 | `process/features/lessons-scheduling/` | Bookings, slot openings, lessons, ratings, room codes, homework/assignments, notifications |
 | `process/features/people-billing/` | Users/roles, managers, approvals/requests, enrollments, profiles, credits/billing |
+| `process/features/school-settings/` | Settings integrity + school branding: server-persisted preferences, dark mode, compact/timezone display, admin-editable name + logo, and email notifications (program `settings-branding_11-12-26/`) |
 
 ## Context Group Lifecycle
 
