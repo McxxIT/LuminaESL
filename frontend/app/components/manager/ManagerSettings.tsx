@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Icon from "../Icon";
 import Toggle from "../student/Toggle";
+import PasswordResetCard from "../shared/PasswordResetCard";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { getNotificationState, saveNotificationState } from "../../lib/school/api/notifications";
 import { DEFAULT_STAFF_PREFERENCES, staffPreferencesKey, type StaffPreferences } from "../../lib/hooks/useNotifications";
@@ -76,16 +77,7 @@ export default function ManagerSettings({ user, onNavigate, onNotice }: {
         </section>}
 
         {tab === "security" && <>
-          <section className="panel student-panel student-settings-card">
-            <div className="panel-header"><div><h2>Password &amp; security</h2><p>Manage the password you use to sign in to Lumina</p></div><span className="metric-icon green"><Icon name="shield" /></span></div>
-            <div className="settings-security-row">
-              <div>
-                <strong>Account password</strong>
-                <p>{isApiDataMode() ? "Update your current password and sign out other devices." : "Demo mode — review password behavior and security details."}</p>
-              </div>
-              <button type="button" className="secondary-button" onClick={() => onNavigate("Change password")}><Icon name="lock" size={15} /> Change password</button>
-            </div>
-          </section>
+          <PasswordResetCard email={user.email} onNotice={onNotice} />
 
           {isAdmin && !isApiDataMode() && <section className="panel student-panel danger-zone">
             <div><span className="eyebrow">DEMO DATA</span><h2>Reset the demo school</h2><p>Restore every account&apos;s lessons, people, courses, and credits to the original demo. Personal preferences are kept.</p></div>

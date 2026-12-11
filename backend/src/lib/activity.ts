@@ -62,6 +62,7 @@ export type ActivityAction =
   | "user.invite_resent"
   | "user.password_changed"
   | "user.password_reset"
+  | "user.password_reset_requested"
   | "user.renamed"
   | "user.updated"
   | `user.${UserStatus}`;

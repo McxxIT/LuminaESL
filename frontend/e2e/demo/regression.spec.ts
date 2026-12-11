@@ -99,15 +99,14 @@ test.describe("Demo mode regression", () => {
     await nav(page, "Settings");
     await expect(muteRow()).not.toBeChecked();
 
-    // Passwords are an API-auth concern: Change password lives on its own page and demo shows only the explainer.
+    // Passwords are an API-auth concern: demo shows a static explainer and never calls the API.
     await expect(page.locator("button:has-text(\"Sign out\")")).toHaveCount(0);
     await page.getByRole("tab", { name: /Security/i }).click();
-    await page.getByRole("button", { name: "Change password" }).click();
-    await expect(page.getByRole("heading", { name: "Change password", level: 1 })).toBeVisible();
     await expect(page.getByTestId("password-demo-card")).toContainText("Demo mode — passwords are not enforced");
-    await expect(page.getByTestId("password-change-card")).toHaveCount(0);
+    await expect(page.getByTestId("password-reset-card")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Change password" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Change password", level: 1 })).toHaveCount(0);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
-    await page.getByRole("button", { name: "Back to Settings" }).click();
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 
     expect(apiCalls, "demo mode must not call the API").toEqual([]);
@@ -310,7 +309,7 @@ test.describe("Demo mode regression", () => {
     assertNoPageErrors(pageErrors);
   });
 
-  test("ignores invitation links and shows no invite controls", async ({ page }) => {
+  test("ignores auth links and never sends reset email", async ({ page }) => {
     const pageErrors = collectPageErrors(page);
     const apiCalls: string[] = [];
     page.on("request", (request) => {
@@ -324,6 +323,21 @@ test.describe("Demo mode regression", () => {
     await expect(page.getByTestId("set-password-form")).toHaveCount(0);
     await page.waitForTimeout(300);
     expect(new URL(page.url()).hash).toBe(hash);
+
+    // A reset link is ignored in demo exactly like an invite link.
+    await page.goto("/#reset-password=AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcd");
+    await expect(page.locator('input[type="email"]')).toBeVisible();
+    await expect(page.getByTestId("set-password-form")).toHaveCount(0);
+
+    // Forgot password answers locally: no mail, no API call.
+    await page.getByRole("button", { name: "Forgot password?" }).click();
+    const forgot = page.getByTestId("forgot-password-form");
+    await expect(forgot).toBeVisible();
+    await forgot.locator('input[type="email"]').fill("admin@lumina.school");
+    await forgot.locator('button[type="submit"]').click();
+    await expect(page.getByTestId("forgot-password-message")).toContainText("Demo mode — reset links are not sent");
+    await forgot.getByRole("button", { name: "Cancel" }).click();
+    await expect(forgot).toHaveCount(0);
 
     await page.locator('input[type="email"]').fill("admin@lumina.school");
     await page.locator('input[type="password"]').fill("demo-pass");
@@ -418,15 +432,16 @@ test.describe("Demo mode regression", () => {
     await page.locator(".topbar .breadcrumb").click();
     await expect(menu).toHaveCount(0);
 
-    // Navigate to Profile via dropdown: no duplicate Sign out and Change password opens dedicated page.
+    // Navigate to Profile via dropdown: no duplicate Sign out, and passwords stay a static demo explainer.
     await nav(page, "Profile");
     await expect(page.locator('button:has-text("Sign out")')).toHaveCount(0);
-    await page.getByRole("button", { name: "Change password" }).click();
-    await expect(page.getByRole("heading", { name: "Change password", level: 1 })).toBeVisible();
-    await page.getByRole("button", { name: "Back to Settings" }).click();
-    await expect(page.getByRole("heading", { name: "Teaching preferences", level: 1 })).toBeVisible();
+    await expect(page.getByTestId("password-demo-card")).toContainText("Demo mode — passwords are not enforced");
+    await expect(page.getByRole("button", { name: "Change password" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Change password", level: 1 })).toHaveCount(0);
 
     // Switch Settings tabs while keeping unsaved draft edits intact.
+    await nav(page, "Settings");
+    await expect(page.getByRole("heading", { name: "Teaching preferences", level: 1 })).toBeVisible();
     await expect(page.locator('button:has-text("Sign out")')).toHaveCount(0);
     const languageSelect = page.getByLabel("Interface language");
     await languageSelect.selectOption("Japanese");

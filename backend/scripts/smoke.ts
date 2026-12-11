@@ -73,9 +73,10 @@ const env = loadEnv({
   // Keep the smoke run hermetic: always write to a temp dir, never to Supabase.
   STORAGE_DRIVER: "local",
   UPLOAD_DIR: uploadDir,
-  // Mail never leaves the process: in-memory outbox, short resend cooldown.
+  // Mail never leaves the process: in-memory outbox, short resend cooldowns.
   MAIL_MAILER: "array",
   INVITE_RESEND_COOLDOWN_SECONDS: "2",
+  PASSWORD_RESET_COOLDOWN_SECONDS: "2",
 });
 // The array mailer is injected into buildApp; createMailer would also refuse smtp under test.
 const mailer = createArrayMailer();
@@ -1319,58 +1320,100 @@ async function authScenario(): Promise<void> {
   const fabricated: string[] = [];
 
   try {
-    // ---- change-password
+    // ---- email-linked password reset (the app never asks for the current password)
     const a = await signIn(email, password, "pwuser signs in (device A)");
     const b = await signIn(email, password, "pwuser signs in (device B)");
 
-    const wrong = await authCall({
-      path: "/auth/change-password",
-      token: a.token,
-      cookie: a.cookie,
-      body: { currentPassword: `${password}-wrong`, newPassword: changed },
+    const outboxBeforeReset = mailer.outbox.length;
+    const requested = await authCall({ path: "/auth/password-reset", token: a.token });
+    expectStatus(requested, 200, "signed-in password reset request");
+    const requestedBody = obj(requested.body, "reset response");
+    check(requestedBody.sent === true, `reset request sent: ${JSON.stringify(requested.body)}`);
+    check(requestedBody.mode === "array", `reset request mailer mode: ${JSON.stringify(requested.body)}`);
+    check(
+      typeof requestedBody.link === "string" && requestedBody.link.includes("#reset-password="),
+      `dev reset link returned outside production/array: ${JSON.stringify(requested.body)}`,
+    );
+    check(
+      mailer.outbox.length === outboxBeforeReset + 1 && outboxFor(email).length >= 1,
+      "a signed-in reset request captures exactly one message",
+    );
+    const resetToken = latestResetToken(email);
+    check(
+      String(requestedBody.link).endsWith(`/#reset-password=${resetToken}`),
+      `the returned link and the emailed link agree: ${JSON.stringify(requestedBody.link)}`,
+    );
+
+    const stored = await inviteTokenRow(resetToken);
+    check(stored?.purpose === "reset", `the reset token is stored with purpose=reset, got ${JSON.stringify(stored?.purpose)}`);
+    check(stored?.usedAt === null, "a fresh reset token is unused");
+    const ttlMs = (stored?.expiresAt.getTime() ?? 0) - (stored?.createdAt.getTime() ?? 0);
+    check(ttlMs >= 59 * 60_000 && ttlMs <= 61 * 60_000, `reset TTL defaults to ~60 minutes, got ${ttlMs} ms`);
+
+    const again = await authCall({ path: "/auth/password-reset", token: a.token });
+    expectStatus(again, 429, "a second reset request inside the cooldown");
+    check(errorCode(again) === "RATE_LIMITED", `reset cooldown code: ${JSON.stringify(again.body)}`);
+
+    const short = await call(null, "POST", "/auth/password-reset/confirm", { token: resetToken, password: "short-pw" });
+    expectStatus(short, 400, "reset confirm with a password under 10 characters");
+    check(errorCode(short) === "VALIDATION_ERROR", `short reset password code: ${JSON.stringify(short.body)}`);
+    check((await inviteTokenRow(resetToken))?.usedAt === null, "a policy-invalid password does not consume the token");
+
+    const confirmed = await call(null, "POST", "/auth/password-reset/confirm", { token: resetToken, password: changed });
+    expectStatus(confirmed, 204, "reset confirm");
+    check(confirmed.body === null, `reset confirm has no body: ${JSON.stringify(confirmed.body)}`);
+    check((await inviteTokenRow(resetToken))?.usedAt !== null, "the reset token is marked used");
+    check((await activeTokenCount(userId)) === 0, "a confirmed reset revokes every refresh token");
+    expectStatus(await authCall({ path: "/auth/refresh", cookie: a.cookie }), 401, "device A refresh after reset");
+    expectStatus(await authCall({ path: "/auth/refresh", cookie: b.cookie }), 401, "device B refresh after reset");
+    expectStatus(await authCall({ path: "/auth/login", body: { email, password } }), 401, "old password login after reset");
+    const c = await signIn(email, changed, "new password login after reset");
+
+    const replay = await call(null, "POST", "/auth/password-reset/confirm", {
+      token: resetToken,
+      password: randomBytes(18).toString("base64url"),
     });
-    check(wrong.status !== 401, `wrong current password must not be 401 (client would refresh), got ${wrong.status}`);
-    expectStatus(wrong, 400, "wrong current password");
-    check(errorCode(wrong) === "INVALID_CURRENT_PASSWORD", `wrong current password code: ${JSON.stringify(wrong.body)}`);
+    expectStatus(replay, 400, "a reset token is single use");
+    check(errorCode(replay) === INVALID_TOKEN_CODE, `replay code: ${JSON.stringify(replay.body)}`);
 
-    const same = await authCall({
-      path: "/auth/change-password",
-      token: a.token,
-      body: { currentPassword: password, newPassword: password },
+    // A token minted for another purpose must not reset a password.
+    const inviteToken = randomBytes(32).toString("base64url");
+    await db.insert(authTokens).values({
+      userId,
+      tokenHash: hashToken(inviteToken),
+      purpose: "invite",
+      expiresAt: new Date(Date.now() + 60_000),
     });
-    expectStatus(same, 400, "new password equal to current");
-    check(errorCode(same) === "VALIDATION_ERROR", `same password code: ${JSON.stringify(same.body)}`);
+    try {
+      const wrongPurpose = await call(null, "POST", "/auth/password-reset/confirm", {
+        token: inviteToken,
+        password: randomBytes(18).toString("base64url"),
+      });
+      expectStatus(wrongPurpose, 400, "an invite-purpose token cannot reset a password");
+      check(errorCode(wrongPurpose) === INVALID_TOKEN_CODE, `wrong-purpose code: ${JSON.stringify(wrongPurpose.body)}`);
+    } finally {
+      await db.delete(authTokens).where(eq(authTokens.tokenHash, hashToken(inviteToken)));
+    }
 
-    const short = await authCall({
-      path: "/auth/change-password",
-      token: a.token,
-      body: { currentPassword: password, newPassword: "short-pw" },
-    });
-    expectStatus(short, 400, "new password under 10 characters");
+    // ---- public forgot-password: same answer for every address, never a link
+    await sleep(RESEND_WAIT_MS);
+    const unknownEmail = emailFor("nobody");
+    const outboxBeforeForgot = mailer.outbox.length;
+    const unknown = await call(null, "POST", "/auth/forgot-password", { email: unknownEmail });
+    expectStatus(unknown, 202, "forgot-password for an unknown address");
+    check(JSON.stringify(unknown.body) === JSON.stringify({ success: true }), `unknown forgot body: ${JSON.stringify(unknown.body)}`);
+    check(mailer.outbox.length === outboxBeforeForgot, "an unknown address sends no mail");
 
-    const ok = await authCall({
-      path: "/auth/change-password",
-      token: a.token,
-      cookie: a.cookie,
-      body: { currentPassword: password, newPassword: changed },
-    });
-    expectStatus(ok, 200, "change password");
-    check(JSON.stringify(ok.body) === JSON.stringify({ success: true }), `change password body: ${JSON.stringify(ok.body)}`);
-    check(ok.cookie !== "" && ok.cookie !== a.cookie, "change password rotates the refresh cookie");
-    const attrs = ok.setCookie.toLowerCase();
-    check(attrs.includes("httponly"), `refresh cookie must be HttpOnly: ${ok.setCookie}`);
-    check(attrs.includes("samesite=lax"), `refresh cookie must be SameSite=Lax: ${ok.setCookie}`);
-    check(attrs.includes("path=/api/v1/auth"), `refresh cookie path: ${ok.setCookie}`);
-    check(!ok.setCookie.includes(changed), "the new password never appears in the cookie");
-    await expectOneActivity("user", userId, "user.password_changed");
+    const knownEmailBefore = outboxFor(email).length;
+    const known = await call(null, "POST", "/auth/forgot-password", { email });
+    expectStatus(known, 202, "forgot-password for a known address");
+    check(JSON.stringify(known.body) === JSON.stringify({ success: true }), `known forgot body: ${JSON.stringify(known.body)}`);
+    check(outboxFor(email).length === knownEmailBefore + 1, "a known active address gets exactly one reset email");
+    check(!JSON.stringify(known.body).includes("reset-password"), "the public forgot response never carries a link");
 
-    expectStatus(await authCall({ path: "/auth/refresh", cookie: b.cookie }), 401, "other device refresh after change");
-    expectStatus(await authCall({ path: "/auth/refresh", cookie: a.cookie }), 401, "old cookie refresh after change");
-    const rotated = await authCall({ path: "/auth/refresh", cookie: ok.cookie });
-    expectStatus(rotated, 200, "new cookie refresh after change (device A stays signed in)");
-
-    expectStatus(await authCall({ path: "/auth/login", body: { email, password } }), 401, "old password login after change");
-    const c = await signIn(email, changed, "new password login after change");
+    const resetRequests = await activityCount("user", userId, "user.password_reset_requested");
+    check(resetRequests === 2, `reset requests are audited: expected 2 rows, got ${resetRequests}`);
+    check((await activityCount("user", userId, "user.password_reset")) === 1, "the confirm is audited once");
 
     // ---- admin reset
     expectStatus(await call(tok("managerA"), "POST", `/users/${userId}/reset-password`, { newPassword: reset }), 403, "manager resets password");
@@ -1394,9 +1437,10 @@ async function authScenario(): Promise<void> {
     expectStatus(resetRes, 200, "admin resets password");
     check(str(resetRes.body, "id") === userId && obj(resetRes.body, "reset").success === true, `reset body: ${JSON.stringify(resetRes.body)}`);
     check(!JSON.stringify(resetRes.body).includes(reset), "reset response never echoes the password");
-    await expectOneActivity("user", userId, "user.password_reset");
+    // The self-service confirm already logged one `user.password_reset`.
+    check((await activityCount("user", userId, "user.password_reset")) === 2, "admin reset adds a second password_reset row");
     expectStatus(await authCall({ path: "/auth/refresh", cookie: c.cookie }), 401, "target refresh after admin reset");
-    expectStatus(await authCall({ path: "/auth/refresh", cookie: rotated.cookie }), 401, "target device A refresh after admin reset");
+    expectStatus(await authCall({ path: "/auth/refresh", cookie: a.cookie }), 401, "target device A refresh after admin reset");
     check((await activeTokenCount(userId)) === 0, "admin reset revokes every target refresh token");
     expectStatus(await authCall({ path: "/auth/login", body: { email, password: changed } }), 401, "pre-reset password login");
 
@@ -1477,6 +1521,17 @@ function tokenFromText(text: string): string {
   const match = /#set-password=([A-Za-z0-9_-]+)/.exec(text);
   if (!match?.[1]) throw new Error("no invitation link in the captured message");
   return match[1];
+}
+function resetTokenFromText(text: string): string {
+  const match = /#reset-password=([A-Za-z0-9_-]+)/.exec(text);
+  if (!match?.[1]) throw new Error("no password reset link in the captured message");
+  return match[1];
+}
+function latestResetToken(email: string): string {
+  const messages = outboxFor(email);
+  const last = messages[messages.length - 1];
+  if (!last) throw new Error(`no captured reset email for ${email.split("@")[0]}`);
+  return resetTokenFromText(last.text);
 }
 function latestInviteToken(email: string): string {
   const messages = outboxFor(email);
@@ -1594,7 +1649,7 @@ async function invitesScenario(): Promise<void> {
     ]);
     check(accept.status < 500 && resend.status < 500, `round ${round}: set-password vs resend has no 500 (got ${accept.status},${resend.status})`);
     const afterResend = await userStatusOf(resendRace.id);
-    const resendTokenUsed = (await inviteTokenRow(resendRaceToken))?.usedAt != null;
+    const resendTokenUsed = (await inviteTokenRow(resendRaceToken))?.usedAt !== null;
     check(
       (accept.status === 204 && afterResend === "active" && resendTokenUsed && resend.status === 409) ||
         (accept.status === 400 && errorCode(accept) === INVALID_TOKEN_CODE && afterResend === "invited" && !resendTokenUsed && resend.status === 200),
@@ -1609,7 +1664,7 @@ async function invitesScenario(): Promise<void> {
     ]);
     check(accept2.status < 500 && archive.status < 500, `round ${round}: set-password vs archive has no 500 (got ${accept2.status},${archive.status})`);
     const afterArchive = await userStatusOf(archiveRace.id);
-    const archiveTokenUsed = (await inviteTokenRow(archiveRaceToken))?.usedAt != null;
+    const archiveTokenUsed = (await inviteTokenRow(archiveRaceToken))?.usedAt !== null;
     check(
       (accept2.status === 204 && archiveTokenUsed && archive.status === 200 && afterArchive === "archived") ||
         (accept2.status === 400 && errorCode(accept2) === INVALID_TOKEN_CODE && !archiveTokenUsed && afterArchive === "archived"),

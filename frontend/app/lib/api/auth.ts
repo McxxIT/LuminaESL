@@ -39,16 +39,43 @@ export async function fetchMe(): Promise<MeResponse> {
 }
 
 /**
- * Change the signed-in user's password. A wrong current password is a 400
- * `INVALID_CURRENT_PASSWORD` (never 401, so the client does not try a refresh).
- * The server rotates this device's refresh cookie and ends every other session.
+ * Ask for a password-reset link while signed out. Public; the server always
+ * answers 202 and never reveals whether the address has an account.
  */
-export async function changePassword(
-  currentPassword: string,
-  newPassword: string,
-): Promise<void> {
-  await request<{ success: boolean }>("/auth/change-password", {
+export async function forgotPassword(email: string): Promise<void> {
+  await request<{ success: boolean }>("/auth/forgot-password", {
     method: "POST",
-    body: { currentPassword, newPassword },
+    body: { email },
+    auth: false,
+  });
+}
+
+export type PasswordResetRequestOutcome = {
+  sent: boolean;
+  mode: string;
+  error?: string;
+  /** Present only outside production when mail is not really sent (dev/e2e). */
+  link?: string;
+};
+
+/** Ask the server to email a single-use reset link to the signed-in user. */
+export async function requestPasswordReset(): Promise<PasswordResetRequestOutcome> {
+  return request<PasswordResetRequestOutcome>("/auth/password-reset", {
+    method: "POST",
+  });
+}
+
+/**
+ * Finish a reset with the single-use token from the emailed link. Public; answers
+ * 204, revokes every refresh token, and does not sign the person in.
+ */
+export async function resetPasswordWithToken(
+  token: string,
+  password: string,
+): Promise<void> {
+  await request<void>("/auth/password-reset/confirm", {
+    method: "POST",
+    body: { token, password },
+    auth: false,
   });
 }

@@ -192,16 +192,33 @@ describe("school contract", () => {
     expect(patch.statusCode).toBe(401);
   });
 
-  it("should return 401 anonymous and 403 for a student token on the new auth routes", async () => {
-    expect(app.hasRoute({ method: "POST", url: "/api/v1/auth/change-password" })).toBe(true);
+  it("should expose the reset routes and require a session only for the self request", async () => {
+    expect(app.hasRoute({ method: "POST", url: "/api/v1/auth/forgot-password" })).toBe(true);
+    expect(app.hasRoute({ method: "POST", url: "/api/v1/auth/password-reset" })).toBe(true);
+    expect(app.hasRoute({ method: "POST", url: "/api/v1/auth/password-reset/confirm" })).toBe(true);
+    expect(app.hasRoute({ method: "POST", url: "/api/v1/auth/change-password" })).toBe(false);
     expect(app.hasRoute({ method: "POST", url: "/api/v1/users/:id/reset-password" })).toBe(true);
 
-    const change = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/change-password",
-      payload: { currentPassword: "Password123!", newPassword: "Different456!" },
-    });
-    expect(change.statusCode).toBe(401);
+    // The signed-in request needs a session; it has no body to validate.
+    const self = await app.inject({ method: "POST", url: "/api/v1/auth/password-reset" });
+    expect(self.statusCode).toBe(401);
+
+    // Public routes reject malformed bodies before any lookup.
+    for (const [url, payload] of [
+      ["/api/v1/auth/forgot-password", {}],
+      ["/api/v1/auth/forgot-password", { email: "not-an-email" }],
+      ["/api/v1/auth/forgot-password", { email: "a@b.test", next: "/admin" }],
+      ["/api/v1/auth/password-reset/confirm", {}],
+      ["/api/v1/auth/password-reset/confirm", { token: "short", password: "short" }],
+      [
+        "/api/v1/auth/password-reset/confirm",
+        { token: "a".repeat(43), password: "Password123!", role: "admin" },
+      ],
+    ] as const) {
+      const response = await app.inject({ method: "POST", url, payload });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
+    }
 
     const target = "00000000-0000-0000-0000-000000000002";
     const anonymous = await app.inject({

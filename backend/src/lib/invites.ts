@@ -84,8 +84,8 @@ export function shouldExposeInviteLink(input: {
   return input.mailerKind !== "smtp" && input.nodeEnv !== "production";
 }
 
-/** `SELECT ... FOR UPDATE` on the user row; serializes issue/resend per user. */
-export async function lockUserForInvite(
+/** `SELECT ... FOR UPDATE` on the user row; serializes account mutations per user. */
+export async function lockUser(
   tx: DbOrTx,
   userId: string,
 ): Promise<User | undefined> {
@@ -123,7 +123,7 @@ export async function expireOpenInvites(
  * Issue a new invite inside the caller's transaction, in this order: lock the
  * user row, require status `invited`, check the cooldown against the newest
  * invite row, expire open invites, insert the new token. Callers that check
- * ownership lock first (`lockUserForInvite`) and then call this; the second
+ * ownership lock first (`lockUser`) and then call this; the second
  * lock in the same transaction is a no-op. Returns the raw token (never stored).
  */
 export async function issueInvite(
@@ -132,7 +132,7 @@ export async function issueInvite(
   options: { now: Date; cooldownSeconds: number },
 ): Promise<string> {
   const { now, cooldownSeconds } = options;
-  const user = await lockUserForInvite(tx, userId);
+  const user = await lockUser(tx, userId);
   if (!user) throw notFound("User not found");
   if (user.status !== "invited") {
     throw conflict("Only accounts waiting for an invitation can be sent one");
@@ -182,7 +182,7 @@ export async function issueInvite(
  */
 /**
  * Find the user an invite token belongs to, without locking anything. The
- * caller then locks the user row (`lockUserForInvite`) before consuming, so
+ * caller then locks the user row (`lockUser`) before consuming, so
  * set-password takes locks in the same order as resend/pause/archive/delete
  * (user row first, then token rows) and cannot deadlock with them.
  */

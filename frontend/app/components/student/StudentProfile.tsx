@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../Icon";
 import ProfileAvatar from "../shared/ProfileAvatar";
+import PasswordResetCard from "../shared/PasswordResetCard";
 import { useCurrentUser } from "../../lib/hooks/useCurrentUser";
 import type { BookableTutor } from "./useStudentWorkspace";
 import type { Account, StudentProfile } from "../../lib/types";
@@ -95,16 +96,7 @@ export default function StudentProfile({ account, profile, tutor, onSaveProfile,
           <div className="student-form-actions"><button type="button" className="text-button" onClick={() => onNavigate("Progress")}>View progress report <Icon name="arrow" size={14} /></button><button type="button" className="primary-button" disabled={!changed} onClick={() => saveProfile()}>Save learning plan</button></div>
         </section>
 
-        <section className="panel student-panel student-settings-card">
-          <div className="panel-header"><div><h2>Password &amp; security</h2><p>Use a strong password you do not reuse elsewhere</p></div><span className="metric-icon green"><Icon name="shield" /></span></div>
-          <div className="settings-security-row">
-            <div>
-              <strong>Account password</strong>
-              <p>Open the security screen to update your password.</p>
-            </div>
-            <button type="button" className="secondary-button" onClick={() => onNavigate("Change password")}><Icon name="lock" size={15} /> Change password</button>
-          </div>
-        </section>
+        <PasswordResetCard email={account.email} onNotice={onNotice} />
       </div>
 
       <aside className="student-profile-side">

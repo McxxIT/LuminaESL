@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Icon from "../Icon";
 import Toggle from "./Toggle";
+import PasswordResetCard from "../shared/PasswordResetCard";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { downloadTextFile } from "../../lib/student";
 import type { StudentProfile, StudentSettings } from "../../lib/types";
@@ -89,16 +90,7 @@ export default function StudentSettings({ profile, settings, onSaveSettings, onR
         </>}
 
         {tab === "security" && <>
-          <section className="panel student-panel student-settings-card">
-            <div className="panel-header"><div><h2>Password &amp; security</h2><p>Manage the password you use to sign in to Lumina</p></div><span className="metric-icon green"><Icon name="shield" /></span></div>
-            <div className="settings-security-row">
-              <div>
-                <strong>Account password</strong>
-                <p>{isApiDataMode() ? "Update your current password and sign out other devices." : "Demo mode — review password behavior and security details."}</p>
-              </div>
-              <button type="button" className="secondary-button" onClick={() => onNavigate("Change password")}><Icon name="lock" size={15} /> Change password</button>
-            </div>
-          </section>
+          <PasswordResetCard email={profile.email} onNotice={onNotice} />
 
           <section className="panel student-panel student-settings-card">
             <div className="panel-header"><div><h2>Data &amp; privacy</h2><p>Download a copy of your profile and preferences</p></div></div>

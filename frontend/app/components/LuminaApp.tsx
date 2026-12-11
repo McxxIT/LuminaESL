@@ -11,14 +11,13 @@ import ManagerWorkspace from "./manager/ManagerWorkspace";
 import TeacherDashboard from "./teacher/TeacherDashboard";
 import StudentDashboard from "./student/StudentDashboard";
 import NotificationPanel, { type AppNotification } from "./NotificationPanel";
-import ChangePasswordPage from "./shared/ChangePasswordPage";
 import { useNotifications } from "../lib/hooks/useNotifications";
 import { useAuth } from "../lib/hooks/useAuth";
 import { useCurrentUser } from "../lib/hooks/useCurrentUser";
 import { useAvatarSrc } from "../lib/hooks/useAvatarSrc";
 import { accountForUser, restoreSession, signOut } from "../lib/auth/session";
 import { isApiDataMode, isDemoMode } from "../lib/auth/mode";
-import { readSetPasswordToken } from "../lib/auth/invite-hash";
+import { readPasswordResetToken, readSetPasswordToken } from "../lib/auth/invite-hash";
 import { markGooglePromptSeen, shouldPromptForGoogle } from "../lib/auth/google-prompt";
 import { API_BASE_URL, request } from "../lib/api/client";
 import { loadSchoolFromApi, refreshSchoolFromApi } from "../lib/school/api/bootstrap";
@@ -69,6 +68,8 @@ export default function LuminaApp() {
   const notificationsMenuRef = useRef<HTMLDivElement | null>(null);
   // Invitation token from `/#set-password=<token>` (API auth only; demo ignores the hash).
   const [inviteToken, setInviteToken] = useState<string | null>(null);
+  // Password-reset token from `/#reset-password=<token>` (API auth only).
+  const [resetToken, setResetToken] = useState<string | null>(null);
   // One-time Google Calendar prompt for a teacher's first sign-in (API mode only).
   const [googlePromptFor, setGooglePromptFor] = useState<string | null>(null);
 
@@ -78,8 +79,14 @@ export default function LuminaApp() {
   useEffect(() => {
     if (isDemoMode()) return;
     const read = () => {
-      const token = readSetPasswordToken(window.location.hash);
-      if (token) setInviteToken(token);
+      const hash = window.location.hash;
+      const reset = readPasswordResetToken(hash);
+      if (reset) {
+        setResetToken(reset);
+        return;
+      }
+      const invite = readSetPasswordToken(hash);
+      if (invite) setInviteToken(invite);
     };
     const initial = window.setTimeout(read, 0);
     window.addEventListener("hashchange", read);
@@ -357,6 +364,10 @@ export default function LuminaApp() {
   }
 
   // Checked before the session restore and the bootstrap, so an existing session cannot redirect first.
+  if (resetToken && !isDemoMode()) {
+    return <SetPasswordScreen token={resetToken} mode="reset" onDone={() => setResetToken(null)} />;
+  }
+
   if (inviteToken && !isDemoMode()) {
     return <SetPasswordScreen token={inviteToken} onDone={() => setInviteToken(null)} />;
   }
@@ -411,7 +422,7 @@ export default function LuminaApp() {
                 <button type="button" role="menuitem" className={activeNav === "Profile" ? "is-active" : undefined} onClick={openProfile}>
                   <Icon name="user" size={15} /><span>Profile</span>
                 </button>
-                <button type="button" role="menuitem" className={activeNav === "Settings" || activeNav === "Change password" ? "is-active" : undefined} onClick={openSettings}>
+                <button type="button" role="menuitem" className={activeNav === "Settings" ? "is-active" : undefined} onClick={openSettings}>
                   <Icon name="settings" size={15} /><span>Settings</span>
                 </button>
                 <button type="button" role="menuitem" onClick={() => { setOpenPopover(null); setModal("help"); }}>
@@ -426,7 +437,7 @@ export default function LuminaApp() {
           )}
           <button
             type="button"
-            className={`profile-card profile-card-button ${openPopover === "account" || activeNav === "Profile" || activeNav === "Settings" || activeNav === "Change password" ? "active" : ""}`}
+            className={`profile-card profile-card-button ${openPopover === "account" || activeNav === "Profile" || activeNav === "Settings" ? "active" : ""}`}
             onClick={() => setOpenPopover(openPopover === "account" ? null : "account")}
             aria-label="Account menu"
             aria-haspopup="menu"
@@ -445,15 +456,7 @@ export default function LuminaApp() {
         <div className="breadcrumb">
           <span>Workspace</span>
           <span className="breadcrumb-slash">/</span>
-          {activeNav === "Change password" ? (
-            <>
-              <button type="button" className="breadcrumb-link" onClick={() => navigate("Settings")}>Settings</button>
-              <span className="breadcrumb-slash">/</span>
-              <strong>Change password</strong>
-            </>
-          ) : (
-            <strong>{activeNav}</strong>
-          )}
+          <strong>{activeNav}</strong>
         </div>
         <div className="topbar-actions">
           {effectiveAccount.role === "student" && <button type="button" className="student-credit-chip" onClick={() => navigate("Billing")}><span>LESSON CREDITS</span><strong>{studentCredits.toFixed(1)} credits</strong></button>}
@@ -464,13 +467,11 @@ export default function LuminaApp() {
         </div>
       </header>
       <div className="content-wrap">
-        {activeNav === "Change password"
-          ? <ChangePasswordPage onBack={() => navigate("Settings")} onNotice={showNotice} />
-          : effectiveAccount.role === "admin" || effectiveAccount.role === "manager"
-            ? <ManagerWorkspace account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} />
-            : effectiveAccount.role === "teacher"
-              ? <TeacherDashboard account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} />
-              : <StudentDashboard account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} onCreditChange={setStudentCredits} />}
+        {effectiveAccount.role === "admin" || effectiveAccount.role === "manager"
+          ? <ManagerWorkspace account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} />
+          : effectiveAccount.role === "teacher"
+            ? <TeacherDashboard account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} />
+            : <StudentDashboard account={effectiveAccount} activeNav={activeNav} onNavigate={navigate} onNotice={showNotice} onUpdateAccount={updateAccount} onCreditChange={setStudentCredits} />}
       </div>
     </main>
 

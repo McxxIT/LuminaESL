@@ -27,7 +27,7 @@ import {
   deliverInvite,
   expireOpenInvites,
   issueInvite,
-  lockUserForInvite,
+  lockUser,
   resolveInviteCooldown,
   type InviteOutcome,
 } from "../lib/invites.js";
@@ -412,7 +412,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
 
       const issued = await app.db.transaction(async (tx) => {
         // 1. Row lock first; 2. role/status/ownership from this transaction.
-        const target = await lockUserForInvite(tx, id);
+        const target = await lockUser(tx, id);
         if (actor.role === "manager") {
           // 403 for unknown, out-of-team and non-teacher/student targets alike:
           // no existence oracle for managers.
@@ -475,7 +475,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       const now = new Date();
       const result = await app.db.transaction(async (tx) => {
         // 1. Row lock first; every decision below reads this locked row.
-        const before = await lockUserForInvite(tx, id);
+        const before = await lockUser(tx, id);
         if (!before) {
           if (access.kind === "manager-team") throw forbidden();
           throw notFound("User not found");
@@ -728,7 +728,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       const body = resetPasswordSchema.parse(request.body);
       if (request.user.sub === id) {
         throw badRequest(
-          "You cannot reset your own password — use the change-password flow",
+          "You cannot reset your own password — use the password reset link on the sign-in screen",
         );
       }
 

@@ -35,11 +35,18 @@ import type { ObjectStorage } from "../lib/storage.js";
 import {
   consumeInvite,
   findInviteUserId,
-  lockUserForInvite,
+  lockUser,
   appBaseUrl,
 } from "../lib/invites.js";
 import {
-  changePasswordSchema,
+  consumePasswordReset,
+  deliverPasswordReset,
+  findPasswordResetUserId,
+  issuePasswordReset,
+  resolveResetCooldown,
+  resolveResetTtl,
+} from "../lib/password-reset.js";
+import {
   hashPassword,
   passwordSchema,
   verifyPassword,
@@ -66,6 +73,25 @@ const PUBLIC_REGISTER_DISABLED_MESSAGE =
 
 /** Body for `POST /auth/set-password`; the raw token comes from the link fragment. */
 const setPasswordSchema = z
+  .object({
+    token: z.string().min(20).max(128),
+    password: passwordSchema,
+  })
+  .strict();
+
+/** Body for `POST /auth/forgot-password` (public). */
+const forgotPasswordSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .email()
+      .transform((value) => value.toLowerCase()),
+  })
+  .strict();
+
+/** Body for `POST /auth/password-reset/confirm`; the raw token comes from the link fragment. */
+const passwordResetConfirmSchema = z
   .object({
     token: z.string().min(20).max(128),
     password: passwordSchema,
@@ -138,14 +164,38 @@ export function refreshRateLimitKey(request: FastifyRequest): string {
   return `auth-refresh:${requestIp(request)}:${keyDigest(token).slice(0, 16)}`;
 }
 
-export function changePasswordRateLimitKey(request: FastifyRequest): string {
+/** The `sub` claim of an already-verified access token, or "" before verification. */
+function tokenSubject(request: FastifyRequest): string {
   const user: unknown = (request as { user?: unknown }).user;
-  let sub = "";
   if (typeof user === "object" && user !== null && "sub" in user) {
     const raw = (user as { sub?: unknown }).sub;
-    if (typeof raw === "string") sub = raw.slice(0, MAX_KEY_PART);
+    if (typeof raw === "string") return raw.slice(0, MAX_KEY_PART);
   }
-  return `auth-change-password:${requestIp(request)}:${keyDigest(sub)}`;
+  return "";
+}
+
+export function forgotPasswordRateLimitKey(request: FastifyRequest): string {
+  const body: unknown = request.body;
+  let email = "";
+  if (typeof body === "object" && body !== null && "email" in body) {
+    const raw = (body as { email?: unknown }).email;
+    if (typeof raw === "string") {
+      email = raw.slice(0, MAX_KEY_PART).trim().toLowerCase();
+    }
+  }
+  return `auth-forgot-password:${requestIp(request)}:${keyDigest(email)}`;
+}
+
+export function passwordResetRequestRateLimitKey(
+  request: FastifyRequest,
+): string {
+  return `auth-password-reset:${requestIp(request)}:${keyDigest(tokenSubject(request))}`;
+}
+
+export function passwordResetConfirmRateLimitKey(
+  request: FastifyRequest,
+): string {
+  return `auth-reset-confirm:${requestIp(request)}`;
 }
 
 export function setPasswordRateLimitKey(request: FastifyRequest): string {
@@ -159,6 +209,26 @@ function invalidInviteToken(): AppError {
     "INVALID_OR_EXPIRED_TOKEN",
     "This invitation link is invalid or has expired",
   );
+}
+
+/** Same no-oracle answer for reset tokens, with reset-specific copy. */
+function invalidResetToken(): AppError {
+  return new AppError(
+    400,
+    "INVALID_OR_EXPIRED_TOKEN",
+    "This password reset link is invalid or has expired",
+  );
+}
+
+/** A bounded, non-sensitive error code for log lines. */
+function safeErrorCode(error: unknown): string {
+  if (typeof error === "object" && error !== null) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string" && code.length <= 64) return code;
+    const name = (error as { name?: unknown }).name;
+    if (typeof name === "string" && name.length <= 64) return name;
+  }
+  return "UNKNOWN";
 }
 
 /**
@@ -432,7 +502,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         // Lock order matches resend/pause/archive/delete: user row, then token.
         const userId = await findInviteUserId(tx, body.token);
         if (!userId) throw invalidInviteToken();
-        const locked = await lockUserForInvite(tx, userId);
+        const locked = await lockUser(tx, userId);
         if (!locked) throw invalidInviteToken();
         if (!(await consumeInvite(tx, body.token, userId, now))) {
           throw invalidInviteToken();
@@ -505,57 +575,161 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
+  /**
+   * Public forgot-password. Answers the same 202 for every validated address so
+   * the endpoint cannot be used to test whether an account exists. Mail is only
+   * attempted for an active user, and a link is never returned from here.
+   */
   app.post(
-    "/change-password",
+    "/forgot-password",
     {
-      preHandler: [enforceIpCeiling, app.authenticate],
-      config: { rateLimit: authRateLimit(changePasswordRateLimitKey) },
+      preHandler: enforceIpCeiling,
+      config: { rateLimit: authRateLimit(forgotPasswordRateLimitKey) },
     },
     async (request, reply) => {
-      const body = changePasswordSchema.parse(request.body);
+      const body = forgotPasswordSchema.parse(request.body);
+      const now = new Date();
 
       const [user] = await app.db
         .select()
         .from(users)
-        .where(eq(users.id, request.user.sub))
+        .where(eq(users.email, body.email))
         .limit(1);
-      if (!user || user.status !== "active") {
-        throw unauthorized("This account is not active");
+
+      if (user && user.status === "active") {
+        try {
+          const issued = await app.db.transaction(async (tx) => {
+            const token = await issuePasswordReset(tx, user.id, {
+              now,
+              cooldownSeconds: resolveResetCooldown(app.config),
+              ttlMinutes: resolveResetTtl(app.config),
+            });
+            await logActivity(tx, {
+              actorId: user.id,
+              action: "user.password_reset_requested",
+              targetType: "user",
+              targetId: user.id,
+              summary: user.name,
+            });
+            return { user, token };
+          });
+
+          // Mail only after the transaction committed.
+          await deliverPasswordReset({
+            mailer: app.mailer,
+            env: app.config,
+            log: request.log,
+            user: issued.user,
+            token: issued.token,
+          });
+        } catch (error) {
+          // Open cooldown, or the account left `active` under us: the answer
+          // must stay generic, so this is a log line, never a response.
+          request.log.warn(
+            {
+              event: "password_reset_request_skipped",
+              reason: safeErrorCode(error),
+            },
+            "password reset request skipped",
+          );
+        }
       }
 
-      // 400, never 401: the client retries any 401 through /auth/refresh, which
-      // would rotate tokens needlessly. The session is valid; the field is wrong.
-      if (!(await verifyPassword(body.currentPassword, user.passwordHash))) {
-        throw new AppError(
-          400,
-          "INVALID_CURRENT_PASSWORD",
-          "Current password is incorrect",
-        );
-      }
+      return reply.status(202).send({ success: true });
+    },
+  );
 
-      const passwordHash = await hashPassword(body.newPassword);
-      const updated = await app.db.transaction(async (tx) => {
-        const [row] = await tx
+  /**
+   * Signed-in "email me a reset link". The caller is the account owner, so the
+   * cooldown is reported as a 429 instead of being hidden, and the dev/e2e link
+   * exposure rule applies (non-production, non-smtp mailer).
+   */
+  app.post(
+    "/password-reset",
+    {
+      preHandler: [enforceIpCeiling, app.authenticate],
+      config: { rateLimit: authRateLimit(passwordResetRequestRateLimitKey) },
+    },
+    async (request) => {
+      const now = new Date();
+
+      const issued = await app.db.transaction(async (tx) => {
+        const [user] = await tx
+          .select()
+          .from(users)
+          .where(eq(users.id, request.user.sub))
+          .limit(1);
+        if (!user || user.status !== "active") {
+          throw unauthorized("This account is not active");
+        }
+
+        const token = await issuePasswordReset(tx, user.id, {
+          now,
+          cooldownSeconds: resolveResetCooldown(app.config),
+          ttlMinutes: resolveResetTtl(app.config),
+        });
+        await logActivity(tx, {
+          actorId: user.id,
+          action: "user.password_reset_requested",
+          targetType: "user",
+          targetId: user.id,
+          summary: user.name,
+        });
+        return { user, token };
+      });
+
+      return deliverPasswordReset({
+        mailer: app.mailer,
+        env: app.config,
+        log: request.log,
+        user: issued.user,
+        token: issued.token,
+      });
+    },
+  );
+
+  app.post(
+    "/password-reset/confirm",
+    {
+      preHandler: enforceIpCeiling,
+      config: { rateLimit: authRateLimit(passwordResetConfirmRateLimitKey) },
+    },
+    async (request, reply) => {
+      // Parse and hash first: a policy-invalid password never consumes the token.
+      const body = passwordResetConfirmSchema.parse(request.body);
+      const passwordHash = await hashPassword(body.password);
+      const now = new Date();
+
+      await app.db.transaction(async (tx) => {
+        // Lock order matches every other account mutation: user row, then token.
+        const userId = await findPasswordResetUserId(tx, body.token);
+        if (!userId) throw invalidResetToken();
+        const locked = await lockUser(tx, userId);
+        if (!locked) throw invalidResetToken();
+        if (!(await consumePasswordReset(tx, body.token, userId, now))) {
+          throw invalidResetToken();
+        }
+
+        const [updated] = await tx
           .update(users)
-          .set({ passwordHash, updatedAt: new Date() })
-          .where(eq(users.id, user.id))
-          .returning();
-        await revokeUserRefreshTokens(tx, user.id);
-        return row;
-      });
-      if (!updated) throw unauthorized("Account no longer exists");
+          .set({ passwordHash, updatedAt: now })
+          .where(and(eq(users.id, userId), eq(users.status, "active")))
+          .returning({ id: users.id, name: users.name });
+        // Paused/archived since the link was issued: roll back, token stays unused.
+        if (!updated) throw invalidResetToken();
 
-      // Fresh cookie for this device; every other device must sign in again.
-      await issueSession(app, reply, updated);
-      await logActivity(app.db, {
-        actorId: user.id,
-        action: "user.password_changed",
-        targetType: "user",
-        targetId: user.id,
-        summary: user.name,
+        await revokeUserRefreshTokens(tx, updated.id);
+        await logActivity(tx, {
+          actorId: updated.id,
+          action: "user.password_reset",
+          targetType: "user",
+          targetId: updated.id,
+          summary: updated.name,
+        });
       });
 
-      return { success: true };
+      // No session: the person signs in with the new password next.
+      return reply.status(204).send();
     },
   );
 

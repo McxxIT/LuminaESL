@@ -7,8 +7,10 @@ import {
   refreshCookieOptions,
 } from "../src/lib/refresh-tokens";
 import {
-  changePasswordRateLimitKey,
+  forgotPasswordRateLimitKey,
   loginRateLimitKey,
+  passwordResetConfirmRateLimitKey,
+  passwordResetRequestRateLimitKey,
   refreshRateLimitKey,
 } from "../src/routes/auth";
 
@@ -73,7 +75,9 @@ describe("auth limiter key generators", () => {
     ]) {
       expect(() => loginRateLimitKey(request)).not.toThrow();
       expect(() => refreshRateLimitKey(request)).not.toThrow();
-      expect(() => changePasswordRateLimitKey(request)).not.toThrow();
+      expect(() => forgotPasswordRateLimitKey(request)).not.toThrow();
+      expect(() => passwordResetRequestRateLimitKey(request)).not.toThrow();
+      expect(() => passwordResetConfirmRateLimitKey(request)).not.toThrow();
     }
   });
 
@@ -127,33 +131,44 @@ describe("auth rate limits", () => {
     expect(statuses.slice(4)).toEqual([429, 429]);
   });
 
-  it("should key change-password by user.sub after the token is verified", async () => {
-    const tokenFor = (sub: string) =>
-      perAccount.jwt.sign({ sub, role: "student", email: `${sub.slice(-4)}@example.test` });
-    const change = (token: string) =>
+  it("should key the signed-in reset request by the verified user.sub", () => {
+    const fake = (parts: Record<string, unknown>) =>
+      parts as unknown as Parameters<typeof passwordResetRequestRateLimitKey>[0];
+    const alice = "00000000-0000-0000-0000-00000000a11c";
+    const a = passwordResetRequestRateLimitKey(fake({ ip: "1.2.3.4", user: { sub: alice } }));
+    const b = passwordResetRequestRateLimitKey(fake({ ip: "1.2.3.4", user: { sub: alice } }));
+    const other = passwordResetRequestRateLimitKey(
+      fake({ ip: "1.2.3.4", user: { sub: "00000000-0000-0000-0000-000000000b0b" } }),
+    );
+    expect(a).toBe(b);
+    expect(a).not.toBe(other);
+    expect(a).not.toContain(alice);
+  });
+
+  it("should bucket forgot-password by IP and email without touching the database", async () => {
+    const body = (email: string) => ({ method: "POST" as const, url: "/api/v1/auth/forgot-password", payload: { email } });
+    for (let i = 0; i < 3; i += 1) {
+      // Invalid address: Zod rejects it before any lookup.
+      expect((await perAccount.inject(body("first-not-an-email"))).statusCode).toBe(400);
+    }
+    expect((await perAccount.inject(body("first-not-an-email"))).statusCode).toBe(429);
+    // Normalized keys: case changes share the bucket.
+    expect((await perAccount.inject(body("FIRST-NOT-AN-EMAIL"))).statusCode).toBe(429);
+    // A different email has its own bucket.
+    expect((await perAccount.inject(body("second-not-an-email"))).statusCode).toBe(400);
+  });
+
+  it("should bucket reset-confirm by IP and reject a weak payload before any query", async () => {
+    const confirm = () =>
       perAccount.inject({
         method: "POST",
-        url: "/api/v1/auth/change-password",
-        headers: { authorization: `Bearer ${token}` },
-        payload: { currentPassword: "" },
+        url: "/api/v1/auth/password-reset/confirm",
+        payload: { token: "short", password: "short" },
       });
-
-    const alice = tokenFor("00000000-0000-0000-0000-00000000a11c");
-    const bob = tokenFor("00000000-0000-0000-0000-000000000b0b");
     for (let i = 0; i < 3; i += 1) {
-      expect((await change(alice)).statusCode).toBe(400);
+      expect((await confirm()).statusCode).toBe(400);
     }
-    expect((await change(alice)).statusCode).toBe(429);
-    // Same IP, different account: separate bucket.
-    expect((await change(bob)).statusCode).toBe(400);
-
-    // Anonymous calls fail authentication before the limiter and do not count.
-    const anonymous = await perAccount.inject({
-      method: "POST",
-      url: "/api/v1/auth/change-password",
-      payload: {},
-    });
-    expect(anonymous.statusCode).toBe(401);
+    expect((await confirm()).statusCode).toBe(429);
   });
 
   it("should limit refresh by cookie without touching the database", async () => {

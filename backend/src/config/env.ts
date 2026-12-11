@@ -81,7 +81,7 @@ export const envSchema = z
     /** Set by Vercel at runtime; used to fail fast instead of writing to /var/task. */
     VERCEL: optionalString,
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
-    /** Per-account limit on login, refresh, and change-password (requests per minute). */
+    /** Per-account limit on login, refresh, and password reset (requests per minute). */
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
     // Mail and invitations. All optional with no zod defaults; defaults are
     // resolved in code (lib/mailer.ts, lib/invites.ts).
@@ -121,6 +121,16 @@ export const envSchema = z
     INVITE_SEND_MAX_PER_HOUR: z.preprocess(
       emptyToUndefined,
       z.coerce.number().int().positive().optional(),
+    ),
+    /** Minutes a self-service password-reset link stays valid (resolved default 60). */
+    PASSWORD_RESET_TTL_MINUTES: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().positive().optional(),
+    ),
+    /** Minimum seconds between two password-reset links for one user (resolved default 60). */
+    PASSWORD_RESET_COOLDOWN_SECONDS: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().nonnegative().optional(),
     ),
     /**
      * Where lesson video rooms come from. `static` uses the teacher's personal

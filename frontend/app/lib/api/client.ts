@@ -194,7 +194,11 @@ function isPublicAuthPath(path: string): boolean {
     path.startsWith("/auth/login") ||
     path.startsWith("/auth/register") ||
     path.startsWith("/auth/refresh") ||
-    path.startsWith("/auth/set-password")
+    path.startsWith("/auth/set-password") ||
+    path.startsWith("/auth/forgot-password") ||
+    // Only the confirm route is public; the bare `/auth/password-reset`
+    // request needs the access token (and may refresh through it).
+    path.startsWith("/auth/password-reset/confirm")
   );
 }
 

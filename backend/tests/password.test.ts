@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   PASSWORD_MIN_LENGTH,
   UNUSABLE_PASSWORD_PREFIX,
-  changePasswordSchema,
   hashPassword,
   isUnusablePasswordHash,
   passwordSchema,
@@ -46,18 +45,6 @@ describe("password policy", () => {
     expect(passwordSchema.safeParse("a".repeat(128)).success).toBe(true);
     expect(passwordSchema.safeParse("a".repeat(9)).success).toBe(false);
     expect(passwordSchema.safeParse("a".repeat(129)).success).toBe(false);
-  });
-
-  it("should reject a new password equal to the current one", () => {
-    expect(
-      changePasswordSchema.safeParse({ currentPassword: "Password123!", newPassword: "Password123!" }).success,
-    ).toBe(false);
-    expect(
-      changePasswordSchema.safeParse({ currentPassword: "Password123!", newPassword: "Different456!" }).success,
-    ).toBe(true);
-    expect(
-      changePasswordSchema.safeParse({ currentPassword: "Password123!", newPassword: "short" }).success,
-    ).toBe(false);
   });
 
   it("should accept only newPassword on admin reset", () => {

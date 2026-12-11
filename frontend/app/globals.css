@@ -11,6 +11,8 @@ button:focus-visible { outline: 3px solid #c7d2fe; outline-offset: 2px; }
 .auth-link { color: #4f46e5; font-weight: 600; text-decoration: none; }
 .auth-link:hover { text-decoration: underline; }
 .auth-error { color: #be123c; font-size: 11px; margin: -3px 0 0; }
+.auth-forgot-panel { border-top: 1px solid #e2e8f0; margin-top: 22px; padding-top: 18px; }
+.auth-forgot-panel .auth-note { margin: 0; text-align: left; }
 .app-shell { display: flex; min-height: 100vh; }
 .sidebar { background: #fff; border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 25px 14px 16px; width: 240px; flex-shrink: 0; }
 .brand { align-items: center; display: flex; font-size: 19px; font-weight: 700; gap: 9px; letter-spacing: -.04em; padding: 0 12px 37px; }

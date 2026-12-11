@@ -1,3 +1,5 @@
+import { escapeHtml } from "./email-html.js";
+
 export type InviteEmailInput = {
   name: string;
   link: string;
@@ -10,15 +12,6 @@ export type RenderedEmail = {
   text: string;
   html: string;
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 const CONTROL_OR_INVISIBLE = /[\p{Cc}\p{Cf}]/gu;
 const LINK_TOKEN = /(?:https?:\/\/|www\.|mailto:)\S*/gi;

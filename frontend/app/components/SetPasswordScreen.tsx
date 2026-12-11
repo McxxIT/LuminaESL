@@ -6,19 +6,71 @@ import AuthPrivacyLink from "./shared/AuthPrivacyLink";
 import { PasswordInput } from "./shared/PasswordInput";
 import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
-import { setPasswordWithToken } from "../lib/api/auth";
-import { clearInviteHash } from "../lib/auth/invite-hash";
+import { resetPasswordWithToken, setPasswordWithToken } from "../lib/api/auth";
+import { clearAuthHash } from "../lib/auth/invite-hash";
 
 const MIN_LENGTH = 10;
 const MAX_LENGTH = 128;
-const INVALID_LINK_MESSAGE = "This invitation link is invalid or has expired. Ask your school contact to send a new one.";
+
+type Mode = "invite" | "reset";
+
+type Copy = {
+  eyebrow: string;
+  title: string;
+  body: string;
+  submit: string;
+  successTestId: string;
+  successEyebrow: string;
+  successTitle: string;
+  successBody: string;
+  invalidLink: string;
+};
+
+const COPY: Record<Mode, Copy> = {
+  invite: {
+    eyebrow: "WELCOME",
+    title: "Set your password",
+    body: `Choose a password with ${MIN_LENGTH} to ${MAX_LENGTH} characters to activate your account.`,
+    submit: "Set password",
+    successTestId: "set-password-success",
+    successEyebrow: "ALL SET",
+    successTitle: "Password set",
+    successBody:
+      "Your account is active. Sign in with your email address and the password you just chose.",
+    invalidLink:
+      "This invitation link is invalid or has expired. Ask your school contact to send a new one.",
+  },
+  reset: {
+    eyebrow: "RESET",
+    title: "Choose a new password",
+    body: `Use ${MIN_LENGTH} to ${MAX_LENGTH} characters. Every device signed in to your account will be signed out.`,
+    submit: "Update password",
+    successTestId: "password-reset-success",
+    successEyebrow: "ALL SET",
+    successTitle: "Password updated",
+    successBody:
+      "Sign in with your email address and the new password. Every other device was signed out.",
+    invalidLink:
+      "This password reset link is invalid or has expired. Request a new one from the sign-in screen.",
+  },
+};
 
 /**
- * API mode only. Shown when the page was opened from an invitation link
- * (`/#set-password=<token>`). The token stays in component state so a policy
- * error can be corrected and retried; the fragment is cleared before the request.
+ * API mode only. Shown when the page was opened from an auth link
+ * (`/#set-password=<token>` or `/#reset-password=<token>`). The token stays in
+ * component state so a policy error can be corrected and retried; the fragment
+ * is cleared before the request.
  */
-export default function SetPasswordScreen({ token, onDone }: { token: string; onDone: () => void }) {
+export default function SetPasswordScreen({
+  token,
+  onDone,
+  mode = "invite",
+}: {
+  token: string;
+  onDone: () => void;
+  mode?: Mode;
+}) {
+  const copy = COPY[mode];
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
@@ -38,10 +90,14 @@ export default function SetPasswordScreen({ token, onDone }: { token: string; on
     }
 
     // Take the token out of the address bar and history before it goes anywhere.
-    clearInviteHash();
+    clearAuthHash();
     setSubmitting(true);
     try {
-      await setPasswordWithToken(token, password);
+      if (mode === "reset") {
+        await resetPasswordWithToken(token, password);
+      } else {
+        await setPasswordWithToken(token, password);
+      }
       setDone(true);
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === "VALIDATION_ERROR") {
@@ -49,7 +105,7 @@ export default function SetPasswordScreen({ token, onDone }: { token: string; on
       } else if (cause instanceof ApiError && cause.status === 0) {
         setError(cause.message);
       } else {
-        setError(INVALID_LINK_MESSAGE);
+        setError(copy.invalidLink);
       }
     } finally {
       setSubmitting(false);
@@ -59,18 +115,18 @@ export default function SetPasswordScreen({ token, onDone }: { token: string; on
   return <main className="auth-shell"><section className="auth-card">
     <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
     {done ? (
-      <div data-testid="set-password-success">
-        <div className="auth-heading"><p className="eyebrow">ALL SET</p><h1>Password set</h1><p>Your account is active. Sign in with your email address and the password you just chose.</p></div>
+      <div data-testid={copy.successTestId}>
+        <div className="auth-heading"><p className="eyebrow">{copy.successEyebrow}</p><h1>{copy.successTitle}</h1><p>{copy.successBody}</p></div>
         <button type="button" className="primary-button auth-submit" onClick={onDone}>Continue to sign in <Icon name="arrow" size={16} /></button>
       </div>
     ) : (
       <>
-        <div className="auth-heading"><p className="eyebrow">WELCOME</p><h1>Set your password</h1><p>Choose a password with {MIN_LENGTH} to {MAX_LENGTH} characters to activate your account.</p></div>
+        <div className="auth-heading"><p className="eyebrow">{copy.eyebrow}</p><h1>{copy.title}</h1><p>{copy.body}</p></div>
         <form className="auth-form" onSubmit={submit} data-testid="set-password-form">
           <label>New password<PasswordInput autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
           <label>Confirm password<PasswordInput autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} required /></label>
           {error && <p className="auth-error" role="alert" data-testid="set-password-error">{error}</p>}
-          <button type="submit" className="primary-button auth-submit" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? <><Spinner />Saving…</> : <>Set password <Icon name="arrow" size={16} /></>}</button>
+          <button type="submit" className="primary-button auth-submit" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? <><Spinner />Saving…</> : <>{copy.submit} <Icon name="arrow" size={16} /></>}</button>
         </form>
         <p className="auth-note"><button type="button" className="text-button" onClick={onDone}>Back to sign in</button></p>
       </>

@@ -63,6 +63,7 @@ export default defineConfig({
         APP_URL: "http://localhost:3000",
         MAIL_MAILER: "log",
         INVITE_RESEND_COOLDOWN_SECONDS: "0",
+        PASSWORD_RESET_COOLDOWN_SECONDS: "0",
         // Keep uploads on local disk even if the developer's env file has
         // Supabase credentials: the suite must never write to the cloud.
         STORAGE_DRIVER: "local",
