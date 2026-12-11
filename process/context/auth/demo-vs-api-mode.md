@@ -32,6 +32,7 @@ Other frontend env: `NEXT_PUBLIC_API_URL`. Env names only — see `frontend/.env
 2. Never send demo-store ids (generated locally) to the API; resolve real ids from the bootstrap payload (e.g. `slotIdFor` in `lib/school/api/bookings.ts`).
 3. Production/Vercel deploy must set `NEXT_PUBLIC_DEMO_MODE=false` and `NEXT_PUBLIC_DATA_SOURCE=api` explicitly (demo is the default!).
 4. Auth and data flags are separate on purpose so each can be verified alone; demo sign-in forces the local store even if the data flag is `api`.
+5. Demo has no real passwords: Settings Security and both profile pages render the static `password-demo-card` explainer (no inputs, no API call), the sign-in "Forgot password?" panel answers locally ("Demo mode — reset links are not sent"), and the `#set-password=` and `#reset-password=` fragments are ignored in demo mode.
 
 ## Demo accounts (`@lumina.school`)
 
