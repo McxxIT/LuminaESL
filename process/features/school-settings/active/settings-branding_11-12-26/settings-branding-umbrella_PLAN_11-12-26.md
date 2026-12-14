@@ -13,7 +13,7 @@ metadata:
 
 **Date:** 11-12-26
 **Complexity:** COMPLEX
-**Status:** ⏳ PLANNED
+**Status:** 🔨 IN PROGRESS (Phase 05)
 
 - Program type: PHASE PROGRAM (5 phases, sequential with gated joins)
 - Feature folder: `process/features/school-settings/`
@@ -139,7 +139,7 @@ TEST GATES (every phase exit):
 VALIDATE CONTRACT:
 - Per-phase contracts written by vc-validate-agent into each phase plan before EXECUTE.
 
-START: Phase 01, loop step RESEARCH (pending). Spawn vc-research-agent for Phase 01.
+START: Phase 05, loop step RESEARCH (pending). Spawn vc-research-agent for Phase 05.
 ```
 
 ---
@@ -240,7 +240,7 @@ loop SKIPS SPEC — SPEC runs once in the outer program loop.
 | 01 — Preferences foundation | ✅ COMPLETE (`d3663e6`) |
 | 02 — Dark mode | ✅ COMPLETE |
 | 03 — Display preferences | ✅ COMPLETE |
-| 04 — School branding | ⏳ PLANNED |
+| 04 — School branding | ✅ COMPLETE |
 | 05 — Email notifications | ⏳ PLANNED |
 
 Status values: ⏳ PLANNED | 🔨 CODE DONE | 🧪 TESTING | ✅ VERIFIED | 🚧 BLOCKED | ✅ COMPLETE
@@ -321,23 +321,23 @@ node .claude/skills/vc-audit-plans/scripts/validate-plan-inventory.mjs
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/school-settings/active/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md`
-- Last completed phase: Phase 03 — Display preferences (report written; commit pending)
-- Validate-contract status: Phases 01-03 V1-V7 WRITTEN / PASS
-- Current phase: Phase 04 — School branding
-- Next action: research the brand surfaces (shell, auth, page title, manager schema), then PVL/EXECUTE
-- Execute-agent start instruction: read this file, then `phase-04-school-branding_PLAN_11-12-26.md`.
+- Last completed phase: Phase 04 — School branding (report written; code/docs commits recorded)
+- Validate-contract status: Phases 01-04 V1-V7 WRITTEN / PASS
+- Current phase: Phase 05 — Email notifications
+- Next action: research the mailer/jobs/notification surfaces, then PVL/EXECUTE
+- Execute-agent start instruction: read this file, then `phase-05-email-notifications_PLAN_11-12-26.md`.
 
 ---
 
 ## Current Execution State
 
 Last updated: 11-12-26
-Completed phases: Phase 0 (Planning), Phase 01 (Preferences foundation), Phase 02 (Dark mode), Phase 03 (Display preferences)
-Current phase: Phase 04 — School branding
+Completed phases: Phase 0 (Planning), Phase 01 (Preferences foundation), Phase 02 (Dark mode), Phase 03 (Display preferences), Phase 04 (School branding)
+Current phase: Phase 05 — Email notifications
 Current loop step: RESEARCH
-Validate-contract status: Phase 01 WRITTEN/PASS; Phase 02 WRITTEN/PASS; Phase 03 WRITTEN/PASS; Phase 04 pending
-Program Net Gate: PHASE-03 GREEN (frontend 223 tests, backend 244/244 rerun, demo e2e 36/36, API 52/53 documented fixture)
-Latest validator run: 11-12-26 — plan inventory checks after Phase 03 docs (rerun before Phase 04)
+Validate-contract status: Phase 01 WRITTEN/PASS; Phase 02 WRITTEN/PASS; Phase 03 WRITTEN/PASS; Phase 04 WRITTEN/PASS; Phase 05 pending
+Program Net Gate: PHASE-04 GREEN (frontend 232 tests, backend 253/253, demo e2e 37/37, API 53/54 documented fixture, smoke 17/18 documented fixture)
+Latest validator run: 11-12-26 — plan inventory, context routing, and harness audits after Phase 04 docs
 
 Loop step values: RESEARCH | INNOVATE | PLAN-SUPPLEMENT | PVL | EXECUTE | EVL | UPDATE-PROCESS
 Orchestrator rule: read "Current loop step" and "validate-contract status" before spawning any subagent.

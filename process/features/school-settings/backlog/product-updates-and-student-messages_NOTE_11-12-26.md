@@ -1,3 +1,9 @@
+---
+status: done-with-gap
+item: Product updates and student messages notifications
+reason: No delivery path or consent model exists for these notification types; removed from Settings.
+---
+
 # Product updates & student messages — deferred notification types
 
 **Date:** 11-12-26

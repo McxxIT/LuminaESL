@@ -1,3 +1,9 @@
+---
+status: done-with-gap
+item: Classroom join reminder toggle
+reason: No reminder job or delivery channel exists; the control was removed and the preference key stays for compatibility.
+---
+
 # Classroom join reminder toggle — orphan control
 
 **Date:** 11-12-26

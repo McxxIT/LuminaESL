@@ -1,3 +1,9 @@
+---
+status: done-with-gap
+item: Interface language select
+reason: No translation catalog exists; deferred as a separate i18n program.
+---
+
 # Interface language select — deferred program
 
 **Date:** 11-12-26

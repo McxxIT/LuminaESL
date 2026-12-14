@@ -1,3 +1,9 @@
+---
+status: done-with-gap
+item: Teacher auto-accept bookings
+reason: No booking auto-accept rule exists; the control was removed and the schema key is retained.
+---
+
 # Teacher auto-accept bookings — removed no-op
 
 **Date:** 11-12-26

@@ -1,3 +1,9 @@
+---
+status: done-with-gap
+item: Teacher buffer between lessons
+reason: Fixed 25-minute slots and 5-minute breaks ignore the value; enforcement needs a scheduling redesign.
+---
+
 # Teacher buffer between lessons — deferred enforcement
 
 **Date:** 11-12-26
