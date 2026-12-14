@@ -18,12 +18,13 @@ export function renderPasswordResetEmail({
   minutes,
   schoolName,
 }: PasswordResetEmailInput): RenderedEmail {
-  const subject = "Reset your Lumina ESL password";
   const safeName = sanitizeDisplayName(name);
+  const safeSchool = sanitizeDisplayName(schoolName);
+  const subject = `Reset your ${safeSchool} password`;
   const text = [
     `Hello ${safeName},`,
     "",
-    `We received a request to reset the password for your ${schoolName} account.`,
+    `We received a request to reset the password for your ${safeSchool} account.`,
     "Open this link to choose a new password:",
     "",
     link,
@@ -35,7 +36,7 @@ export function renderPasswordResetEmail({
   const safeLink = escapeHtml(link);
   const html = [
     `<p>Hello ${escapeHtml(safeName)},</p>`,
-    `<p>We received a request to reset the password for your ${escapeHtml(schoolName)} account.</p>`,
+    `<p>We received a request to reset the password for your ${escapeHtml(safeSchool)} account.</p>`,
     "<p>Open this link to choose a new password:</p>",
     `<p><a href="${safeLink}">${safeLink}</a></p>`,
     `<p>The link works once and expires in ${minutes} minutes.</p>`,

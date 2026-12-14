@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Icon from "../Icon";
 import GoogleCalendarCard from "../shared/GoogleCalendarCard";
 import Spinner from "../shared/Spinner";
 import { useSchool } from "../../lib/hooks/useSchool";
-import { recentActivity, type ActivityEntry, type SchoolData, type SchoolUser } from "../../lib/school";
-import { updateSchoolSettings } from "../../lib/school/services";
+import { recentActivity, type ActivityEntry, type SchoolData, type SchoolSettings, type SchoolUser } from "../../lib/school";
+import { removeSchoolLogo, updateSchoolLogo, updateSchoolSettings } from "../../lib/school/services";
 import { isApiDataMode } from "../../lib/auth/mode";
 import { captureLocalSnapshot, readPendingImport, type PendingImport } from "../../lib/school";
 import {
@@ -44,7 +44,63 @@ function selectView(data: SchoolData) {
   };
 }
 
-function RulesForm({ user, settings, onNotice }: { user: SchoolUser; settings: ReturnType<typeof selectView>["settings"]; onNotice: (message: string) => void }) {
+/**
+ * School logo upload/preview/remove. Saves immediately (like the profile
+ * picture) so the brand updates in the sidebar before the rules form is saved.
+ */
+function LogoField({ user, settings, onNotice }: { user: SchoolUser; settings: SchoolSettings; onNotice: (message: string) => void }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [busy, setBusy] = useState(false);
+  const src = settings.logoUrl ?? null;
+
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || busy) return;
+    setBusy(true);
+    try {
+      const result = await updateSchoolLogo(user.id, file);
+      onNotice(result.ok ? "School logo updated." : result.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await removeSchoolLogo(user.id);
+      onNotice(result.ok ? "School logo removed." : result.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="settings-rule">
+    <div><strong>School logo</strong><p>Shown in the sidebar and on the sign-in screens. PNG, JPEG, or WebP up to 1 MB; the letter mark returns when there is no logo.</p></div>
+    <div className="settings-logo">
+      {src
+        ? <img className="settings-logo-preview" src={src} alt="Current school logo" />
+        : <div className="settings-logo-preview settings-logo-empty" aria-hidden="true">{settings.schoolName.trim().charAt(0).toUpperCase() || "L"}</div>}
+      <div className="settings-logo-actions">
+        <button type="button" className="text-button" onClick={() => inputRef.current?.click()} disabled={busy} aria-busy={busy || undefined}>
+          {busy ? <><Spinner size={12} /> Working…</> : src ? "Replace logo" : "Upload logo"}
+        </button>
+        {src && <button type="button" className="text-button danger-action" onClick={() => void remove()} disabled={busy}>Remove</button>}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={(event) => void pick(event)}
+        style={{ display: "none" }}
+      />
+    </div>
+  </div>;
+}
+
+function RulesForm({ user, settings, onNotice }: { user: SchoolUser; settings: SchoolSettings; onNotice: (message: string) => void }) {
   const [form, setForm] = useState({
     schoolName: settings.schoolName,
     onTheSpotCancellationHours: String(settings.onTheSpotCancellationHours),
@@ -85,6 +141,7 @@ function RulesForm({ user, settings, onNotice }: { user: SchoolUser; settings: R
       <div><strong>School name</strong><p>Shown to everyone in the app.</p></div>
       <input value={form.schoolName} onChange={(event) => setForm({ ...form, schoolName: event.target.value })} aria-label="School name" />
     </div>
+    <LogoField user={user} settings={settings} onNotice={onNotice} />
     <div className="settings-rule">
       <div><strong>On-the-spot cancellation window</strong><p>A teacher cancellation requested less than this many hours before the lesson costs 10 performance points once approved. Teachers see a warning inside this window.</p></div>
       <label className="settings-number"><input type="number" min="0" max="72" value={form.onTheSpotCancellationHours} onChange={(event) => setForm({ ...form, onTheSpotCancellationHours: event.target.value })} aria-label="On-the-spot window in hours" /><span>hours</span></label>

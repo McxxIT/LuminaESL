@@ -338,6 +338,10 @@ export type ActivityEntry = {
 /** Admin-editable rules that replace hard-coded constants (see ADMIN_PLAN.md section 6.2). */
 export type SchoolSettings = {
   schoolName: string;
+  /** School logo URL: API path/public bucket URL in API mode, data URL in demo mode. */
+  logoUrl?: string | null;
+  /** Last logo change, used to bust the cached public logo URL. */
+  logoUpdatedAt?: Timestamp | null;
   onTheSpotCancellationHours: number;
   performanceWindowDays: number;
   bookingDayStart: ClockTime;

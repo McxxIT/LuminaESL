@@ -2,6 +2,7 @@ import { and, desc, eq, gt, isNull, lt } from "drizzle-orm";
 import type { Env } from "../config/env.js";
 import { authTokens } from "../db/schema.js";
 import type { DbOrTx } from "./db-handle.js";
+import { DEFAULT_SCHOOL_NAME } from "./branding.js";
 import { AppError, notFound } from "./errors.js";
 import { appBaseUrl, cooldownRemainingSeconds, lockUser } from "./invites.js";
 import type { Mailer, MailerKind } from "./mailer.js";
@@ -19,7 +20,6 @@ export const RESET_SEND_FAILED_MESSAGE =
   "The password reset email could not be sent.";
 /** Purpose value stored in `auth_tokens` for self-service resets. */
 export const PASSWORD_RESET_PURPOSE = "reset";
-const SCHOOL_NAME = "Lumina ESL";
 
 /** Response shape of a reset-link request. */
 export type ResetOutcome = {
@@ -233,6 +233,8 @@ export async function deliverPasswordReset(input: {
   log: ResetLogger;
   user: { name: string; email: string };
   token: string;
+  /** Current admin-saved school name; the shared fallback when omitted. */
+  schoolName?: string;
 }): Promise<ResetOutcome> {
   const { mailer, env, log, user, token } = input;
   const minutes = resolveResetTtl(env);
@@ -241,7 +243,7 @@ export async function deliverPasswordReset(input: {
     name: user.name,
     link,
     minutes,
-    schoolName: SCHOOL_NAME,
+    schoolName: input.schoolName?.trim() || DEFAULT_SCHOOL_NAME,
   });
 
   let sent = false;

@@ -12,6 +12,7 @@ export * from "./people";
 export * from "./curriculum";
 export * from "./uploads";
 export * from "./quality";
+export * from "./branding";
 export * from "./homework";
 export * from "./profile";
 export * from "./preferences";

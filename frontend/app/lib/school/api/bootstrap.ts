@@ -112,6 +112,18 @@ export function parseSchoolData(value: unknown): SchoolData {
   ) {
     throw new SchoolBootstrapError("School settings have the wrong types.");
   }
+  // Branding keys were added after the first API payloads: default them for an
+  // older backend or a cached payload instead of failing the whole load.
+  const logoUrl = settings.logoUrl;
+  if (logoUrl !== undefined && logoUrl !== null && typeof logoUrl !== "string") {
+    throw new SchoolBootstrapError("School logo URL has the wrong type.");
+  }
+  const logoUpdatedAt = settings.logoUpdatedAt;
+  if (logoUpdatedAt !== undefined && logoUpdatedAt !== null && typeof logoUpdatedAt !== "string") {
+    throw new SchoolBootstrapError("School logo timestamp has the wrong type.");
+  }
+  if (!("logoUrl" in settings)) settings.logoUrl = null;
+  if (!("logoUpdatedAt" in settings)) settings.logoUpdatedAt = null;
   if (!isRecord(value.collections)) {
     throw new SchoolBootstrapError("School data has no collections.");
   }

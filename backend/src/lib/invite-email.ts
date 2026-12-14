@@ -42,12 +42,13 @@ export function renderInviteEmail({
   hours,
   schoolName,
 }: InviteEmailInput): RenderedEmail {
-  const subject = "Set your Lumina ESL password";
   const safeName = sanitizeDisplayName(name);
+  const safeSchool = sanitizeDisplayName(schoolName);
+  const subject = `Set your ${safeSchool} password`;
   const text = [
     `Hello ${safeName},`,
     "",
-    `An account has been created for you at ${schoolName}.`,
+    `An account has been created for you at ${safeSchool}.`,
     "Open this link to set your password and activate your account:",
     "",
     link,
@@ -58,7 +59,7 @@ export function renderInviteEmail({
   const safeLink = escapeHtml(link);
   const html = [
     `<p>Hello ${escapeHtml(safeName)},</p>`,
-    `<p>An account has been created for you at ${escapeHtml(schoolName)}.</p>`,
+    `<p>An account has been created for you at ${escapeHtml(safeSchool)}.</p>`,
     "<p>Open this link to set your password and activate your account:</p>",
     `<p><a href="${safeLink}">${safeLink}</a></p>`,
     `<p>The link works once and expires in ${hours} hours.</p>`,

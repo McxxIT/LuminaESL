@@ -58,11 +58,23 @@ function inRange(value: number | undefined, min: number, max: number, label: str
   if (!Number.isFinite(value) || value < min || value > max) throw new ServiceError(`${label} must be between ${min} and ${max}.`);
 }
 
+/** School names are 2-200 characters, matching the backend's PATCH schema. */
+function requireSchoolName(name: string): string {
+  const trimmed = name.trim();
+  if (trimmed.length < 2 || trimmed.length > 200) {
+    throw new ServiceError("School name must be 2–200 characters.");
+  }
+  return trimmed;
+}
+
 /** Admin-only. Changes apply everywhere immediately (scores, warnings, refunds). */
 export function updateSchoolSettings(actorId: string, input: SchoolSettingsInput): ServiceResult | Promise<ServiceResult> {
   if (isApiDataMode()) {
     return runAsync(async () => {
-      await updateSchoolSettingsApi(input);
+      const body = input.schoolName === undefined
+        ? input
+        : { ...input, schoolName: requireSchoolName(input.schoolName) };
+      await updateSchoolSettingsApi(body);
       await refreshSchoolAfterCommand();
     });
   }
@@ -72,7 +84,7 @@ export function updateSchoolSettings(actorId: string, input: SchoolSettingsInput
     inRange(input.onTheSpotCancellationHours, 0, 72, "The on-the-spot window");
     inRange(input.performanceWindowDays, 7, 180, "The performance window");
     inRange(input.studentLateCancellationHours, 0, 72, "The student cancellation window");
-    if (input.schoolName !== undefined && input.schoolName.trim().length < 2) throw new ServiceError("Enter a school name.");
+    if (input.schoolName !== undefined) requireSchoolName(input.schoolName);
     const before = draft.settings;
     draft.settings = { ...before, ...input, schoolName: input.schoolName?.trim() ?? before.schoolName };
     const changes = (Object.keys(input) as (keyof SchoolSettingsInput)[])

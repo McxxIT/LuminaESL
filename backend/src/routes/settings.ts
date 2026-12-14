@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { settings } from "../db/schema.js";
 import { logActivity } from "../lib/activity.js";
+import { brandingLogoUrl, DEFAULT_SCHOOL_NAME } from "../lib/branding.js";
 import { badRequest } from "../lib/errors.js";
 import { isValidClockTime } from "../lib/time.js";
 
@@ -20,6 +22,34 @@ const updateSettingsSchema = z.object({
   refundTeacherCancellations: z.boolean().optional(),
 });
 
+/** SVG is deliberately excluded: it can carry script when served inline. */
+const LOGO_TYPES = /^image\/(png|jpeg|webp)$/;
+const MAX_LOGO_BYTES = 1024 * 1024;
+
+/** Extension from the validated MIME type, so the public route can set a type. */
+function logoExtension(mimetype: string): string {
+  if (mimetype === "image/jpeg") return ".jpg";
+  if (mimetype === "image/webp") return ".webp";
+  return ".png";
+}
+
+type SettingsRow = typeof settings.$inferSelect;
+
+/** Public-facing settings shape: `logoKey` stays server-side. */
+function presentSettings(
+  storage: Parameters<typeof brandingLogoUrl>[0],
+  row: SettingsRow | undefined,
+) {
+  if (!row) {
+    return { id: 1, schoolName: DEFAULT_SCHOOL_NAME, logoUrl: null as string | null };
+  }
+  const { logoKey, ...rest } = row;
+  return {
+    ...rest,
+    logoUrl: brandingLogoUrl(storage, logoKey, row.logoUpdatedAt),
+  };
+}
+
 export const settingsRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/",
@@ -30,7 +60,7 @@ export const settingsRoutes: FastifyPluginAsync = async (app) => {
         .from(settings)
         .where(eq(settings.id, 1))
         .limit(1);
-      return row ?? { id: 1 };
+      return presentSettings(app.storage, row);
     },
   );
 
@@ -69,7 +99,98 @@ export const settingsRoutes: FastifyPluginAsync = async (app) => {
         });
       }
 
-      return row;
+      return presentSettings(app.storage, row);
+    },
+  );
+
+  /** Upload/replace the school logo. Admin only; PNG/JPEG/WebP under 1 MB. */
+  app.post(
+    "/logo",
+    { preHandler: app.requireRole("admin") },
+    async (request) => {
+      const file = await request.file();
+      if (!file) throw badRequest("No image provided");
+      if (!LOGO_TYPES.test(file.mimetype)) {
+        throw badRequest("Upload a PNG, JPEG, or WebP image.");
+      }
+      const buffer = await file.toBuffer();
+      if (buffer.length === 0) throw badRequest("The image is empty");
+      if (buffer.length > MAX_LOGO_BYTES) {
+        throw badRequest("School logos must be 1 MB or smaller.");
+      }
+
+      const [existing] = await app.db
+        .select({ logoKey: settings.logoKey })
+        .from(settings)
+        .where(eq(settings.id, 1))
+        .limit(1);
+
+      const storageKey = `branding/logo-${randomUUID()}${logoExtension(file.mimetype)}`;
+      await app.storage.put("avatars", storageKey, buffer, file.mimetype);
+      const updatedAt = new Date();
+
+      try {
+        await app.db.transaction(async (tx) => {
+          await tx
+            .insert(settings)
+            .values({ id: 1, logoKey: storageKey, logoUpdatedAt: updatedAt })
+            .onConflictDoUpdate({
+              target: settings.id,
+              set: { logoKey: storageKey, logoUpdatedAt: updatedAt },
+            });
+          await logActivity(tx, {
+            actorId: request.user.sub,
+            action: "settings.logo_updated",
+            targetType: "school",
+            targetId: "settings",
+            summary: "Logo updated",
+          });
+        });
+      } catch (error) {
+        await app.storage.remove("avatars", storageKey);
+        throw error;
+      }
+
+      // Replace only after the row points at the new object.
+      if (existing?.logoKey) {
+        await app.storage.remove("avatars", existing.logoKey);
+      }
+
+      return {
+        logoUrl: brandingLogoUrl(app.storage, storageKey, updatedAt),
+      };
+    },
+  );
+
+  /** Remove the school logo; the letter mark returns. Admin only, idempotent. */
+  app.delete(
+    "/logo",
+    { preHandler: app.requireRole("admin") },
+    async (request) => {
+      const [existing] = await app.db
+        .select({ logoKey: settings.logoKey })
+        .from(settings)
+        .where(eq(settings.id, 1))
+        .limit(1);
+
+      if (existing?.logoKey) {
+        await app.db.transaction(async (tx) => {
+          await tx
+            .update(settings)
+            .set({ logoKey: null, logoUpdatedAt: null })
+            .where(eq(settings.id, 1));
+          await logActivity(tx, {
+            actorId: request.user.sub,
+            action: "settings.logo_updated",
+            targetType: "school",
+            targetId: "settings",
+            summary: "Logo removed",
+          });
+        });
+        await app.storage.remove("avatars", existing.logoKey);
+      }
+
+      return { logoUrl: null };
     },
   );
 };

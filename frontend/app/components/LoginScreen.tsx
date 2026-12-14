@@ -3,11 +3,13 @@
 import { FormEvent, useState } from "react";
 import Icon from "./Icon";
 import AuthPrivacyLink from "./shared/AuthPrivacyLink";
+import Brand from "./shared/Brand";
 import { PasswordInput } from "./shared/PasswordInput";
 import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
 import { forgotPassword } from "../lib/api/auth";
 import { isDemoMode } from "../lib/auth/mode";
+import { usePublicBranding } from "../lib/hooks/usePublicBranding";
 import { accountForUser, signIn } from "../lib/auth/session";
 import { findUserByEmail, getSchoolSnapshot } from "../lib/school";
 import type { Account } from "../lib/types";
@@ -25,6 +27,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (account: Account) =
   const [resetMessage, setResetMessage] = useState("");
   const [resetFailed, setResetFailed] = useState(false);
   const demoMode = isDemoMode();
+  const branding = usePublicBranding();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,7 +94,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (account: Account) =
   }
 
   return <main className="auth-shell"><section className="auth-card">
-    <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
+    <Brand variant="auth" schoolName={branding.schoolName} logoUrl={branding.logoUrl} />
     <div className="auth-heading"><p className="eyebrow">WELCOME BACK</p><h1>Sign in to your workspace</h1><p>Manage lessons, students, and progress in one focused place.</p></div>
     <form className="auth-form" onSubmit={submit}>
       <label>Email address<input type="email" placeholder="you@lumina.school" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>

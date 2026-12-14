@@ -4,6 +4,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { avatarUrl } from "../lib/avatars.js";
+import { readSchoolName } from "../lib/school-name.js";
 import type { ObjectStorage } from "../lib/storage.js";
 import {
   enrollments,
@@ -389,6 +390,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       if (!created.token) return publicUser(app.storage, created.user);
 
       // Mail only after the transaction committed.
+      const schoolName = await readSchoolName(app.db);
       const invite: InviteOutcome = await deliverInvite({
         mailer: app.mailer,
         env: app.config,
@@ -396,6 +398,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         user: created.user,
         token: created.token,
         actorRole: actor.role,
+        schoolName,
       });
       return { ...publicUser(app.storage, created.user), invite };
     },
@@ -436,6 +439,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         return { target, token };
       });
 
+      const schoolName = await readSchoolName(app.db);
       const invite = await deliverInvite({
         mailer: app.mailer,
         env: app.config,
@@ -443,6 +447,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         user: issued.target,
         token: issued.token,
         actorRole: actor.role,
+        schoolName,
       });
       return { invite };
     },
@@ -585,6 +590,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
       if (!result.token) return publicUser(app.storage, result.row);
 
       // Mail only after the transaction committed, to the new address.
+      const schoolName = await readSchoolName(app.db);
       const invite: InviteOutcome = await deliverInvite({
         mailer: app.mailer,
         env: app.config,
@@ -592,6 +598,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
         user: { name: result.row.name, email: result.row.email },
         token: result.token,
         actorRole: actor.role,
+        schoolName,
       });
       return { ...publicUser(app.storage, result.row), invite };
     },

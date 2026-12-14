@@ -31,6 +31,7 @@ import {
   type TeacherProfileRecord,
 } from "./types";
 import { DEFAULT_SCHOOL_PREFERENCES } from "./preferences";
+import { DEFAULT_SCHOOL_NAME } from "../branding";
 
 /**
  * Demo school (ADMIN_PLAN.md section 8): 1 admin, 2 managers with 2 teachers each, 12 students,
@@ -55,7 +56,9 @@ export function defaultSchoolPreferences(): SchoolPreferences {
 
 export function defaultSchoolSettings(): SchoolSettings {
   return {
-    schoolName: "Lumina ESL",
+    schoolName: DEFAULT_SCHOOL_NAME,
+    logoUrl: null,
+    logoUpdatedAt: null,
     onTheSpotCancellationHours: 2,
     performanceWindowDays: 30,
     bookingDayStart: "08:00",

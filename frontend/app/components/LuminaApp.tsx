@@ -16,6 +16,9 @@ import { useAuth } from "../lib/hooks/useAuth";
 import { useCurrentUser } from "../lib/hooks/useCurrentUser";
 import { useAvatarSrc } from "../lib/hooks/useAvatarSrc";
 import { useTheme } from "../lib/hooks/useTheme";
+import { useSchoolData } from "../lib/hooks/useSchool";
+import { usePublicBranding } from "../lib/hooks/usePublicBranding";
+import Brand from "./shared/Brand";
 import { accountForUser, restoreSession, signOut } from "../lib/auth/session";
 import { isApiDataMode, isDemoMode } from "../lib/auth/mode";
 import { readPasswordResetToken, readSetPasswordToken } from "../lib/auth/invite-hash";
@@ -58,6 +61,14 @@ export default function LuminaApp() {
   // Applies the boot cookie immediately (login, manager screens). Student and
   // teacher workspaces re-apply the stored preference once it has loaded.
   useTheme();
+  const schoolData = useSchoolData();
+  const publicBranding = usePublicBranding();
+  // Store settings win once a school is loaded; the public fetch covers sign-in.
+  const brandName = schoolData.seededAt ? schoolData.settings.schoolName : publicBranding.schoolName;
+  const brandLogo = schoolData.seededAt ? schoolData.settings.logoUrl ?? null : publicBranding.logoUrl;
+  useEffect(() => {
+    document.title = `${brandName} | School workspace`;
+  }, [brandName]);
   const apiData = isApiDataMode();
   const authEmail = authUser?.email ?? null;
   const authUserId = authUser?.id ?? null;
@@ -377,7 +388,7 @@ export default function LuminaApp() {
   }
 
   if (booting) return <main className="auth-shell"><section className="auth-card">
-    <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
+    <Brand variant="auth" schoolName={brandName} logoUrl={brandLogo} />
     <div className="auth-heading"><p className="eyebrow">WELCOME BACK</p><h1>Restoring your session</h1><p>Checking your Lumina account.</p></div>
     <AuthPrivacyLink />
   </section></main>;
@@ -387,13 +398,13 @@ export default function LuminaApp() {
   const schoolReady = schoolStatus === "ready" && schoolFor === authEmail;
   if (apiData && !schoolReady) {
     if (schoolStatus === "error") return <main className="auth-shell"><section className="auth-card">
-      <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
+      <Brand variant="auth" schoolName={brandName} logoUrl={brandLogo} />
       <div className="auth-heading"><p className="eyebrow">CONNECTION LOST</p><h1>Could not load your school</h1><p>The Lumina API did not return your school data. Check that the backend is running, then try again.</p></div>
       <div className="auth-form"><button type="button" className="primary-button" onClick={() => { setSchoolStatus("loading"); setSchoolAttempt((attempt) => attempt + 1); }}>Try again</button><button type="button" className="cancel-button" onClick={logout} disabled={signingOut} aria-busy={signingOut || undefined}>{signingOut ? <><Spinner />Logging out…</> : "Log out"}</button></div>
       <AuthPrivacyLink />
     </section></main>;
     return <main className="auth-shell"><section className="auth-card">
-      <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
+      <Brand variant="auth" schoolName={brandName} logoUrl={brandLogo} />
       <div className="auth-heading"><p className="eyebrow">LOADING</p><h1>Loading your school</h1><p>Fetching your courses, lessons, and team from the Lumina API.</p></div>
       <AuthPrivacyLink />
     </section></main>;
@@ -405,7 +416,7 @@ export default function LuminaApp() {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><div className="brand-mark">L</div><span>Lumina</span><span className="brand-badge">ESL</span></div>
+      <Brand schoolName={brandName} logoUrl={brandLogo} />
       <div className="workspace-label">WORKSPACE</div>
       <nav className="nav-list" aria-label="Primary navigation">
         {roleNavItems.map((item) => <button type="button" className={`nav-item ${activeNav === item.label ? "active" : ""}`} onClick={() => navigate(item.label)} key={item.label}><Icon name={item.icon} /><span>{item.label}</span></button>)}

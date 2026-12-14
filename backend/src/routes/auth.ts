@@ -17,6 +17,7 @@ import {
 } from "../db/schema.js";
 import { logActivity } from "../lib/activity.js";
 import { avatarUrl } from "../lib/avatars.js";
+import { readSchoolName } from "../lib/school-name.js";
 import type { DbOrTx } from "../lib/db-handle.js";
 import { AppError, forbidden, unauthorized } from "../lib/errors.js";
 import {
@@ -615,12 +616,14 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
           });
 
           // Mail only after the transaction committed.
+          const schoolName = await readSchoolName(app.db);
           await deliverPasswordReset({
             mailer: app.mailer,
             env: app.config,
             log: request.log,
             user: issued.user,
             token: issued.token,
+            schoolName,
           });
         } catch (error) {
           // Open cooldown, or the account left `active` under us: the answer
@@ -678,12 +681,14 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         return { user, token };
       });
 
+      const schoolName = await readSchoolName(app.db);
       return deliverPasswordReset({
         mailer: app.mailer,
         env: app.config,
         log: request.log,
         user: issued.user,
         token: issued.token,
+        schoolName,
       });
     },
   );

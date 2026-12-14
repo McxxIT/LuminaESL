@@ -751,6 +751,9 @@ export const userPreferences = pgTable("user_preferences", {
 export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),
   schoolName: text("school_name").default("Lumina ESL").notNull(),
+  /** Storage key for the school logo in the avatars bucket, under `branding/`. */
+  logoKey: text("logo_key"),
+  logoUpdatedAt: timestamp("logo_updated_at", { withTimezone: true }),
   onTheSpotCancellationHours: integer("on_the_spot_cancellation_hours")
     .default(12)
     .notNull(),

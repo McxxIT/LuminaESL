@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { activityRoutes } from "./activity.js";
 import { assignmentRoutes } from "./assignments.js";
 import { authRoutes } from "./auth.js";
+import { brandingRoutes } from "./branding.js";
 import { bookingRoutes } from "./bookings.js";
 import { courseRoutes } from "./courses.js";
 import { creditRoutes } from "./credits.js";
@@ -40,6 +41,7 @@ export const apiRoutes: FastifyPluginAsync = async (app) => {
   await app.register(preferenceRoutes, { prefix: "/preferences" });
   await app.register(uploadRoutes, { prefix: "/uploads" });
   await app.register(settingsRoutes, { prefix: "/settings" });
+  await app.register(brandingRoutes, { prefix: "/branding" });
   await app.register(schoolRoutes, { prefix: "/school" });
   await app.register(schoolImportRoutes, { prefix: "/school" });
 };

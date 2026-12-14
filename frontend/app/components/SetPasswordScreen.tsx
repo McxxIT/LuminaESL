@@ -3,11 +3,13 @@
 import { FormEvent, useState } from "react";
 import Icon from "./Icon";
 import AuthPrivacyLink from "./shared/AuthPrivacyLink";
+import Brand from "./shared/Brand";
 import { PasswordInput } from "./shared/PasswordInput";
 import Spinner from "./shared/Spinner";
 import { ApiError } from "../lib/api/client";
 import { resetPasswordWithToken, setPasswordWithToken } from "../lib/api/auth";
 import { clearAuthHash } from "../lib/auth/invite-hash";
+import { usePublicBranding } from "../lib/hooks/usePublicBranding";
 
 const MIN_LENGTH = 10;
 const MAX_LENGTH = 128;
@@ -71,6 +73,7 @@ export default function SetPasswordScreen({
   mode?: Mode;
 }) {
   const copy = COPY[mode];
+  const branding = usePublicBranding();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
@@ -113,7 +116,7 @@ export default function SetPasswordScreen({
   }
 
   return <main className="auth-shell"><section className="auth-card">
-    <div className="auth-brand"><div className="brand-mark">L</div><strong>Lumina <span>ESL</span></strong></div>
+    <Brand variant="auth" schoolName={branding.schoolName} logoUrl={branding.logoUrl} />
     {done ? (
       <div data-testid={copy.successTestId}>
         <div className="auth-heading"><p className="eyebrow">{copy.successEyebrow}</p><h1>{copy.successTitle}</h1><p>{copy.successBody}</p></div>

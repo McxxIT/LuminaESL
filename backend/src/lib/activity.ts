@@ -45,6 +45,7 @@ export type ActivityAction =
   | "school.google_calendar_connected"
   | "school.google_calendar_disconnected"
   | "school.imported"
+  | "settings.logo_updated"
   | "settings.updated"
   | "slot.opened"
   | "slot.closed"

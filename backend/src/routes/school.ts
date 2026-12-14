@@ -23,6 +23,7 @@ import {
   users,
 } from "../db/schema.js";
 import { avatarUrl } from "../lib/avatars.js";
+import { brandingLogoUrl } from "../lib/branding.js";
 import { runLimited } from "../lib/concurrency.js";
 import { studentLessonDecisions } from "../lib/lesson-decisions.js";
 import { normalizePreferences } from "../lib/preferences.js";
@@ -72,6 +73,8 @@ export const BOOTSTRAP_SETTINGS_KEYS = [
   "bookingDayEnd",
   "studentLateCancellationHours",
   "refundTeacherCancellations",
+  "logoUrl",
+  "logoUpdatedAt",
 ] as const;
 
 const iso = (value: Date | null | undefined) =>
@@ -410,6 +413,12 @@ export const schoolRoutes: FastifyPluginAsync = async (app) => {
             settingsRow?.studentLateCancellationHours ?? 24,
           refundTeacherCancellations:
             settingsRow?.refundTeacherCancellations ?? true,
+          logoUrl: brandingLogoUrl(
+            app.storage,
+            settingsRow?.logoKey,
+            settingsRow?.logoUpdatedAt,
+          ),
+          logoUpdatedAt: iso(settingsRow?.logoUpdatedAt) ?? null,
         },
         collections: {
           users: toRecord(

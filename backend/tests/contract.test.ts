@@ -96,7 +96,7 @@ describe("school contract", () => {
     expect(collectionContract).toBeNull();
     expect(settingsContract).toBeNull();
     expect(BOOTSTRAP_COLLECTION_KEYS).toHaveLength(19);
-    expect(BOOTSTRAP_SETTINGS_KEYS).toHaveLength(7);
+    expect(BOOTSTRAP_SETTINGS_KEYS).toHaveLength(9);
   });
 
   it("keeps the backend and frontend preference key sets equal", () => {

@@ -2,6 +2,7 @@ import { and, desc, eq, gt, isNull, lt } from "drizzle-orm";
 import type { Env } from "../config/env.js";
 import { authTokens, users, type User } from "../db/schema.js";
 import type { DbOrTx } from "./db-handle.js";
+import { DEFAULT_SCHOOL_NAME } from "./branding.js";
 import { AppError, conflict, notFound } from "./errors.js";
 import { renderInviteEmail } from "./invite-email.js";
 import type { Mailer, MailerKind } from "./mailer.js";
@@ -17,7 +18,6 @@ export const INVITE_ROW_RETENTION_DAYS = 7;
 /** The only client-visible mail error; SMTP detail never reaches a client. */
 export const INVITE_SEND_FAILED_MESSAGE = "The invitation email could not be sent.";
 const INVITE_PURPOSE = "invite";
-const SCHOOL_NAME = "Lumina ESL";
 
 /** Response shape of an invitation attempt. */
 export type InviteOutcome = {
@@ -253,6 +253,8 @@ export async function deliverInvite(input: {
   user: { name: string; email: string };
   token: string;
   actorRole: Role;
+  /** Current admin-saved school name; the shared fallback when omitted. */
+  schoolName?: string;
 }): Promise<InviteOutcome> {
   const { mailer, env, log, user, token, actorRole } = input;
   const link = inviteLink(appBaseUrl(env), token);
@@ -260,7 +262,7 @@ export async function deliverInvite(input: {
     name: user.name,
     link,
     hours: INVITE_TTL_HOURS,
-    schoolName: SCHOOL_NAME,
+    schoolName: input.schoolName?.trim() || DEFAULT_SCHOOL_NAME,
   });
 
   let sent = false;

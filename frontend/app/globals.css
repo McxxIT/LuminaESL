@@ -153,6 +153,8 @@ button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px
 .sidebar { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 25px 14px 16px; width: 240px; flex-shrink: 0; }
 .brand { align-items: center; display: flex; font-size: 19px; font-weight: 700; gap: 9px; letter-spacing: -.04em; padding: 0 12px 37px; }
 .brand-mark { align-items: center; background: var(--primary); border-radius: 7px; color: white; display: flex; font-size: 16px; height: 29px; justify-content: center; width: 29px; }
+.brand-logo { border-radius: 7px; height: 29px; object-fit: contain; width: 29px; }
+.brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-badge { background: var(--accent-soft); border-radius: 4px; color: var(--primary); font-size: 9px; letter-spacing: .05em; margin-left: -3px; padding: 3px 5px; }
 .workspace-label, .eyebrow { color: var(--text-faint); font-size: 10px; font-weight: 700; letter-spacing: .11em; }
 .workspace-label { padding: 0 12px 10px; }
@@ -2019,6 +2021,11 @@ button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px
 .settings-number { align-items: center; display: flex; gap: 8px; }
 .settings-number input { max-width: 110px; }
 .settings-number span { color: var(--text-muted); font-size: 12px; }
+.settings-logo { align-items: center; display: flex; flex-direction: column; gap: 8px; }
+.settings-logo-preview { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px; height: 56px; object-fit: contain; padding: 5px; width: 56px; }
+.settings-logo-empty { align-items: center; background: var(--primary); border: 0; color: white; display: flex; font-size: 24px; font-weight: 700; justify-content: center; padding: 0; }
+.settings-logo-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+[data-theme="dark"] .brand-logo, [data-theme="dark"] .settings-logo-preview { background: #fff; }
 .settings-toggle { align-items: center; cursor: pointer; display: inline-flex; gap: 8px; justify-self: start; }
 .settings-toggle input { accent-color: #4f46e5; height: 18px; width: 18px; }
 .settings-toggle span { color: var(--text); font-size: 13px; font-weight: 600; }
