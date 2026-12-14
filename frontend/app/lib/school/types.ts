@@ -365,10 +365,8 @@ export type SchoolPreferences = {
   lessonReminders: boolean;
   newBookingAlerts: boolean;
   weeklySummary: boolean;
-  productUpdates: boolean;
   autoJoinReminder: boolean;
   autoAcceptBookings: boolean;
-  studentMessages: boolean;
   bufferMinutes: "0" | "15" | "30";
   defaultDuration: "25";
   language: "English" | "Spanish" | "Japanese" | "Korean";

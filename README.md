@@ -179,7 +179,8 @@ Backend-only helpers:
 | --- | --- |
 | `npm run db:migrate:runtime --workspace @lumina/backend` | Applies migrations with the production `drizzle-orm` migrator (no `drizzle-kit`) |
 | `npm run admin:bootstrap --workspace @lumina/backend -- <email> [name]` | Creates the first admin and emails the invitation |
-| `npm run build:bundle --workspace @lumina/backend` | Bundles `index`, `migrate` and `bootstrap-admin` into `dist/` |
+| `npm run jobs:notify --workspace @lumina/backend` | Sends due notification emails (`jobs:notify:dry` prints the plan instead) |
+| `npm run build:bundle --workspace @lumina/backend` | Bundles `index`, `migrate`, `bootstrap-admin` and `notify` into `dist/` |
 
 ## API
 
@@ -200,12 +201,42 @@ sit at the root).
 | Assignments | `GET/POST /assignments`, `POST /assignments/:id/submit`, `POST /assignments/:id/review` |
 | Credits | `GET /credits`, `GET /credits/balance/:studentId`, `POST /credits` |
 | Notifications | `GET /notifications` |
+| Jobs | `GET /jobs/notify` (secret-guarded; `404` until configured) |
 | Uploads | `POST /uploads`, `GET /uploads/:id`, `GET /uploads/:id/download` |
 | Settings | `GET/PATCH /settings` |
 
 Authentication uses a short-lived JWT access token in the `Authorization:
 Bearer <token>` header and an httpOnly refresh cookie scoped to
 `/api/v1/auth`.
+
+## Notification emails
+
+Lesson reminders (24 hours and 1 hour before), teacher new-booking alerts, and
+the Monday weekly summary send through the same mailer as invitations and
+password resets. The job resolves naive lesson wall clocks in `JOBS_TIMEZONE`
+(default `Asia/Singapore`) and records every successful send in
+`email_deliveries`, so re-running it cannot send the same lesson or week twice.
+A failed send writes no delivery row and is retried on the next run.
+
+Run it manually or on a schedule:
+
+```sh
+npm run jobs:notify       # sends due emails, then records them
+npm run jobs:notify:dry   # prints counts and targets, sends nothing
+```
+
+`--limit N` and `--kind <kind>` still work when the script is run directly
+(`npx tsx scripts/notify.ts --limit 10` inside `backend/`). npm 11.3 parses a
+flag after a single `--` as its own option, so prefer the named scripts.
+
+`GET /api/v1/jobs/notify` is the scheduler entrypoint. It is a `404` unless
+`JOBS_SECRET` or `CRON_SECRET` is set, and a `401` for a missing/wrong secret.
+It accepts `Authorization: Bearer <secret>` (Vercel Cron's form) or
+`x-jobs-secret: <secret>`. Vercel's Hobby plan only allows daily crons, so the
+hourly reminder windows need Pro or an external scheduler (GitHub Actions,
+cron-job.org) calling the same route. `backend/vercel.json` declares the hourly
+cron for plans that permit it. Reminders are email-only; SMTP is never exercised
+by tests or smoke runs (`NODE_ENV=test` refuses the SMTP mailer).
 
 ## Demo accounts
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidTimeZone } from "../lib/zoned-time.js";
 
 function isHttpOrigin(origin: string): boolean {
   try {
@@ -143,8 +144,7 @@ export const envSchema = z
       z.enum(["static", "daily", "google"]).optional(),
     ),
     /** Daily.co REST API key. Server-only: never expose it to the browser. */
-    DAILY_API_KEY: optionalString,
-    /** Minutes a generated room stays joinable past the lesson end (resolved default 15). */
+    DAILY_API_KEY: optionalString,    /** Minutes a generated room stays joinable past the lesson end (resolved default 15). */
     MEETING_ROOM_EXPIRY_GRACE_MINUTES: z.preprocess(
       emptyToUndefined,
       z.coerce.number().int().min(0).max(240).optional(),
@@ -175,6 +175,25 @@ export const envSchema = z
      * rotating JWT_SECRET disconnects every Google Calendar integration.
      */
     GOOGLE_TOKEN_ENCRYPTION_KEY: optionalString,
+    /**
+     * Shared secret for `GET /api/v1/jobs/notify`. Either this or `CRON_SECRET`
+     * enables the route; when neither is set the route 404s. Server-only: never
+     * expose it through `NEXT_PUBLIC_*`.
+     */
+    JOBS_SECRET: optionalString,
+    /** Vercel Cron's secret name; accepted as a fallback for `JOBS_SECRET`. */
+    CRON_SECRET: optionalString,
+    /**
+     * IANA timezone the notification job resolves naive lesson wall clocks in.
+     * Lesson rows have no offset, so an hourly job must not rely on the server's
+     * timezone. Default `Asia/Singapore` (the seed data's zone).
+     */
+    JOBS_TIMEZONE: z
+      .string()
+      .trim()
+      .min(1)
+      .default("Asia/Singapore")
+      .refine(isValidTimeZone, "JOBS_TIMEZONE must be an IANA timezone"),
   })
   .superRefine((env, ctx) => {
     const trustProxy = env.TRUST_PROXY?.trim();

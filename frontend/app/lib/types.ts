@@ -129,7 +129,6 @@ export type StudentSettings = {
   emailNotifications: boolean;
   lessonReminders: boolean;
   weeklySummary: boolean;
-  productUpdates: boolean;
   autoJoinReminder: boolean;
   compactSchedule: boolean;
   showLocalTimezone: boolean;
@@ -245,7 +244,6 @@ export type TeacherSettings = {
   emailNotifications: boolean;
   lessonReminders: boolean;
   newBookingAlerts: boolean;
-  studentMessages: boolean;
   weeklySummary: boolean;
   autoAcceptBookings: boolean;
   compactSchedule: boolean;

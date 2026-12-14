@@ -123,6 +123,7 @@ const routeEnv: Env = {
   SUPABASE_AVATAR_PUBLIC: true,
   RATE_LIMIT_MAX: 300,
   AUTH_RATE_LIMIT_MAX: 30,
+  JOBS_TIMEZONE: "Asia/Singapore",
 };
 
 /** A minimal multipart body; the route reads the first file part. */

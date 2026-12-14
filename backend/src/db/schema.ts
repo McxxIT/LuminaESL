@@ -734,6 +734,34 @@ export const notificationState = pgTable("notification_state", {
     .notNull(),
 });
 
+/**
+ * One row per email the reminder/summary job has successfully sent. The unique
+ * index makes the job idempotent: `kind` is the notification type and
+ * `targetKey` is the lesson id or the weekly Monday date.
+ */
+export const emailDeliveries = pgTable(
+  "email_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    targetKey: text("target_key").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("email_deliveries_user_kind_target_uidx").on(
+      table.userId,
+      table.kind,
+      table.targetKey,
+    ),
+    index("email_deliveries_sent_at_idx").on(table.sentAt),
+  ],
+);
+
 /** Per-user workspace settings (theme, density, notification opt-ins). */
 export const userPreferences = pgTable("user_preferences", {
   userId: uuid("user_id")
@@ -778,6 +806,7 @@ export type Lesson = typeof lessons.$inferSelect;
 export type Assignment = typeof assignments.$inferSelect;
 export type CreditEntry = typeof creditEntries.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
+export type EmailDelivery = typeof emailDeliveries.$inferSelect;
 export type GoogleMeetAccount = typeof googleMeetAccount.$inferSelect;
 export type LibraryItem = typeof libraryItems.$inferSelect;
 export type LessonLibraryItem = typeof lessonLibraryItems.$inferSelect;

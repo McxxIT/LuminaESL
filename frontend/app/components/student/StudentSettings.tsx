@@ -73,8 +73,8 @@ export default function StudentSettings({ profile, settings, onSaveSettings, onR
           <div className="panel-header"><div><h2>Notifications</h2><p>Choose what Lumina should send you</p></div><span className="setting-count">{enabledNotifications} enabled</span></div>
           <div className="student-settings-list">
             <Toggle checked={draft.emailNotifications} onChange={(value) => setDraft({ ...draft, emailNotifications: value })} title="Email notifications" description="Receive important account and lesson updates by email." />
-            <Toggle checked={draft.lessonReminders} onChange={(value) => setDraft({ ...draft, lessonReminders: value })} title="Lesson reminders" description="Get a reminder 1 hour before each scheduled lesson." />
-            <Toggle checked={draft.weeklySummary} onChange={(value) => setDraft({ ...draft, weeklySummary: value })} title="Weekly progress summary" description="A Monday recap of lessons, practice, and tutor feedback." />
+            <Toggle checked={draft.lessonReminders} onChange={(value) => setDraft({ ...draft, lessonReminders: value })} title="Lesson reminders" description="Get an email 24 hours and 1 hour before each scheduled lesson." />
+            <Toggle checked={draft.weeklySummary} onChange={(value) => setDraft({ ...draft, weeklySummary: value })} title="Weekly progress summary" description="A Monday email recap of completed and upcoming lessons, plus credits left." />
           </div>
         </section>}
 

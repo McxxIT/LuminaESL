@@ -74,9 +74,9 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
           <div className="panel-header"><div><h2>Notifications</h2><p>Choose what Lumina should send you</p></div><span className="setting-count">{enabledNotifications} enabled</span></div>
           <div className="student-settings-list">
             <Toggle checked={draft.emailNotifications} onChange={(value) => setDraft({ ...draft, emailNotifications: value })} title="Email notifications" description="Receive important account and teaching updates by email." />
-            <Toggle checked={draft.lessonReminders} onChange={(value) => setDraft({ ...draft, lessonReminders: value })} title="Lesson reminders" description="Get a chime and browser pop-up 10 minutes and 1 minute before each scheduled lesson." />
-            <Toggle checked={draft.newBookingAlerts} onChange={(value) => setDraft({ ...draft, newBookingAlerts: value })} title="New booking alerts" description="Know immediately when a student books an available slot." />
-            <Toggle checked={draft.weeklySummary} onChange={(value) => setDraft({ ...draft, weeklySummary: value })} title="Weekly teaching summary" description="A Monday recap of lessons, attendance, and student progress." />
+            <Toggle checked={draft.lessonReminders} onChange={(value) => setDraft({ ...draft, lessonReminders: value })} title="Lesson reminders" description="Get an email 24 hours and 1 hour before each scheduled lesson." />
+            <Toggle checked={draft.newBookingAlerts} onChange={(value) => setDraft({ ...draft, newBookingAlerts: value })} title="New booking alerts" description="Get an email when a student books one of your open slots." />
+            <Toggle checked={draft.weeklySummary} onChange={(value) => setDraft({ ...draft, weeklySummary: value })} title="Weekly teaching summary" description="A Monday email recap of lessons completed, absences, and your average rating." />
           </div>
         </section>}
 

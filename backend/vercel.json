@@ -1,4 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "fastify"
+  "framework": "fastify",
+  "crons": [
+    {
+      "path": "/api/v1/jobs/notify",
+      "schedule": "0 * * * *"
+    }
+  ]
 }

@@ -21,7 +21,9 @@
     "db:push": "npm run db:push --workspace @lumina/backend",
     "db:seed": "npm run db:seed --workspace @lumina/backend",
     "db:reset": "npm run db:reset --workspace @lumina/backend",
-    "db:studio": "npm run db:studio --workspace @lumina/backend"
+    "db:studio": "npm run db:studio --workspace @lumina/backend",
+    "jobs:notify": "npm run jobs:notify --workspace @lumina/backend",
+    "jobs:notify:dry": "npm run jobs:notify:dry --workspace @lumina/backend"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
