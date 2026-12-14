@@ -13,7 +13,7 @@ metadata:
 
 **Date**: 11-12-26
 **Complexity**: MEDIUM
-**Status**: ⏳ PLANNED
+**Status**: ✅ COMPLETE
 **Program:** settings-branding
 **Umbrella plan:** process/features/school-settings/active/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
 **Report destination:** process/features/school-settings/active/settings-branding_11-12-26/phase-03-display-preferences_REPORT_11-12-26.md
@@ -48,45 +48,45 @@ buffer) so every control left on the Settings screen has a real effect.
 
 ### Step A — Compact schedule
 
-- [ ] A1. Locate every lesson/schedule list that should respond (student lessons, student overview
+- [x] A1. Locate every lesson/schedule list that should respond (student lessons, student overview
   next-lesson, teacher booking slots, teacher schedule list, manager week view).
-- [ ] A2. Thread the `compactSchedule` preference into those components (prop or hook; prefer the
+- [x] A2. Thread the `compactSchedule` preference into those components (prop or hook; prefer the
   existing pattern used for other personal prefs).
-- [ ] A3. Add a `compact` class with reduced row padding, font size, and gap; define the density
+- [x] A3. Add a `compact` class with reduced row padding, font size, and gap; define the density
   values as CSS variables so Phase 02's dark layer is unaffected.
-- [ ] A4. Ensure compact mode still shows the same information (no hidden required fields) and stays
+- [x] A4. Ensure compact mode still shows the same information (no hidden required fields) and stays
   usable at 390px width.
-- [ ] A5. Unit-test the class/prop decision where practical; otherwise cover via e2e.
+- [x] A5. Unit-test the class/prop decision where practical; otherwise cover via e2e.
 
 ### Step B — Local timezone display
 
-- [ ] B1. Add a formatter that appends the viewer's timezone label (e.g. `14:30 SGT`) when the
+- [x] B1. Add a formatter that appends the viewer's timezone label (e.g. `14:30 SGT`) when the
   preference is on, using `Intl.DateTimeFormat` with the account timezone; keep it pure.
-- [ ] B2. Wire it into lesson list rows, lesson detail, next-class card, and booking slots — the same
+- [x] B2. Wire it into lesson list rows, lesson detail, next-class card, and booking slots — the same
   surfaces from Step A.
-- [ ] B3. Confirm times are not double-labelled and that `showLocalTimezone: false` restores the
+- [x] B3. Confirm times are not double-labelled and that `showLocalTimezone: false` restores the
   current output exactly.
-- [ ] B4. Unit-test the formatter (labels, DST boundaries, invalid timezone fallback).
+- [x] B4. Unit-test the formatter (labels, DST boundaries, invalid timezone fallback).
 
 ### Step C — Remove no-op controls
 
-- [ ] C1. Remove the single-option "Lesson length" select from both Settings screens and the summary card.
-- [ ] C2. Hide the "Interface language" select (i18n deferred); write
+- [x] C1. Remove the single-option "Lesson length" select from both Settings screens and the summary card.
+- [x] C2. Hide the "Interface language" select (i18n deferred); write
   `process/features/school-settings/backlog/i18n-language-select_NOTE_11-12-26.md` describing the
   full-program scope.
-- [ ] C3. Remove "Auto-accept bookings" (bookings are already instant once a slot is open) and write a
+- [x] C3. Remove "Auto-accept bookings" (bookings are already instant once a slot is open) and write a
   backlog note if a future auto-accept concept is desired.
-- [ ] C4. Hide "Buffer between lessons" and write
+- [x] C4. Hide "Buffer between lessons" and write
   `process/features/school-settings/backlog/teacher-buffer-minutes_NOTE_11-12-26.md` describing the
   enforcement work (slot adjacency rules, backend validation).
-- [ ] C5. Re-count the notification summary and settings summary so removed controls are not shown.
+- [x] C5. Re-count the notification summary and settings summary so removed controls are not shown.
 
 ### Step D — Verification
 
-- [ ] D1. E2E: toggle compact → assert the compact class/row count on a lesson list; reload → persists.
-- [ ] D2. E2E: toggle timezone → assert the suffix appears/disappears; reload → persists.
-- [ ] D3. Regression: dark mode still correct in compact mode; forms and tables unaffected.
-- [ ] D4. Audit the Settings screens and list every remaining control with its consumer file; the
+- [x] D1. E2E: toggle compact → assert the compact class/row count on a lesson list; reload → persists.
+- [x] D2. E2E: toggle timezone → assert the suffix appears/disappears; reload → persists.
+- [x] D3. Regression: dark mode still correct in compact mode; forms and tables unaffected.
+- [x] D4. Audit the Settings screens and list every remaining control with its consumer file; the
   report proves no control is a no-op.
 
 ## Phase Completion Rules
@@ -123,15 +123,52 @@ npm run e2e
 
 ## Phase Loop Progress
 
-- [ ] 1. RESEARCH — research-agent: locate all time/list renderers, confirm preference plumbing
-- [ ] 2. INNOVATE — innovate-agent: prop vs hook vs context decided; Decision Summary written
-- [ ] 3. PLAN-SUPPLEMENT — plan-agent: gaps folded in (or "n/a — research clean")
-- [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written
-- [ ] 5. EXECUTE — checklist done; per-section gates green
-- [ ] 6. EVL — gates + regression + control audit green; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report, umbrella state, commit
+- [x] 1. RESEARCH — located every time/list renderer; preferences reach components via `state.settings` + `state.profile.timezone` from the workspace hooks
+- [x] 2. INNOVATE — Decision Summary below
+- [x] 3. PLAN-SUPPLEMENT — supplement below
+- [x] 4. PVL — validate contract below
+- [x] 5. EXECUTE — checklist done; per-section gates green
+- [x] 6. EVL — gates + regression + control audit green; EVL HANDOFF SUMMARY written
+- [x] 7. UPDATE PROCESS — phase report, umbrella state, commit
 
 **Validate-contract required before execute.**
+
+### RESEARCH findings
+
+- Time text is rendered inline (`{lesson.time}–{lesson.endTime}`) in student lessons/overview and
+  teacher lessons/overview/next-class/upcoming-today; `TeacherWeekGrid` renders structural slot
+  rows (left alone).
+- Both workspaces already expose `state.settings` (derived from preferences) and
+  `state.profile.timezone`; `TeacherBookingSlots` already receives `timezone`.
+- `timezoneLabel()` in `lib/teacherWeek.ts` already turns `"Asia/Singapore (UTC+8)"` into `UTC+8`.
+- No e2e or unit test asserts on the visible time-range string, so appending a zone label is safe.
+
+### INNOVATE — Decision Summary
+
+- **Chosen:** explicit props (`compact`, `timezone`, `showTimezone`) threaded from the two
+  dashboards into the affected page components; a new pure `lib/lesson-time.ts` with
+  `formatLessonTime()` + the moved `timezoneLabel()`; compact density as an `is-compact` root
+  class with CSS overrides.
+- **Rejected:** React context for display prefs (no existing pattern, wider blast radius);
+  reading preferences inside every leaf component (duplicate subscriptions, presentation
+  components would become stateful); hiding rows/tags in compact mode (violates "same
+  information"); per-row inline styles (unmaintainable).
+- Manager week view is excluded: manager/admin have no preference row or Appearance card, so
+  there is no compact/timezone preference to apply there.
+
+### PLAN-SUPPLEMENT
+
+Gaps folded in from RESEARCH/INNOVATE and the umbrella Definition of Done item 6:
+
+- C6. Remove the **Product updates** toggle (student) and **Student messages** toggle (teacher);
+  write `backlog/product-updates-and-student-messages_NOTE_11-12-26.md`.
+- C7. Remove the orphan **Classroom join reminder** toggle (student `autoJoinReminder` is read
+  nowhere); write `backlog/classroom-join-reminder_NOTE_11-12-26.md`.
+- C8. Keep the preference keys in the schema/normalizer (no destructive change) and record each
+  hidden key in the backlog notes.
+- D5. Record a control-to-consumer audit table in the report covering every remaining Settings
+  control, including notification toggles that land in Phase 05.
+
 
 ## Touchpoints
 
@@ -168,9 +205,24 @@ npm run e2e
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/school-settings/active/settings-branding_11-12-26/phase-03-display-preferences_PLAN_11-12-26.md`
-- Last completed step: not started
-- Validate-contract status: pending
-- Next step: spawn vc-research-agent for RESEARCH (Step 1)
+- Last completed step: UPDATE-PROCESS (report written, umbrella advanced)
+- Validate-contract status: V1-V7 WRITTEN / PASS
+- Next step: Phase 04 — School branding (admin-editable name + logo).
+- Report: `phase-03-display-preferences_REPORT_11-12-26.md`
+- Code commit: `feat(settings): honor compact schedule and timezone display`
+
+## EVL HANDOFF SUMMARY
+
+- Scope shipped: shared `formatLessonTime`/`timezoneLabel`; compact `is-compact` classes; timezone
+  suffix wired through student and teacher lesson/schedule views; no-op Settings controls removed;
+  5 backlog notes.
+- Gates: frontend typecheck/lint/test/build green (223 tests), backend typecheck/lint green
+  (244/244 on rerun), demo e2e 36/36, API e2e 52/53 with the documented `credit-concurrency`
+  fixture failure.
+- Evidence: 3 compact screenshots (student light/dark, teacher) plus the control-to-consumer audit
+  table in the report.
+- Open risk: `showLocalTimezone` defaults on, so the suffix appears for everyone until changed.
+- Next valid state: Phase 04 — School branding.
 
 ## Execution Notes
 
@@ -180,4 +232,15 @@ npm run e2e
 
 ## Validate Contract
 
-(placeholder — vc-validate-agent writes this section before EXECUTE)
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| V1 | Goal alignment: `compactSchedule` and `showLocalTimezone` visibly change lesson/schedule output; no no-op control remains | PASS | `formatLessonTime` + `is-compact` CSS consume both prefs in student and teacher views; removed controls are gone from both Settings screens and summary cards |
+| V2 | Blast radius accuracy | PASS | Touchpoints = 2 dashboards, 2 students views, 4 teacher views, `TeacherBookingSlots`, `globals.css`, `lib/lesson-time.ts`, both Settings screens, backlog notes, unit + e2e specs |
+| V3 | Test tier assignment | PASS | Automated: `lesson-time.test.ts` (formatter edges). Hybrid: demo e2e toggles compact + timezone, reloads, asserts suffix + class. Agent-probe: 390px compact layout check; API mode reuses the same components, so no second server probe needed |
+| V4 | Exit-gate command accuracy | PASS | `npm run typecheck && npm run lint && npm run test && npm run build` per workspace + demo e2e all exist and will run |
+| V5 | Evidence plan realism | PASS | Report records unit count, e2e pass counts, control-to-consumer audit table, and compact screenshots |
+| V6 | Risk gates | PASS | Preference keys kept in schema/normalizer (UI-only removal, no migration); no backend/API change; no `db:reset`; demo makes zero API calls; no real email |
+| V7 | Contract/type consistency | PASS | `timezoneLabel` has one implementation (`lib/lesson-time.ts`) re-exported by `teacherWeek`; `formatLessonTime` off-state output is byte-identical to the current `start–end` strings; `showLocalTimezone` defaults to `true` so the suffix appears without a settings write |
+
+Conditions: none outstanding. Backlog notes must exist for every hidden preference key.
+
