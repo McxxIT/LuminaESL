@@ -15,8 +15,8 @@ metadata:
 **Complexity**: MEDIUM
 **Status**: ✅ COMPLETE (code commit `d3663e6`)
 **Program:** settings-branding
-**Umbrella plan:** process/features/school-settings/active/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
-**Report destination:** process/features/school-settings/active/settings-branding_11-12-26/phase-01-preferences-foundation_REPORT_11-12-26.md
+**Umbrella plan:** process/features/school-settings/completed/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
+**Report destination:** process/features/school-settings/completed/settings-branding_11-12-26/phase-01-preferences-foundation_REPORT_11-12-26.md
 
 ---
 
@@ -236,7 +236,7 @@ npm run smoke
 
 ## Resume and Execution Handoff
 
-- Selected plan file path: `process/features/school-settings/active/settings-branding_11-12-26/phase-01-preferences-foundation_PLAN_11-12-26.md`
+- Selected plan file path: `process/features/school-settings/completed/settings-branding_11-12-26/phase-01-preferences-foundation_PLAN_11-12-26.md`
 - Last completed step: step 7 (UPDATE PROCESS) — report + deferral note written, umbrella updated
 - Validate-contract status: WRITTEN (V1-V7 below)
 - Code commit: `d3663e6`

@@ -15,8 +15,8 @@ metadata:
 **Complexity**: LARGE
 **Status**: ✅ COMPLETE
 **Program:** settings-branding
-**Umbrella plan:** process/features/school-settings/active/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
-**Report destination:** process/features/school-settings/active/settings-branding_11-12-26/phase-02-dark-mode_REPORT_11-12-26.md
+**Umbrella plan:** process/features/school-settings/completed/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
+**Report destination:** process/features/school-settings/completed/settings-branding_11-12-26/phase-02-dark-mode_REPORT_11-12-26.md
 
 ---
 
@@ -169,7 +169,7 @@ npm run e2e
 
 ## Resume and Execution Handoff
 
-- Selected plan file path: `process/features/school-settings/active/settings-branding_11-12-26/phase-02-dark-mode_PLAN_11-12-26.md`
+- Selected plan file path: `process/features/school-settings/completed/settings-branding_11-12-26/phase-02-dark-mode_PLAN_11-12-26.md`
 - Last completed step: UPDATE-PROCESS (report written, umbrella advanced)
 - Validate-contract status: V1-V7 WRITTEN / PASS
 - Next step: Phase 03 — Display preferences (research the lesson/schedule render paths, then PVL/EXECUTE).

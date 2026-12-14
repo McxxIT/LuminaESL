@@ -77,7 +77,7 @@ Supabase were never contacted).
   creating a past-dated lesson — the documented pre-existing fixture failure.
 
 **Visual evidence** — 3 compact screenshots in
-`process/features/school-settings/active/settings-branding_11-12-26/evidence/`:
+`process/features/school-settings/completed/settings-branding_11-12-26/evidence/`:
 
 | File | Surface |
 |---|---|

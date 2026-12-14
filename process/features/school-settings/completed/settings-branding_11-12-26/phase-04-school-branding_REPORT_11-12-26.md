@@ -73,7 +73,7 @@ stores the same name and logo locally and re-seeds on reset.
   metadata, bytes, cache headers, `304`, delete, and public `404`.
 - `frontend/e2e/demo/branding.spec.ts` — local rename/logo, reload persistence, removal, and an
   assertion that no `/api/v1/*` request is made.
-- Screenshots in `process/features/school-settings/active/settings-branding_11-12-26/evidence/`:
+- Screenshots in `process/features/school-settings/completed/settings-branding_11-12-26/evidence/`:
   `14-branding-admin-light.png`, `15-branding-admin-dark.png`,
   `16-branding-sidebar-dark.png`, `17-branding-login-dark.png`,
   `18-branding-login-light.png`.

@@ -13,11 +13,11 @@ metadata:
 
 **Date:** 11-12-26
 **Complexity:** COMPLEX
-**Status:** 🔨 IN PROGRESS (Phase 05)
+**Status:** ✅ COMPLETE (11-12-26)
 
 - Program type: PHASE PROGRAM (5 phases, sequential with gated joins)
 - Feature folder: `process/features/school-settings/`
-- Program task folder: `process/features/school-settings/active/settings-branding_11-12-26/`
+- Program task folder: `process/features/school-settings/completed/settings-branding_11-12-26/`
 - Context entrypoint: `process/context/all-context.md`
 - Test routing: `process/context/tests/all-tests.md`
 
@@ -92,7 +92,7 @@ Hard safety constraints (non-negotiable, per phase):
 
 ```
 SESSION GOAL: school-settings — Settings Integrity and Branding
-Ref: process/features/school-settings/active/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
+Ref: process/features/school-settings/completed/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
 
 TARGET: Complete ALL phases until:
 - Admin can edit school name + logo and see it everywhere (app, auth screens, title, emails)
@@ -139,7 +139,7 @@ TEST GATES (every phase exit):
 VALIDATE CONTRACT:
 - Per-phase contracts written by vc-validate-agent into each phase plan before EXECUTE.
 
-START: Phase 05, loop step RESEARCH (pending). Spawn vc-research-agent for Phase 05.
+START: Program complete (11-12-26). No further phase; see the Phase 05 report and UPDATE PROCESS notes.
 ```
 
 ---
@@ -149,11 +149,11 @@ START: Phase 05, loop step RESEARCH (pending). Spawn vc-research-agent for Phase
 | Phase | Plan file | Scope summary | Depends on |
 |---|---|---|---|
 | 0 (pre-program) | this file | Confirm folder structure, baseline gates, create phase plans | — |
-| 1 — Preferences foundation | `process/features/school-settings/active/settings-branding_11-12-26/phase-01-preferences-foundation_PLAN_11-12-26.md` | Additive `user_preferences` table, GET/PATCH, bootstrap wiring, dual-mode store, localStorage migration | Phase 0 |
-| 2 — Dark mode | `process/features/school-settings/active/settings-branding_11-12-26/phase-02-dark-mode_PLAN_11-12-26.md` | Light/Dark/System with cookie + `data-theme`, dark token layer, real previews | Phase 1 |
-| 3 — Display preferences | `process/features/school-settings/active/settings-branding_11-12-26/phase-03-display-preferences_PLAN_11-12-26.md` | Compact schedule, local timezone, remove no-op controls, hide language | Phase 1 + 2 |
-| 4 — School branding | `process/features/school-settings/active/settings-branding_11-12-26/phase-04-school-branding_PLAN_11-12-26.md` | Admin name + logo upload, dynamic brand in app/auth/title/emails, demo mode | Phase 1 |
-| 5 — Email notifications | `process/features/school-settings/active/settings-branding_11-12-26/phase-05-email-notifications_PLAN_11-12-26.md` | Delivery ledger, CLI job, cron route, reminder/booking/weekly emails, remove fake toggles | Phases 1 + 4 |
+| 1 — Preferences foundation | `process/features/school-settings/completed/settings-branding_11-12-26/phase-01-preferences-foundation_PLAN_11-12-26.md` | Additive `user_preferences` table, GET/PATCH, bootstrap wiring, dual-mode store, localStorage migration | Phase 0 |
+| 2 — Dark mode | `process/features/school-settings/completed/settings-branding_11-12-26/phase-02-dark-mode_PLAN_11-12-26.md` | Light/Dark/System with cookie + `data-theme`, dark token layer, real previews | Phase 1 |
+| 3 — Display preferences | `process/features/school-settings/completed/settings-branding_11-12-26/phase-03-display-preferences_PLAN_11-12-26.md` | Compact schedule, local timezone, remove no-op controls, hide language | Phase 1 + 2 |
+| 4 — School branding | `process/features/school-settings/completed/settings-branding_11-12-26/phase-04-school-branding_PLAN_11-12-26.md` | Admin name + logo upload, dynamic brand in app/auth/title/emails, demo mode | Phase 1 |
+| 5 — Email notifications | `process/features/school-settings/completed/settings-branding_11-12-26/phase-05-email-notifications_PLAN_11-12-26.md` | Delivery ledger, CLI job, cron route, reminder/booking/weekly emails, remove fake toggles | Phases 1 + 4 |
 
 ### Join Conditions
 
@@ -223,12 +223,12 @@ loop SKIPS SPEC — SPEC runs once in the outer program loop.
 
 | Phase | Report path (inside task folder) |
 |---|---|
-| 0 (pre-program) | `process/features/school-settings/active/settings-branding_11-12-26/phase-00-program-kickoff_REPORT_11-12-26.md` |
-| 1 — Preferences foundation | `process/features/school-settings/active/settings-branding_11-12-26/phase-01-preferences-foundation_REPORT_11-12-26.md` |
-| 2 — Dark mode | `process/features/school-settings/active/settings-branding_11-12-26/phase-02-dark-mode_REPORT_11-12-26.md` |
-| 3 — Display preferences | `process/features/school-settings/active/settings-branding_11-12-26/phase-03-display-preferences_REPORT_11-12-26.md` |
-| 4 — School branding | `process/features/school-settings/active/settings-branding_11-12-26/phase-04-school-branding_REPORT_11-12-26.md` |
-| 5 — Email notifications | `process/features/school-settings/active/settings-branding_11-12-26/phase-05-email-notifications_REPORT_11-12-26.md` |
+| 0 (pre-program) | `process/features/school-settings/completed/settings-branding_11-12-26/phase-00-program-kickoff_REPORT_11-12-26.md` |
+| 1 — Preferences foundation | `process/features/school-settings/completed/settings-branding_11-12-26/phase-01-preferences-foundation_REPORT_11-12-26.md` |
+| 2 — Dark mode | `process/features/school-settings/completed/settings-branding_11-12-26/phase-02-dark-mode_REPORT_11-12-26.md` |
+| 3 — Display preferences | `process/features/school-settings/completed/settings-branding_11-12-26/phase-03-display-preferences_REPORT_11-12-26.md` |
+| 4 — School branding | `process/features/school-settings/completed/settings-branding_11-12-26/phase-04-school-branding_REPORT_11-12-26.md` |
+| 5 — Email notifications | `process/features/school-settings/completed/settings-branding_11-12-26/phase-05-email-notifications_REPORT_11-12-26.md` |
 
 ---
 
@@ -241,7 +241,7 @@ loop SKIPS SPEC — SPEC runs once in the outer program loop.
 | 02 — Dark mode | ✅ COMPLETE |
 | 03 — Display preferences | ✅ COMPLETE |
 | 04 — School branding | ✅ COMPLETE |
-| 05 — Email notifications | ⏳ PLANNED |
+| 05 — Email notifications | ✅ COMPLETE (`d55915e`) |
 
 Status values: ⏳ PLANNED | 🔨 CODE DONE | 🧪 TESTING | ✅ VERIFIED | 🚧 BLOCKED | ✅ COMPLETE
 
@@ -320,24 +320,24 @@ node .claude/skills/vc-audit-plans/scripts/validate-plan-inventory.mjs
 
 ## Resume and Execution Handoff
 
-- Selected plan file path: `process/features/school-settings/active/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md`
-- Last completed phase: Phase 04 — School branding (report written; code/docs commits recorded)
-- Validate-contract status: Phases 01-04 V1-V7 WRITTEN / PASS
-- Current phase: Phase 05 — Email notifications
-- Next action: research the mailer/jobs/notification surfaces, then PVL/EXECUTE
-- Execute-agent start instruction: read this file, then `phase-05-email-notifications_PLAN_11-12-26.md`.
+- Selected plan file path: `process/features/school-settings/completed/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md`
+- Last completed phase: Phase 05 — Email notifications (report written; code/docs commits recorded)
+- Validate-contract status: Phases 01-05 V1-V7 WRITTEN / PASS
+- Current phase: none — program complete
+- Next action: archive this program folder after the docs commit; no further phase
+- Execute-agent start instruction: not applicable.
 
 ---
 
 ## Current Execution State
 
-Last updated: 11-12-26
-Completed phases: Phase 0 (Planning), Phase 01 (Preferences foundation), Phase 02 (Dark mode), Phase 03 (Display preferences), Phase 04 (School branding)
-Current phase: Phase 05 — Email notifications
-Current loop step: RESEARCH
-Validate-contract status: Phase 01 WRITTEN/PASS; Phase 02 WRITTEN/PASS; Phase 03 WRITTEN/PASS; Phase 04 WRITTEN/PASS; Phase 05 pending
-Program Net Gate: PHASE-04 GREEN (frontend 232 tests, backend 253/253, demo e2e 37/37, API 53/54 documented fixture, smoke 17/18 documented fixture)
-Latest validator run: 11-12-26 — plan inventory, context routing, and harness audits after Phase 04 docs
+Last updated: 14-12-26
+Completed phases: Phase 0 (Planning), Phase 01 (Preferences foundation), Phase 02 (Dark mode), Phase 03 (Display preferences), Phase 04 (School branding), Phase 05 (Email notifications)
+Current phase: none — program complete
+Current loop step: UPDATE-PROCESS (complete)
+Validate-contract status: Phase 01 WRITTEN/PASS; Phase 02 WRITTEN/PASS; Phase 03 WRITTEN/PASS; Phase 04 WRITTEN/PASS; Phase 05 WRITTEN/PASS
+Program Net Gate: PHASE-05 GREEN (backend 284/284, frontend 232/232, demo e2e 37/37, API 53/54 documented fixture, smoke 17/18 documented fixture, CLI dry-run 2 planned / 0 sent)
+Latest validator run: 14-12-26 — plan inventory, phase completeness/reports, umbrella state, context routing, and harness audits after Phase 05 docs
 
 Loop step values: RESEARCH | INNOVATE | PLAN-SUPPLEMENT | PVL | EXECUTE | EVL | UPDATE-PROCESS
 Orchestrator rule: read "Current loop step" and "validate-contract status" before spawning any subagent.
@@ -348,4 +348,6 @@ Never spawn execute-agent when loop step is RESEARCH, INNOVATE, PLAN-SUPPLEMENT,
 
 ## Validate Contract
 
-(placeholder — vc-validate-agent writes this section before EXECUTE)
+Phase 05 contract V1-V7: WRITTEN / PASS. The full table lives in
+`phase-05-email-notifications_PLAN_11-12-26.md` §Validate Contract; all five phases (01-05) carry
+written V1-V7 contracts and passed their gates before their reports were recorded.

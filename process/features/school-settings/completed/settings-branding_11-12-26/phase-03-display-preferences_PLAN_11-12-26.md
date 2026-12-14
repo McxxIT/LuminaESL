@@ -15,8 +15,8 @@ metadata:
 **Complexity**: MEDIUM
 **Status**: ✅ COMPLETE
 **Program:** settings-branding
-**Umbrella plan:** process/features/school-settings/active/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
-**Report destination:** process/features/school-settings/active/settings-branding_11-12-26/phase-03-display-preferences_REPORT_11-12-26.md
+**Umbrella plan:** process/features/school-settings/completed/settings-branding_11-12-26/settings-branding-umbrella_PLAN_11-12-26.md
+**Report destination:** process/features/school-settings/completed/settings-branding_11-12-26/phase-03-display-preferences_REPORT_11-12-26.md
 
 ---
 
@@ -204,7 +204,7 @@ npm run e2e
 
 ## Resume and Execution Handoff
 
-- Selected plan file path: `process/features/school-settings/active/settings-branding_11-12-26/phase-03-display-preferences_PLAN_11-12-26.md`
+- Selected plan file path: `process/features/school-settings/completed/settings-branding_11-12-26/phase-03-display-preferences_PLAN_11-12-26.md`
 - Last completed step: UPDATE-PROCESS (report written, umbrella advanced)
 - Validate-contract status: V1-V7 WRITTEN / PASS
 - Next step: Phase 04 — School branding (admin-editable name + logo).

@@ -93,7 +93,7 @@ immediately after a full `page.reload()`, before hydration, proving the blocking
 paints dark on first paint.
 
 **Visual evidence** — 10 screenshots in
-`process/features/school-settings/active/settings-branding_11-12-26/evidence/`:
+`process/features/school-settings/completed/settings-branding_11-12-26/evidence/`:
 
 | File | Surface |
 |---|---|
