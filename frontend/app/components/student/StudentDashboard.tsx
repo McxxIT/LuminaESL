@@ -43,6 +43,9 @@ export default function StudentDashboard({ account, activeNav, onNavigate, onNot
     onRateLesson={workspace.rateLesson}
     onNotice={onNotice}
     decisions={workspace.lessonDecisions}
+    compact={state.settings.compactSchedule}
+    timezone={state.profile.timezone}
+    showTimezone={state.settings.showLocalTimezone}
   />;
 
   if (activeNav === "Practice") return <StudentPractice
@@ -112,5 +115,8 @@ export default function StudentDashboard({ account, activeNav, onNavigate, onNot
     onToggleTask={workspace.toggleTask}
     onNavigate={onNavigate}
     onNotice={onNotice}
+    compact={state.settings.compactSchedule}
+    timezone={state.profile.timezone}
+    showTimezone={state.settings.showLocalTimezone}
   />;
 }

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Icon from "../Icon";
 import TeacherNextClass from "./TeacherNextClass";
 import { buildDaySlots, formatSlotTiming, slotStartDate, upcomingLessons, type DaySlot } from "../../lib/scheduling";
+import { formatLessonTime } from "../../lib/lesson-time";
 import { formatLessonDate, parseISODate, todayISO } from "../../lib/student";
 import type { LessonAlarm } from "../../lib/hooks/useLessonAlarm";
 import type {
@@ -30,6 +31,12 @@ type OverviewProps = {
   onToggleTask: (id: string) => void;
   onNavigate: (page: string) => void;
   onNotice: (message: string) => void;
+  /** Denser schedule rows, from the `compactSchedule` preference. */
+  compact?: boolean;
+  /** Viewer profile timezone used by the `showLocalTimezone` preference. */
+  timezone?: string;
+  /** Append the timezone label to lesson times, from `showLocalTimezone`. */
+  showTimezone?: boolean;
 };
 
 function withinLastDays(date: string, days: number) {
@@ -37,7 +44,8 @@ function withinLastDays(date: string, days: number) {
   return diff >= 0 && diff < days;
 }
 
-export default function TeacherOverview({ profile, lessons, students, tasks, closedSlots, openedSlots, now, nowReady, alarm, remindersEnabled, onEnableReminders, onToggleTask, onNavigate, onNotice }: OverviewProps) {
+export default function TeacherOverview({ profile, lessons, students, tasks, closedSlots, openedSlots, now, nowReady, alarm, remindersEnabled, onEnableReminders, onToggleTask, onNavigate, onNotice, compact = false, timezone = "", showTimezone = false }: OverviewProps) {
+  const timeOptions = { timezone, showTimezone };
   const today = todayISO();
   const todaysLessons = useMemo(
     () => lessons.filter((lesson) => lesson.date === today).sort((a, b) => a.time.localeCompare(b.time)),
@@ -64,7 +72,7 @@ export default function TeacherOverview({ profile, lessons, students, tasks, clo
   const averageProgress = Math.round(activeStudents.reduce((total, student) => total + student.progress, 0) / Math.max(activeStudents.length, 1));
   const upcomingWithMaterial = upcoming.filter((lesson) => lesson.material).length;
 
-  return <div className="role-workspace teacher-page">
+  return <div className={`role-workspace teacher-page${compact ? " is-compact" : ""}`}>
     <section className="page-heading student-page-heading">
       <div>
         <p className="eyebrow">TEACHER WORKSPACE</p>
@@ -86,6 +94,8 @@ export default function TeacherOverview({ profile, lessons, students, tasks, clo
       onNavigate={onNavigate}
       variant="banner"
       showEmpty={false}
+      timezone={timezone}
+      showTimezone={showTimezone}
     />
 
     <section className="student-metrics">
@@ -104,7 +114,7 @@ export default function TeacherOverview({ profile, lessons, students, tasks, clo
           </div>
           <div className="student-week-list">
             {todaysLessons.map((lesson) => <button type="button" className={`role-lesson-row ${lesson.status}`} key={lesson.id} onClick={() => onNavigate("Lessons")} style={{ borderTop: "1px solid #f1f5f9" }}>
-              <span className="mono">{lesson.time}</span>
+              <span className="mono">{formatLessonTime(lesson.time, undefined, timeOptions)}</span>
               <span><strong>{lesson.title}</strong><small>{lesson.studentName} · {lesson.focus.join(" · ")}</small></span>
               <Icon name="arrow" size={16} />
             </button>)}
@@ -157,7 +167,7 @@ export default function TeacherOverview({ profile, lessons, students, tasks, clo
     </div>
 
     <section className="student-footer-strip">
-      <div><span className="eyebrow">NEXT LESSON</span><strong>{nextLesson ? `${formatLessonDate(nextLesson.date)} · ${nextLesson.time} · ${nextLesson.studentName}` : "Nothing scheduled"}</strong></div>
+      <div><span className="eyebrow">NEXT LESSON</span><strong>{nextLesson ? `${formatLessonDate(nextLesson.date)} · ${formatLessonTime(nextLesson.time, undefined, timeOptions)} · ${nextLesson.studentName}` : "Nothing scheduled"}</strong></div>
       <div><span className="eyebrow">WEEKLY TARGET</span><strong>{profile.weeklyGoalHours} teaching hours</strong></div>
       <div><span className="eyebrow">STUDENTS NEEDING ATTENTION</span><strong>{students.filter((student) => student.status === "at-risk").length}</strong></div>
       <button type="button" className="text-button" onClick={() => onNavigate(nextLesson ? "Lessons" : "Students")}>{nextLesson ? "Review lessons" : "Check students"} <Icon name="arrow" size={14} /></button>

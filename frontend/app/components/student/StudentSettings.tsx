@@ -34,7 +34,7 @@ export default function StudentSettings({ profile, settings, onSaveSettings, onR
   useEffect(() => () => { applyThemePreference(savedTheme.current); }, []);
 
   const changed = JSON.stringify(draft) !== JSON.stringify(settings);
-  const enabledNotifications = [draft.emailNotifications, draft.lessonReminders, draft.weeklySummary, draft.productUpdates, draft.autoJoinReminder].filter(Boolean).length;
+  const enabledNotifications = [draft.emailNotifications, draft.lessonReminders, draft.weeklySummary].filter(Boolean).length;
 
   function changeTheme(theme: StudentSettings["theme"]) {
     setDraft({ ...draft, theme });
@@ -75,18 +75,12 @@ export default function StudentSettings({ profile, settings, onSaveSettings, onR
             <Toggle checked={draft.emailNotifications} onChange={(value) => setDraft({ ...draft, emailNotifications: value })} title="Email notifications" description="Receive important account and lesson updates by email." />
             <Toggle checked={draft.lessonReminders} onChange={(value) => setDraft({ ...draft, lessonReminders: value })} title="Lesson reminders" description="Get a reminder 1 hour before each scheduled lesson." />
             <Toggle checked={draft.weeklySummary} onChange={(value) => setDraft({ ...draft, weeklySummary: value })} title="Weekly progress summary" description="A Monday recap of lessons, practice, and tutor feedback." />
-            <Toggle checked={draft.productUpdates} onChange={(value) => setDraft({ ...draft, productUpdates: value })} title="Product updates" description="Occasional news about new Lumina learning features." />
-            <Toggle checked={draft.autoJoinReminder} onChange={(value) => setDraft({ ...draft, autoJoinReminder: value })} title="Classroom join reminder" description="Show a prominent countdown when a lesson is about to start." />
           </div>
         </section>}
 
         {tab === "preferences" && <>
           <section className="panel student-panel student-settings-card">
-            <div className="panel-header"><div><h2>Learning preferences</h2><p>Defaults used when booking and viewing lessons</p></div></div>
-            <div className="student-settings-fields">
-              <label>Lesson length<select value={draft.defaultDuration} onChange={(event) => setDraft({ ...draft, defaultDuration: event.target.value as StudentSettings["defaultDuration"] })}><option value="25">25 minutes</option></select></label>
-              <label>Interface language<select value={draft.language} onChange={(event) => setDraft({ ...draft, language: event.target.value as StudentSettings["language"] })}><option>English</option><option>Spanish</option><option>Japanese</option><option>Korean</option></select></label>
-            </div>
+            <div className="panel-header"><div><h2>Learning preferences</h2><p>Defaults used when viewing lessons</p></div></div>
             <div className="student-settings-list">
               <Toggle checked={draft.compactSchedule} onChange={(value) => setDraft({ ...draft, compactSchedule: value })} title="Compact schedule" description="Show more lessons at once in schedule and lesson lists." />
               <Toggle checked={draft.showLocalTimezone} onChange={(value) => setDraft({ ...draft, showLocalTimezone: value })} title="Show my local timezone" description="Display your timezone alongside lesson times." />
@@ -124,9 +118,8 @@ export default function StudentSettings({ profile, settings, onSaveSettings, onR
           <div className="panel-header"><div><h2>Settings summary</h2><p>What will change</p></div></div>
           <div className="student-settings-summary">
             <div><Icon name="bell" size={15} /><span>Notifications</span><strong>{enabledNotifications} on</strong></div>
-            <div><Icon name="clock" size={15} /><span>Lesson length</span><strong>{draft.defaultDuration} min</strong></div>
-            <div><Icon name="globe" size={15} /><span>Language</span><strong>{draft.language}</strong></div>
             <div><Icon name="sliders" size={15} /><span>Compact mode</span><strong>{draft.compactSchedule ? "On" : "Off"}</strong></div>
+            <div><Icon name="globe" size={15} /><span>Timezone label</span><strong>{draft.showLocalTimezone ? "Shown" : "Hidden"}</strong></div>
           </div>
           <button type="button" className="primary-button full-width" onClick={save} disabled={!changed}>Save settings</button>
         </section>

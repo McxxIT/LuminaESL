@@ -415,6 +415,24 @@ button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px
 .student-empty-state p { color: var(--text-muted); font-size: 11px; line-height: 1.5; margin: 0; max-width: 360px; }
 .student-empty-state button { margin-top: 8px; }
 
+/* Compact schedule — toggled by the `compactSchedule` preference in Settings. */
+.is-compact .student-lesson-list { gap: 6px; padding: 12px; }
+.is-compact .student-lesson-item { padding: 5px; }
+.is-compact .lesson-card-main { gap: 9px; padding: 3px; }
+.is-compact .lesson-date-block { gap: 2px; padding-right: 9px; }
+.is-compact .lesson-date-block strong { font-size: 11px; }
+.is-compact .lesson-date-block span { font-size: 9px; }
+.is-compact .lesson-card-title strong { font-size: 12px; }
+.is-compact .lesson-card-copy > small { margin-top: 2px; }
+.is-compact .lesson-tags { gap: 3px; margin-top: 3px; }
+.is-compact .lesson-tags span { font-size: 8px; padding: 1px 5px; }
+.is-compact .student-week-row { gap: 9px; padding: 9px 16px; }
+.is-compact .student-week-copy small { margin-top: 2px; }
+.is-compact .student-week-time span { margin-top: 2px; }
+.is-compact .role-lesson-row { gap: 12px; padding: 10px 16px; }
+.is-compact .teacher-week-upcoming ul { gap: 5px; }
+.is-compact .teacher-week-upcoming-time { font-size: 12px; }
+
 /* Shared modal, forms and lesson detail */
 .student-modal { max-height: calc(100vh - 36px); overflow-y: auto; }
 .student-modal-wide { max-width: 690px; }

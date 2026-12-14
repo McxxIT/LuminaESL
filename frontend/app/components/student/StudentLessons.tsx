@@ -10,6 +10,7 @@ import Spinner from "../shared/Spinner";
 import type { BookableTutor, BookLessonInput } from "./useStudentWorkspace";
 import type { RateLessonInput, ServiceCall } from "../../lib/school/services";
 import { buildDaySlots, canJoinLesson, findNextOpenSlot, hasLessonStarted, isSlotInPast, lessonPhase } from "../../lib/scheduling";
+import { formatLessonTime } from "../../lib/lesson-time";
 import { useLiveNow } from "../../lib/hooks/useLiveNow";
 import { downloadAttachmentFile } from "../../lib/school/attachment-download";
 import { downloadTextFile, formatLessonDate, formatLongDate, isoDaysFromNow, todayISO } from "../../lib/student";
@@ -33,6 +34,12 @@ type LessonsProps = {
   onNotice: (message: string) => void;
   /** Decided cancellation requests on this student's lessons, newest first. */
   decisions?: LessonDecision[];
+  /** Denser lesson rows, from the `compactSchedule` preference. */
+  compact?: boolean;
+  /** Viewer profile timezone used by the `showLocalTimezone` preference. */
+  timezone?: string;
+  /** Append the timezone label to lesson times, from `showLocalTimezone`. */
+  showTimezone?: boolean;
 };
 
 /** Decisions are always attributed to the school, never to a named reviewer. */
@@ -87,8 +94,9 @@ function formatSize(size: number) {
   return size > 1048576 ? `${(size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-export default function StudentLessons({ lessons, creditHours, tutors: bookableTutors, getTutorSchedule, onBookLesson, onRescheduleLesson, onCancelLesson, onRebookLesson, onRateLesson, onNotice, decisions = [] }: LessonsProps) {
+export default function StudentLessons({ lessons, creditHours, tutors: bookableTutors, getTutorSchedule, onBookLesson, onRescheduleLesson, onCancelLesson, onRebookLesson, onRateLesson, onNotice, decisions = [], compact = false, timezone = "", showTimezone = false }: LessonsProps) {
   const { now, ready } = useLiveNow();
+  const timeOptions = { timezone, showTimezone };
   const decisionsByLesson = useMemo(() => {
     const map = new Map<string, LessonDecision[]>();
     for (const decision of decisions) map.set(decision.lessonId, [...(map.get(decision.lessonId) ?? []), decision]);
@@ -317,7 +325,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
   const selectedStarted = selectedLesson ? ready && hasLessonStarted(selectedLesson, now) : false;
   const selectedPhase = selectedLesson ? lessonPhase(selectedLesson, now) : undefined;
 
-  return <div className="role-workspace student-page">
+  return <div className={`role-workspace student-page${compact ? " is-compact" : ""}`}>
     <section className="page-heading student-page-heading">
       <div><p className="eyebrow">MY LESSONS</p><h1>Lessons & schedule</h1><p className="subheading">Review upcoming sessions, open lesson reports, and manage your calendar.</p></div>
       <div className="page-heading-actions">
@@ -351,7 +359,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
           const phase = lessonPhase(lesson, now);
           return <article className={`student-lesson-item status-${lesson.status}`} key={lesson.id}>
             <button type="button" className="lesson-card-main" onClick={() => setSelectedLesson(lesson)}>
-              <div className="lesson-date-block"><strong>{formatLessonDate(lesson.date)}</strong><span>{lesson.time}–{lesson.endTime}</span></div>
+              <div className="lesson-date-block"><strong>{formatLessonDate(lesson.date)}</strong><span>{formatLessonTime(lesson.time, lesson.endTime, timeOptions)}</span></div>
               <div className={`avatar avatar-${lesson.tutorColor}`}>{lesson.tutorInitials}</div>
               <div className="lesson-card-copy">
                 <div className="lesson-card-title">
@@ -393,7 +401,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
       </div>
     </section>
 
-    {selectedLesson && <StudentModal eyebrow={selectedStarted ? (selectedPhase === "live" ? "IN PROGRESS" : "PAST LESSON") : selectedLesson.status.toUpperCase()} title={selectedLesson.title} description={`${selectedLesson.tutor} · ${formatLongDate(selectedLesson.date)} · ${selectedLesson.time}–${selectedLesson.endTime}`} onClose={() => setSelectedLesson(null)} size="wide"
+    {selectedLesson && <StudentModal eyebrow={selectedStarted ? (selectedPhase === "live" ? "IN PROGRESS" : "PAST LESSON") : selectedLesson.status.toUpperCase()} title={selectedLesson.title} description={`${selectedLesson.tutor} · ${formatLongDate(selectedLesson.date)} · ${formatLessonTime(selectedLesson.time, selectedLesson.endTime, timeOptions)}`} onClose={() => setSelectedLesson(null)} size="wide"
       footer={<>
         <button type="button" className="cancel-button" onClick={() => setSelectedLesson(null)}>Close</button>
         {selectedLesson.status === "upcoming" && <>
@@ -411,7 +419,7 @@ export default function StudentLessons({ lessons, creditHours, tutors: bookableT
       <div className="lesson-detail-grid">
         <div><span className="lesson-detail-icon"><Icon name="user" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">TUTOR</span><strong>{selectedLesson.tutor}</strong></span></div>
         <div><span className="lesson-detail-icon"><Icon name="calendar" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">DATE</span><strong>{formatLessonDate(selectedLesson.date)}</strong></span></div>
-        <div><span className="lesson-detail-icon"><Icon name="clock" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">TIME</span><strong>{selectedLesson.time}–{selectedLesson.endTime}</strong></span></div>
+        <div><span className="lesson-detail-icon"><Icon name="clock" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">TIME</span><strong>{formatLessonTime(selectedLesson.time, selectedLesson.endTime, timeOptions)}</strong></span></div>
         <div><span className="lesson-detail-icon"><Icon name="video" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">ROOM</span><strong>{selectedLesson.roomCode ?? "Not assigned"}</strong></span></div>
       </div>
       {selectedLesson.status === "upcoming" && selectedStarted && <div className="lesson-callout warning">

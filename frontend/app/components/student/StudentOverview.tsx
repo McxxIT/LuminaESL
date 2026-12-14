@@ -5,6 +5,7 @@ import Icon from "../Icon";
 import { studyTasks } from "../../lib/data";
 import { CLASSROOM_OPEN_MINUTES, countdownParts, lessonPhase, slotStartDate, upcomingLessons } from "../../lib/scheduling";
 import { useLiveNow } from "../../lib/hooks/useLiveNow";
+import { formatLessonTime } from "../../lib/lesson-time";
 import { formatLessonDate } from "../../lib/student";
 import type {
   PracticeResult,
@@ -27,6 +28,12 @@ type OverviewProps = {
   onToggleTask: (task: string) => void;
   onNavigate: (page: string) => void;
   onNotice: (message: string) => void;
+  /** Denser schedule rows, from the `compactSchedule` preference. */
+  compact?: boolean;
+  /** Viewer profile timezone used by the `showLocalTimezone` preference. */
+  timezone?: string;
+  /** Append the timezone label to lesson times, from `showLocalTimezone`. */
+  showTimezone?: boolean;
 };
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -43,8 +50,12 @@ export default function StudentOverview({
   onToggleTask,
   onNavigate,
   onNotice,
+  compact = false,
+  timezone = "",
+  showTimezone = false,
 }: OverviewProps) {
   const { now, ready } = useLiveNow();
+  const timeOptions = { timezone, showTimezone };
   const upcoming = useMemo(() => upcomingLessons(lessons, now), [lessons, now]);
   const nextLesson = upcoming[0];
   const followingLesson = upcoming[1];
@@ -81,7 +92,7 @@ export default function StudentOverview({
   const practiceMinutes = practiceResults.reduce((total, result) => total + result.minutes, 0);
   const completedTaskCount = studyTasks.filter((task) => completedTasks.includes(task)).length;
 
-  return <div className="role-workspace student-page">
+  return <div className={`role-workspace student-page${compact ? " is-compact" : ""}`}>
     <section className="page-heading student-page-heading">
       <div>
         <p className="eyebrow">STUDENT WORKSPACE</p>
@@ -99,7 +110,7 @@ export default function StudentOverview({
       <div className="student-hero-copy">
         <div className="student-hero-meta">
           <span className={`student-live-chip${heroState}`}><i /> {chipLabel} {nextLesson?.roomCode ? `· ROOM ${nextLesson.roomCode}` : ""}</span>
-          {nextLesson && <span>{formatLessonDate(nextLesson.date)} · {nextLesson.time}–{nextLesson.endTime}</span>}
+          {nextLesson && <span>{formatLessonDate(nextLesson.date)} · {formatLessonTime(nextLesson.time, nextLesson.endTime, timeOptions)}</span>}
         </div>
         <h2>{nextLesson?.title ?? "Book your next lesson"}</h2>
         {nextLesson ? <div className="student-hero-tutor">
@@ -109,7 +120,7 @@ export default function StudentOverview({
         {nextLesson && <div className="student-hero-upnext">
           <Icon name="calendar" size={14} />
           <span><span className="student-hero-upnext-label">Up next</span> {followingLesson
-            ? `${formatLessonDate(followingLesson.date)} · ${followingLesson.time}–${followingLesson.endTime} · ${followingLesson.title}`
+            ? `${formatLessonDate(followingLesson.date)} · ${formatLessonTime(followingLesson.time, followingLesson.endTime, timeOptions)} · ${followingLesson.title}`
             : "No other classes scheduled"}</span>
         </div>}
         <div className="student-hero-actions">
@@ -134,7 +145,7 @@ export default function StudentOverview({
             <div><strong className="seconds">{nextLesson && ready ? pad(countdown.seconds) : "--"}</strong><span>Seconds</span></div>
           </div>
           <div className="timer-foot">
-            <span><Icon name={phase === "live" ? "clock" : "mic"} size={14} /> {!nextLesson ? "No session booked" : phase === "live" ? `Ends at ${nextLesson.endTime}` : `Classroom opens ${CLASSROOM_OPEN_MINUTES} min before`}</span>
+            <span><Icon name={phase === "live" ? "clock" : "mic"} size={14} /> {!nextLesson ? "No session booked" : phase === "live" ? `Ends at ${formatLessonTime(nextLesson.endTime, undefined, timeOptions)}` : `Classroom opens ${CLASSROOM_OPEN_MINUTES} min before`}</span>
             <button type="button" onClick={() => nextLesson ? onNotice("Device check complete. Camera and microphone are ready.") : onNavigate("Lessons")}>{nextLesson ? "Test device" : "Book lesson"}</button>
           </div>
         </div>
@@ -142,7 +153,7 @@ export default function StudentOverview({
     </section>
 
     <section className="student-metrics">
-      <article className="role-card"><div className="metric-icon blue"><Icon name="calendar" /></div><div><span>NEXT LESSON</span><strong>{nextLesson ? `${formatLessonDate(nextLesson.date)}, ${nextLesson.time}` : "Not booked"}</strong><small>{nextLesson?.title ?? "Book a session to get started"}</small></div></article>
+      <article className="role-card"><div className="metric-icon blue"><Icon name="calendar" /></div><div><span>NEXT LESSON</span><strong>{nextLesson ? `${formatLessonDate(nextLesson.date)}, ${formatLessonTime(nextLesson.time, undefined, timeOptions)}` : "Not booked"}</strong><small>{nextLesson?.title ?? "Book a session to get started"}</small></div></article>
       <article className="role-card"><div className="metric-icon green"><Icon name="chart" /></div><div><span>COURSE PROGRESS</span><strong>{courseProgress ? <>{courseProgress.completed} <em>/ {courseProgress.total} lessons</em></> : "Not enrolled"}</strong><small>{courseProgress ? courseProgress.courseTitle : "Ask your school to enroll you"}</small>{courseProgress && courseProgress.total > 0 && <div className="bar course-progress-bar"><i style={{ width: `${Math.round((courseProgress.completed / courseProgress.total) * 100)}%` }} /></div>}</div></article>
       <article className="role-card"><div className="metric-icon violet"><Icon name="zap" /></div><div><span>LEARNING STREAK</span><strong>12 days</strong><small>{practiceMinutes} practice minutes logged</small></div></article>
       <article className="role-card"><div className="metric-icon orange"><Icon name="clock" /></div><div><span>LESSON CREDITS</span><strong>{creditHours.toFixed(1)} <em>credits</em></strong><small>About {Math.floor(creditHours)} 25-minute lessons</small></div></article>
@@ -159,7 +170,7 @@ export default function StudentOverview({
             {upcoming.slice(0, 4).map((lesson) => <button type="button" className="student-week-row" key={lesson.id} onClick={() => onNavigate("Lessons")}>
               <div className={`avatar avatar-${lesson.tutorColor}`}>{lesson.tutorInitials}</div>
               <div className="student-week-copy"><strong>{lesson.title}</strong><small>{lesson.tutor} · {lesson.focus.join(" · ")}</small></div>
-              <div className="student-week-time"><strong>{formatLessonDate(lesson.date)}</strong><span>{lesson.time}–{lesson.endTime}</span></div>
+              <div className="student-week-time"><strong>{formatLessonDate(lesson.date)}</strong><span>{formatLessonTime(lesson.time, lesson.endTime, timeOptions)}</span></div>
               <Icon name="chevronRight" size={16} />
             </button>)}
             {upcoming.length === 0 && <div className="student-empty-inline"><Icon name="calendar" /><p>No lessons scheduled. Book a session to get started.</p><button type="button" className="primary-button" onClick={() => onNavigate("Lessons")}>Book a lesson</button></div>}

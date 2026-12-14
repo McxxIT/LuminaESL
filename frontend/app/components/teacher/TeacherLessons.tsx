@@ -12,6 +12,7 @@ import type { AddTeacherLessonInput, CancelLessonRequestInput, CompleteLessonInp
 import { teacherFocusOptions } from "../../lib/data";
 import type { ServiceCall } from "../../lib/school/services";
 import { downloadAttachmentFile } from "../../lib/school/attachment-download";
+import { formatLessonTime } from "../../lib/lesson-time";
 import { buildDaySlots, canJoinLesson, hasLessonEnded, hasLessonStarted, LESSON_SLOT_MINUTES, needsLessonReport } from "../../lib/scheduling";
 import { classifyRoom, classroomNotice, launchClassroom } from "../../lib/teacherClassroom";
 import {
@@ -59,6 +60,12 @@ type LessonsProps = {
   onCompleteLesson: (id: string, input: CompleteLessonInput) => ServiceCall<unknown>;
   onNavigate: (page: string) => void;
   onNotice: (message: string) => void;
+  /** Denser lesson rows, from the `compactSchedule` preference. */
+  compact?: boolean;
+  /** Viewer profile timezone used by the `showLocalTimezone` preference. */
+  timezone?: string;
+  /** Append the timezone label to lesson times, from `showLocalTimezone`. */
+  showTimezone?: boolean;
 };
 
 const tabs = [
@@ -79,7 +86,8 @@ function withinLastDays(date: string, days: number) {
   return diff >= 0 && diff < days;
 }
 
-export default function TeacherLessons({ lessons, students, closedSlots, openedSlots, now, onAddLesson, onRequestLessonCancellation, onWithdrawLessonCancellationRequest, onCompleteLesson, onNavigate, onNotice }: LessonsProps) {
+export default function TeacherLessons({ lessons, students, closedSlots, openedSlots, now, onAddLesson, onRequestLessonCancellation, onWithdrawLessonCancellationRequest, onCompleteLesson, onNavigate, onNotice, compact = false, timezone = "", showTimezone = false }: LessonsProps) {
+  const timeOptions = { timezone, showTimezone };
   function openTimesForDate(date: string, excludedLessonId?: string) {
     return buildDaySlots({ date, closures: closedSlots, openedSlots, lessons, excludedLessonId, includeClosed: false })
       .map((slot) => slot.time);
@@ -294,7 +302,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
     return <span className={`teacher-lesson-status ${lesson.status}`}>{statusLabels[lesson.status]}</span>;
   }
 
-  return <div className="role-workspace teacher-page">
+  return <div className={`role-workspace teacher-page${compact ? " is-compact" : ""}`}>
     <section className="page-heading student-page-heading">
       <div><p className="eyebrow">TEACHING LESSONS</p><h1>Lessons</h1><p className="subheading">Join live classrooms in advance and review lesson reports.</p></div>
       <div className="page-heading-actions">
@@ -326,7 +334,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
       <div className="student-lesson-list">
         {filtered.map((lesson) => <article className={`student-lesson-item teacher-lesson-item status-${lesson.status}`} key={lesson.id}>
           <button type="button" className="lesson-card-main" onClick={() => setSelectedId(lesson.id)}>
-            <div className="lesson-date-block"><strong>{formatLessonDate(lesson.date)}</strong><span>{lesson.time}–{lesson.endTime}</span></div>
+            <div className="lesson-date-block"><strong>{formatLessonDate(lesson.date)}</strong><span>{formatLessonTime(lesson.time, lesson.endTime, timeOptions)}</span></div>
             <div className={`avatar avatar-${lesson.studentColor}`}>{lesson.studentInitials}</div>
             <div className="lesson-card-copy">
               <div className="lesson-card-title"><strong>{lesson.title}</strong>{lesson.roomCode && <span className="lesson-room">{lesson.roomCode}</span>}{statusPill(lesson)}</div>
@@ -365,7 +373,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
       </div>
     </section>
 
-    {selected && <StudentModal eyebrow="LESSON DETAILS" title={selected.title} description={`${selected.studentName} · ${formatLongDate(selected.date)} · ${selected.time}–${selected.endTime}`} onClose={() => setSelectedId(null)} size="wide"
+    {selected && <StudentModal eyebrow="LESSON DETAILS" title={selected.title} description={`${selected.studentName} · ${formatLongDate(selected.date)} · ${formatLessonTime(selected.time, selected.endTime, timeOptions)}`} onClose={() => setSelectedId(null)} size="wide"
       footer={<>
         <button type="button" className="cancel-button" onClick={() => setSelectedId(null)}>Close</button>
         {selected.status === "scheduled" && <>
@@ -384,7 +392,7 @@ export default function TeacherLessons({ lessons, students, closedSlots, openedS
       <div className="lesson-detail-grid">
         <div><span className="lesson-detail-icon"><Icon name="user" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">STUDENT</span><strong>{selected.studentName}</strong></span></div>
         <div><span className="lesson-detail-icon"><Icon name="calendar" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">DATE</span><strong>{formatLessonDate(selected.date)}</strong></span></div>
-        <div><span className="lesson-detail-icon"><Icon name="clock" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">TIME</span><strong>{selected.time}–{selected.endTime}</strong></span></div>
+        <div><span className="lesson-detail-icon"><Icon name="clock" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">TIME</span><strong>{formatLessonTime(selected.time, selected.endTime, timeOptions)}</strong></span></div>
         <div><span className="lesson-detail-icon"><Icon name="video" size={15} /></span><span className="lesson-detail-copy"><span className="eyebrow">ROOM</span><strong>{selected.roomCode ?? "Not assigned"}</strong></span></div>
       </div>
       {selected.material && <div className="lesson-material">

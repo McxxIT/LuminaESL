@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "../Icon";
+import { formatLessonTime } from "../../lib/lesson-time";
 import { countdownParts, formatStartRelative, nextUpcomingLesson, slotStartDate } from "../../lib/scheduling";
 import type { LessonAlarm } from "../../lib/hooks/useLessonAlarm";
 import { formatLessonDate } from "../../lib/student";
@@ -17,6 +18,10 @@ type NextClassProps = {
   onNavigate: (page: string) => void;
   variant?: "panel" | "banner";
   showEmpty?: boolean;
+  /** Viewer profile timezone used by the `showLocalTimezone` preference. */
+  timezone?: string;
+  /** Append the timezone label to the lesson time, from `showLocalTimezone`. */
+  showTimezone?: boolean;
 };
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -35,8 +40,11 @@ export default function TeacherNextClass({
   onNavigate,
   variant = "panel",
   showEmpty = true,
+  timezone = "",
+  showTimezone = false,
 }: NextClassProps) {
   const lesson = nextUpcomingLesson(lessons, now);
+  const timeOptions = { timezone, showTimezone };
 
   if (!lesson) {
     if (!showEmpty) return null;
@@ -77,7 +85,7 @@ export default function TeacherNextClass({
         <i className="teacher-next-class-dot" aria-hidden="true" />
         {stateLabel}
       </span>
-      <span className="teacher-next-class-badge">{lesson.time}–{lesson.endTime}</span>
+      <span className="teacher-next-class-badge">{formatLessonTime(lesson.time, lesson.endTime, timeOptions)}</span>
     </div>
 
     <div className="teacher-next-class-main">
@@ -113,7 +121,7 @@ export default function TeacherNextClass({
       </div>
       <div className="teacher-next-class-caption">
         <span className="teacher-next-class-label" data-testid="next-class-label">{label}</span>
-        <span className="teacher-next-class-length">{isLive ? `Ends at ${lesson.endTime}` : `${lesson.duration} min lesson`}</span>
+        <span className="teacher-next-class-length">{isLive ? `Ends at ${formatLessonTime(lesson.endTime, undefined, timeOptions)}` : `${lesson.duration} min lesson`}</span>
       </div>
     </div>
 

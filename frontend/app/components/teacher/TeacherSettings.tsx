@@ -35,7 +35,7 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
   useEffect(() => () => { applyThemePreference(savedTheme.current); }, []);
 
   const changed = JSON.stringify(draft) !== JSON.stringify(settings);
-  const enabledNotifications = [draft.emailNotifications, draft.lessonReminders, draft.newBookingAlerts, draft.studentMessages, draft.weeklySummary].filter(Boolean).length;
+  const enabledNotifications = [draft.emailNotifications, draft.lessonReminders, draft.newBookingAlerts, draft.weeklySummary].filter(Boolean).length;
 
   function changeTheme(theme: TeacherSettings["theme"]) {
     setDraft({ ...draft, theme });
@@ -76,21 +76,14 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
             <Toggle checked={draft.emailNotifications} onChange={(value) => setDraft({ ...draft, emailNotifications: value })} title="Email notifications" description="Receive important account and teaching updates by email." />
             <Toggle checked={draft.lessonReminders} onChange={(value) => setDraft({ ...draft, lessonReminders: value })} title="Lesson reminders" description="Get a chime and browser pop-up 10 minutes and 1 minute before each scheduled lesson." />
             <Toggle checked={draft.newBookingAlerts} onChange={(value) => setDraft({ ...draft, newBookingAlerts: value })} title="New booking alerts" description="Know immediately when a student books an available slot." />
-            <Toggle checked={draft.studentMessages} onChange={(value) => setDraft({ ...draft, studentMessages: value })} title="Student messages" description="Receive a notification when a student sends a message." />
             <Toggle checked={draft.weeklySummary} onChange={(value) => setDraft({ ...draft, weeklySummary: value })} title="Weekly teaching summary" description="A Monday recap of lessons, attendance, and student progress." />
           </div>
         </section>}
 
         {tab === "preferences" && <>
           <section className="panel student-panel student-settings-card">
-            <div className="panel-header"><div><h2>Scheduling preferences</h2><p>Defaults used when adding and rescheduling lessons</p></div></div>
-            <div className="student-settings-fields">
-              <label>Lesson length<select value={draft.defaultDuration} onChange={(event) => setDraft({ ...draft, defaultDuration: event.target.value as TeacherSettings["defaultDuration"] })}><option value="25">25 minutes</option></select></label>
-              <label>Buffer between lessons<select value={draft.bufferMinutes} onChange={(event) => setDraft({ ...draft, bufferMinutes: event.target.value as TeacherSettings["bufferMinutes"] })}><option value="0">No buffer</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
-              <label>Interface language<select value={draft.language} onChange={(event) => setDraft({ ...draft, language: event.target.value as TeacherSettings["language"] })}><option>English</option><option>Spanish</option><option>Japanese</option><option>Korean</option></select></label>
-            </div>
+            <div className="panel-header"><div><h2>Scheduling preferences</h2><p>Defaults used when viewing your schedule</p></div></div>
             <div className="student-settings-list">
-              <Toggle checked={draft.autoAcceptBookings} onChange={(value) => setDraft({ ...draft, autoAcceptBookings: value })} title="Auto-accept bookings" description="Confirm new bookings automatically inside your open 25-minute slots." />
               <Toggle checked={draft.compactSchedule} onChange={(value) => setDraft({ ...draft, compactSchedule: value })} title="Compact schedule" description="Show more lessons at once in schedule and lesson lists." />
               <Toggle checked={draft.showLocalTimezone} onChange={(value) => setDraft({ ...draft, showLocalTimezone: value })} title="Show my local timezone" description="Display your timezone alongside lesson times." />
             </div>
@@ -140,10 +133,8 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
           <div className="panel-header"><div><h2>Settings summary</h2><p>What will change</p></div></div>
           <div className="student-settings-summary">
             <div><Icon name="bell" size={15} /><span>Notifications</span><strong>{enabledNotifications} on</strong></div>
-            <div><Icon name="clock" size={15} /><span>Lesson length</span><strong>{draft.defaultDuration} min</strong></div>
-            <div><Icon name="sliders" size={15} /><span>Buffer</span><strong>{draft.bufferMinutes} min</strong></div>
-            <div><Icon name="calendar" size={15} /><span>Auto-accept</span><strong>{draft.autoAcceptBookings ? "On" : "Off"}</strong></div>
-            <div><Icon name="globe" size={15} /><span>Language</span><strong>{draft.language}</strong></div>
+            <div><Icon name="sliders" size={15} /><span>Compact mode</span><strong>{draft.compactSchedule ? "On" : "Off"}</strong></div>
+            <div><Icon name="globe" size={15} /><span>Timezone label</span><strong>{draft.showLocalTimezone ? "Shown" : "Hidden"}</strong></div>
           </div>
           <button type="button" className="primary-button full-width" onClick={save} disabled={!changed}>Save settings</button>
         </section>
@@ -159,7 +150,7 @@ export default function TeacherSettingsPage({ profile, settings, onSaveSettings,
 
         <section className="panel student-panel student-settings-tip">
           <span className="metric-icon green"><Icon name="zap" /></span>
-          <div><strong>Protect your prep time</strong><p>A 15-minute buffer between lessons keeps feedback and notes from slipping.</p></div>
+          <div><strong>Keep your week visible</strong><p>Opening your booking slots ahead of time lets students claim the times that suit you best.</p></div>
         </section>
       </aside>
     </div>

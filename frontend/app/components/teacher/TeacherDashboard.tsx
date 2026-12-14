@@ -38,6 +38,8 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     lessons={state.lessons}
     students={state.students}
     timezone={state.profile.timezone}
+    compact={state.settings.compactSchedule}
+    showTimezone={state.settings.showLocalTimezone}
     closedSlots={state.closedSlots}
     openedSlots={state.openedSlots}
     liveNow={now}
@@ -67,6 +69,9 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     onCompleteLesson={workspace.completeLesson}
     onNavigate={onNavigate}
     onNotice={onNotice}
+    compact={state.settings.compactSchedule}
+    timezone={state.profile.timezone}
+    showTimezone={state.settings.showLocalTimezone}
   />;
 
   if (activeNav === "Students") return <TeacherStudents
@@ -123,5 +128,8 @@ export default function TeacherDashboard({ account, activeNav, onNavigate, onNot
     onToggleTask={workspace.toggleTask}
     onNavigate={onNavigate}
     onNotice={onNotice}
+    compact={state.settings.compactSchedule}
+    timezone={state.profile.timezone}
+    showTimezone={state.settings.showLocalTimezone}
   />;
 }

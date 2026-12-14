@@ -144,17 +144,11 @@ export function buildWeek(input: WeekInput & { now: Date }): Week {
 
 /**
  * Compact corner-badge label for a profile timezone such as "Asia/Singapore (UTC+8)".
- * Prefers the "(UTC±N)" offset, then the IANA city part, then the raw string.
+ * Lives in `lib/lesson-time.ts` so student and teacher views share one implementation;
+ * re-exported here because the weekly grid and its tests import it from this module.
  */
-export function timezoneLabel(timezone: string) {
-  const raw = timezone.trim();
-  if (!raw) return "Local time";
-  const offset = raw.match(/\((?:UTC|GMT)\s*([+\-−]\s*\d{1,2}(?::?\d{2})?)?\)/i);
-  if (offset) return `UTC${(offset[1] ?? "").replace(/\s+/g, "").replace("−", "-")}`;
-  const zone = raw.split(/\s+/)[0];
-  if (zone.includes("/")) return zone.slice(zone.lastIndexOf("/") + 1).replace(/_/g, " ");
-  return raw;
-}
+export { timezoneLabel } from "./lesson-time";
+
 
 /**
  * Row the grid should open scrolled to. A week containing today -> the first row in today's

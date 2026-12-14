@@ -39,13 +39,17 @@ type BookingSlotsProps = {
   onWithdrawLessonCancellationRequest: (id: string) => ServiceCall<unknown>;
   onNavigate: (page: string) => void;
   onNotice: (message: string) => void;
+  /** Denser schedule rows, from the `compactSchedule` preference. */
+  compact?: boolean;
+  /** Append the timezone label to lesson times, from `showLocalTimezone`. */
+  showTimezone?: boolean;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STACK_BREAKPOINT = 1000;
 
 /** Teacher "Booking slots": a Monday-first weekly grid with a sticky Active Slot Inspector. */
-export default function TeacherBookingSlots({ lessons, students, timezone, closedSlots, openedSlots, liveNow, liveReady, alarm, remindersEnabled, onEnableReminders, onNavigate, onNotice, ...actions }: BookingSlotsProps) {
+export default function TeacherBookingSlots({ lessons, students, timezone, closedSlots, openedSlots, liveNow, liveReady, alarm, remindersEnabled, onEnableReminders, onNavigate, onNotice, compact = false, showTimezone = false, ...actions }: BookingSlotsProps) {
   const [weekStart, setWeekStart] = useState(() => weekStartOf(todayISO()));
   const [jumpDate, setJumpDate] = useState(() => todayISO());
   const [selection, setSelection] = useState<SlotSelection | null>(null);
@@ -95,7 +99,7 @@ export default function TeacherBookingSlots({ lessons, students, timezone, close
     });
   }
 
-  return <div className="role-workspace teacher-page">
+  return <div className={`role-workspace teacher-page${compact ? " is-compact" : ""}`}>
     <section className="page-heading student-page-heading">
       <div><p className="eyebrow">TEACHER AVAILABILITY</p><h1>Booking slots</h1><p className="subheading">Slots stay closed until you open them. Opening is instant; closing a slot needs manager approval.</p></div>
       <div className="page-heading-actions">
@@ -120,9 +124,11 @@ export default function TeacherBookingSlots({ lessons, students, timezone, close
             remindersEnabled={remindersEnabled}
             onEnableReminders={onEnableReminders}
             onNavigate={onNavigate}
+            timezone={timezone}
+            showTimezone={showTimezone}
           />
           <TeacherSlotInspector ref={inspectorRef} cell={selectedCell} students={students} now={now} onNotice={onNotice} {...actions} />
-          <TeacherUpcomingToday lessons={lessons} now={liveNow} ready={liveReady} onNotice={onNotice} />
+          <TeacherUpcomingToday lessons={lessons} now={liveNow} ready={liveReady} onNotice={onNotice} timezone={timezone} showTimezone={showTimezone} />
         </div>
       </div>
     </section>

@@ -92,3 +92,44 @@ test.describe("Demo mode appearance", () => {
     await expect(themeOption(page, "Light")).toHaveAttribute("aria-checked", "true");
   });
 });
+
+function compactToggle(page: import("@playwright/test").Page) {
+  return page.locator("label.toggle-row", { hasText: "Compact schedule" }).locator('input[type="checkbox"]');
+}
+
+function timezoneToggle(page: import("@playwright/test").Page) {
+  return page.locator("label.toggle-row", { hasText: "Show my local timezone" }).locator('input[type="checkbox"]');
+}
+
+test.describe("Demo mode display preferences", () => {
+  test("compact schedule and timezone label apply and persist", async ({ page }) => {
+    await demoSignIn(page, "student@lumina.school");
+
+    // Baseline: lesson rows are not compact and show the saved timezone (default on).
+    await nav(page, "Lessons");
+    const studentPage = page.locator(".role-workspace.student-page").first();
+    await expect(studentPage).not.toHaveClass(/is-compact/);
+    const firstTime = page.locator(".student-lesson-item .lesson-date-block span").first();
+    await expect(firstTime).toContainText("UTC+8");
+
+    // Turn compact on and the timezone label off, then save.
+    await openSettings(page);
+    await compactToggle(page).check();
+    await timezoneToggle(page).uncheck();
+    await saveSettings(page);
+
+    // Lessons reflect both preferences immediately.
+    await nav(page, "Lessons");
+    await expect(studentPage).toHaveClass(/is-compact/);
+    const compactTime = page.locator(".student-lesson-item .lesson-date-block span").first();
+    await expect(compactTime).not.toContainText("UTC+8");
+    await expect(compactTime).toHaveText(/^\d{2}:\d{2}–\d{2}:\d{2}$/);
+
+    // Both survive a full reload (demo preferences live in the browser store).
+    await page.reload();
+    await expect(page.locator("button.nav-item").first()).toBeVisible();
+    await nav(page, "Lessons");
+    await expect(page.locator(".role-workspace.student-page").first()).toHaveClass(/is-compact/);
+    await expect(page.locator(".student-lesson-item .lesson-date-block span").first()).not.toContainText("UTC+8");
+  });
+});

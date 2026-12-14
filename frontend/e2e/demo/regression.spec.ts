@@ -443,12 +443,12 @@ test.describe("Demo mode regression", () => {
     await nav(page, "Settings");
     await expect(page.getByRole("heading", { name: "Teaching preferences", level: 1 })).toBeVisible();
     await expect(page.locator('button:has-text("Sign out")')).toHaveCount(0);
-    const languageSelect = page.getByLabel("Interface language");
-    await languageSelect.selectOption("Japanese");
+    const compactToggle = page.locator("label.toggle-row", { hasText: "Compact schedule" }).locator('input[type="checkbox"]');
+    await compactToggle.check();
     await page.getByRole("tab", { name: /Notifications/i }).click();
     await expect(page.getByRole("button", { name: "Save settings" }).first()).toBeEnabled();
     await page.getByRole("tab", { name: "Preferences" }).click();
-    await expect(languageSelect).toHaveValue("Japanese");
+    await expect(compactToggle).toBeChecked();
 
     // Collapsed <=900px sidebar floats account menu beside rail without horizontal overflow.
     await page.setViewportSize({ width: 820, height: 760 });
