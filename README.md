@@ -200,10 +200,12 @@ sit at the root).
 | Requests | `GET/POST /requests`, `POST /requests/:id/review` |
 | Assignments | `GET/POST /assignments`, `POST /assignments/:id/submit`, `POST /assignments/:id/review` |
 | Credits | `GET /credits`, `GET /credits/balance/:studentId`, `POST /credits` |
-| Notifications | `GET /notifications` |
+| Notifications | `GET /notifications`, `GET/PATCH /notifications/state` |
 | Jobs | `GET /jobs/notify` (secret-guarded; `404` until configured) |
 | Uploads | `POST /uploads`, `GET /uploads/:id`, `GET /uploads/:id/download` |
 | Settings | `GET/PATCH /settings` |
+| Branding | `GET /branding`, `GET /branding/logo` (public; `404` until a logo is uploaded), `POST/DELETE /settings/logo` (admin), `GET /settings/logo` (compatibility alias for the same public bytes) |
+| School | `GET /school/bootstrap` |
 
 Authentication uses a short-lived JWT access token in the `Authorization:
 Bearer <token>` header and an httpOnly refresh cookie scoped to
@@ -232,11 +234,28 @@ flag after a single `--` as its own option, so prefer the named scripts.
 `GET /api/v1/jobs/notify` is the scheduler entrypoint. It is a `404` unless
 `JOBS_SECRET` or `CRON_SECRET` is set, and a `401` for a missing/wrong secret.
 It accepts `Authorization: Bearer <secret>` (Vercel Cron's form) or
-`x-jobs-secret: <secret>`. Vercel's Hobby plan only allows daily crons, so the
-hourly reminder windows need Pro or an external scheduler (GitHub Actions,
-cron-job.org) calling the same route. `backend/vercel.json` declares the hourly
-cron for plans that permit it. Reminders are email-only; SMTP is never exercised
-by tests or smoke runs (`NODE_ENV=test` refuses the SMTP mailer).
+`x-jobs-secret: <secret>`.
+
+Vercel's Hobby plan rejects any cron that runs more than once a day, so
+`backend/vercel.json` declares `0 0 * * *` (daily at 00:00 UTC, 08:00 in
+`Asia/Singapore`) instead of the hourly tick the reminder windows want. A daily
+run alone is not enough for the 1-hour reminders: their window is only
+`[now+30m, now+90m]`, so a lesson has to start within about an hour of 00:00 UTC
+to be caught, and the 24-hour pass is equally narrow (`[now+23h, now+25h]`).
+Lessons outside those slices are skipped, not delayed — the planner matches the
+window, it does not drain a queue.
+
+`.github/workflows/notify-hourly.yml` restores the hourly cadence for
+deployments that cannot use Vercel Pro. It calls the same route every hour at
+`5 * * * *` and is inert until the repository has both `LUMINA_API_URL`
+(`vars`) and `JOBS_SECRET` (`secrets`) configured, so forks and preview
+deployments stay quiet. Any external scheduler works the same way
+(cron-job.org, an uptime monitor, a host cron). Because every send is recorded
+in `email_deliveries`, the daily Vercel cron and the hourly external caller can
+coexist without sending duplicates; whichever runs first claims the row.
+
+Reminders are email-only; SMTP is never exercised by tests or smoke runs
+(`NODE_ENV=test` refuses the SMTP mailer).
 
 ## Demo accounts
 

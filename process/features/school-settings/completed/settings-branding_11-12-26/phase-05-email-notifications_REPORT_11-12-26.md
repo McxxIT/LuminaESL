@@ -60,6 +60,10 @@ remaining Settings control now has a real effect.
   literals updated. Root/backend scripts `jobs:notify` (send) and `jobs:notify:dry` (preview).
 - `backend/vercel.json` declares the hourly cron `0 * * * *`; the Hobby daily-only limit and the
   Pro/external-scheduler alternative are documented in `README.md`.
+  - *Update (Dec 15, 2026):* Vercel rejects the sub-daily schedule on Hobby, so the file now declares
+    `0 0 * * *`. `.github/workflows/notify-hourly.yml` restores the hourly tick externally
+    (`5 * * * *`, guarded by `vars.LUMINA_API_URL` + `secrets.JOBS_SECRET`), which is safe alongside
+    the daily cron because `email_deliveries` keeps every send idempotent.
 
 **Templates**
 
@@ -125,9 +129,9 @@ sensitive; no product change was made.
   details.
 - Tests, smoke, and e2e use only `log`/`array` mailers; `NODE_ENV=test` refuses the SMTP mailer, so
   CI cannot send real email. Real SMTP is intentionally unexercised.
-- The scheduled cadence needs Vercel Pro (Hobby allows daily crons only) or an external scheduler
-  calling the same route. `backend/vercel.json` carries the hourly declaration for plans that
-  permit it.
+- The scheduled cadence needs an hourly caller: Vercel Hobby allows daily crons only, so
+  `backend/vercel.json` declares `0 0 * * *` and `.github/workflows/notify-hourly.yml` adds the
+  hourly tick (guarded, idempotent). Vercel Pro or any other external scheduler works the same way.
 
 ## 4. Deviations from the plan
 
