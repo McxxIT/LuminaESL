@@ -1,4 +1,4 @@
-import { request } from "../../api/client";
+import { ApiError, request } from "../../api/client";
 
 /** Public branding payload used before a session exists (sign-in, set-password). */
 export type PublicBranding = {
@@ -7,9 +7,20 @@ export type PublicBranding = {
   logoUpdatedAt: string | null;
 };
 
-/** Unauthenticated read; never sends the access token or refreshes. */
-export function fetchPublicBranding(): Promise<PublicBranding> {
-  return request<PublicBranding>("/branding", { auth: false });
+/**
+ * Unauthenticated read; never sends the access token or refreshes.
+ *
+ * Returns `null` when the deployment predates the public branding routes (404),
+ * so sign-in and first paint fall back to the shared default quietly instead of
+ * logging an `ApiError` on every load. Other failures still throw.
+ */
+export async function fetchPublicBranding(): Promise<PublicBranding | null> {
+  try {
+    return await request<PublicBranding>("/branding", { auth: false });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 /** Admin only. Upload/replace the school logo; returns the fresh public URL. */

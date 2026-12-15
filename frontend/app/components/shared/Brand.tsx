@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { DEFAULT_SCHOOL_NAME } from "../../lib/branding";
 
 type BrandProps = {
@@ -18,8 +19,20 @@ type BrandProps = {
  */
 export default function Brand({ schoolName, logoUrl, variant = "sidebar" }: BrandProps) {
   const name = schoolName?.trim() || DEFAULT_SCHOOL_NAME;
-  const mark = logoUrl
-    ? <img className="brand-logo" src={logoUrl} alt="" />
+  // A logo can disappear between a cached payload and storage (removed in
+  // another tab, or a stale cached URL). Show the letter mark instead of a
+  // broken image; a changed URL gets a fresh attempt automatically.
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const showLogo = Boolean(logoUrl) && failedLogoUrl !== logoUrl;
+  const mark = showLogo
+    ? (
+      <img
+        className="brand-logo"
+        src={logoUrl ?? undefined}
+        alt=""
+        onError={() => setFailedLogoUrl(logoUrl ?? null)}
+      />
+    )
     : <div className="brand-mark" aria-hidden="true">{name.charAt(0).toUpperCase()}</div>;
 
   if (variant === "auth") {

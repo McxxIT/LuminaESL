@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { ApiError } from "@/app/lib/api/client";
 import { DEFAULT_SCHOOL_NAME } from "@/app/lib/branding";
 import { getSchoolSnapshot, resetSchool } from "@/app/lib/school";
+import { fetchPublicBranding } from "@/app/lib/school/api/branding";
 import { validateLogoFile } from "@/app/lib/school/logo-image";
 import { removeSchoolLogo, updateSchoolLogo } from "@/app/lib/school/services/branding";
 import { updateSchoolSettings } from "@/app/lib/school/services/quality";
@@ -100,5 +102,52 @@ describe("school name rules", () => {
       ok: false,
       error: "School name must be 2–200 characters.",
     });
+  });
+});
+
+describe("public branding fetch", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test("treats a missing route as unconfigured instead of an error", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+
+    await expect(fetchPublicBranding()).resolves.toBeNull();
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/branding");
+  });
+
+  test("returns the configured school name and logo", async () => {
+    const branding = {
+      schoolName: "Bright Path English",
+      logoUrl: "https://cdn.example.test/school.png",
+      logoUpdatedAt: "2026-01-02T03:04:05.000Z",
+    };
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify(branding), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(fetchPublicBranding()).resolves.toEqual(branding);
+  });
+
+  test("still throws on failures that are not an absent route", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: "BOOM", message: "Down" } }), {
+        status: 503,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(fetchPublicBranding()).rejects.toBeInstanceOf(ApiError);
   });
 });

@@ -71,16 +71,51 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
+/** True for routes that must not wait for a token mint before they run. */
+function needsAccessToken(path: string): boolean {
+  // `/auth/logout` authenticates with the refresh cookie, so it must still run
+  // when no access token can be minted.
+  return !isPublicAuthPath(path) && !path.startsWith("/auth/logout");
+}
+
+/**
+ * Off the login flow the access token lives only in memory, so a page load that
+ * restores the session from the httpOnly cookie briefly has a user but no
+ * token. Wait for the single-flight refresh (shared with `restoreSession`)
+ * instead of firing an unauthenticated request that logs a spurious 401.
+ * A definitive rejection ends the session; a transient failure lets the request
+ * go out unauthenticated as before while the background retry keeps it alive.
+ */
+async function awaitAccessToken(): Promise<void> {
+  if (accessToken) return;
+  const outcome = await refreshSession();
+  if (outcome.status === "rejected") {
+    unauthorizedHandler?.();
+    throw new ApiError(
+      401,
+      "UNAUTHENTICATED",
+      "Your session has expired. Sign in again.",
+    );
+  }
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, headers, auth = true } = options;
-  const response = await send(path, { method, body, headers, auth });
+  const guarded = auth && needsAccessToken(path);
+  // Only requests that start without a token wait for a mint. A token that
+  // turns out to be stale still takes the refresh-and-retry path below.
+  const waitedForMint = guarded && !accessToken;
+  if (waitedForMint) await awaitAccessToken();
 
-  if (response.status === 401 && auth && !isPublicAuthPath(path)) {
+  let response = await send(path, { method, body, headers, auth });
+
+  if (response.status === 401 && guarded && !waitedForMint) {
     const outcome = await refreshSession();
     if (outcome.status === "refreshed") {
-      return parse<T>(await send(path, { method, body, headers, auth }));
+      response = await send(path, { method, body, headers, auth });
+    } else if (outcome.status === "rejected") {
+      unauthorizedHandler?.();
     }
-    if (outcome.status === "rejected") unauthorizedHandler?.();
     // `unavailable`: report the 401 to the caller without ending the session.
     // The background retry above mints a token as soon as the API is back.
   }
@@ -90,9 +125,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 /** Binary GET (downloads). Same 401 refresh contract as `request`, but returns a Blob. */
 export async function requestBlob(path: string): Promise<Blob> {
+  const waitedForMint = !accessToken;
+  if (waitedForMint) await awaitAccessToken();
+
   let response = await send(path, { method: "GET", auth: true });
 
-  if (response.status === 401) {
+  if (response.status === 401 && !waitedForMint) {
     const outcome = await refreshSession();
     if (outcome.status === "refreshed") {
       response = await send(path, { method: "GET", auth: true });

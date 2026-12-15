@@ -28,7 +28,8 @@ export function usePublicBranding(): Branding {
     let cancelled = false;
     fetchPublicBranding()
       .then((value) => {
-        if (!cancelled) setFetched(value);
+        // `null` means the route is absent (an older backend): keep the defaults.
+        if (!cancelled && value) setFetched(value);
       })
       .catch((error) => console.warn("Branding: public metadata failed.", error));
     return () => {
