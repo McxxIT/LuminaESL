@@ -1,0 +1,59 @@
+name: Notification planner
+
+# backend/vercel.json can only declare a daily cron on the Vercel Hobby plan, but
+# the reminder planner needs an hourly tick: the 24h window is
+# [now+23h, now+25h] and the 1h window is [now+30m, now+90m]. This workflow adds
+# that tick externally.
+#
+# The job is idempotent through `email_deliveries`, so the daily Vercel cron and
+# this hourly caller can both run without sending a reminder twice.
+#
+# Configure once per repository:
+#   vars.LUMINA_API_URL   e.g. https://lumina-api.vercel.app (no trailing slash needed)
+#   secrets.JOBS_SECRET   the same value the API has in JOBS_SECRET
+# Until both are present the trigger step is skipped, so forks and preview
+# deployments never call anything.
+
+on:
+  schedule:
+    - cron: "5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notify-hourly
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    name: Trigger the planner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check scheduler configuration
+        id: guard
+        env:
+          API_URL: ${{ vars.LUMINA_API_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$JOBS_SECRET" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "LUMINA_API_URL or JOBS_SECRET is not set; skipping the hourly notification tick."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Call /api/v1/jobs/notify
+        if: steps.guard.outputs.configured == 'true'
+        env:
+          API_URL: ${{ vars.LUMINA_API_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+        run: |
+          curl --silent --show-error --fail \
+            --max-time 120 \
+            --retry 2 --retry-connrefused --retry-delay 10 \
+            -o /dev/null \
+            -H "Authorization: Bearer $JOBS_SECRET" \
+            "${API_URL%/}/api/v1/jobs/notify"
