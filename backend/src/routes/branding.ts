@@ -1,5 +1,10 @@
 import { extname } from "node:path";
-import type { FastifyPluginAsync } from "fastify";
+import type {
+  FastifyInstance,
+  FastifyPluginAsync,
+  FastifyReply,
+  FastifyRequest,
+} from "fastify";
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.js";
 import { brandingLogoUrl, DEFAULT_SCHOOL_NAME } from "../lib/branding.js";
@@ -11,6 +16,37 @@ function logoContentType(key: string): string {
   if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
   if (ext === ".webp") return "image/webp";
   return "image/png";
+}
+
+/**
+ * Stream the stored logo bytes with cache validators, or a clean 404 when no
+ * logo is configured. Shared by the public `/branding/logo` read and the legacy
+ * `/settings/logo` alias, so both paths answer identically.
+ */
+export async function sendSchoolLogo(
+  app: FastifyInstance,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const [row] = await app.db
+    .select({ logoKey: settings.logoKey, logoUpdatedAt: settings.logoUpdatedAt })
+    .from(settings)
+    .where(eq(settings.id, 1))
+    .limit(1);
+  if (!row?.logoKey) throw notFound("No school logo");
+
+  const object = await app.storage.open("avatars", row.logoKey);
+  if (!object) throw notFound("School logo is missing from storage");
+
+  const etag = `"logo-${row.logoUpdatedAt?.getTime() ?? row.logoKey}"`;
+  reply.header("Cache-Control", "public, max-age=300");
+  reply.header("ETag", etag);
+  if (request.headers["if-none-match"] === etag) {
+    return reply.status(304).send();
+  }
+  return reply
+    .type(object.contentType ?? logoContentType(row.logoKey))
+    .send(object.stream);
 }
 
 /**
@@ -38,25 +74,5 @@ export const brandingRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.get("/logo", async (request, reply) => {
-    const [row] = await app.db
-      .select({ logoKey: settings.logoKey, logoUpdatedAt: settings.logoUpdatedAt })
-      .from(settings)
-      .where(eq(settings.id, 1))
-      .limit(1);
-    if (!row?.logoKey) throw notFound("No school logo");
-
-    const object = await app.storage.open("avatars", row.logoKey);
-    if (!object) throw notFound("School logo is missing from storage");
-
-    const etag = `"logo-${row.logoUpdatedAt?.getTime() ?? row.logoKey}"`;
-    reply.header("Cache-Control", "public, max-age=300");
-    reply.header("ETag", etag);
-    if (request.headers["if-none-match"] === etag) {
-      return reply.status(304).send();
-    }
-    return reply
-      .type(object.contentType ?? logoContentType(row.logoKey))
-      .send(object.stream);
-  });
+  app.get("/logo", (request, reply) => sendSchoolLogo(app, request, reply));
 };

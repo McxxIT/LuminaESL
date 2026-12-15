@@ -177,6 +177,8 @@ describe("branding routes", () => {
   it("keeps branding reads public and logo writes admin-only", () => {
     expect(app.hasRoute({ method: "GET", url: "/api/v1/branding" })).toBe(true);
     expect(app.hasRoute({ method: "GET", url: "/api/v1/branding/logo" })).toBe(true);
+    // Compatibility alias for cached logo URLs from older clients.
+    expect(app.hasRoute({ method: "GET", url: "/api/v1/settings/logo" })).toBe(true);
     expect(app.hasRoute({ method: "POST", url: "/api/v1/settings/logo" })).toBe(true);
     expect(app.hasRoute({ method: "DELETE", url: "/api/v1/settings/logo" })).toBe(true);
   });

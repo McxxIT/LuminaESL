@@ -7,6 +7,7 @@ import { logActivity } from "../lib/activity.js";
 import { brandingLogoUrl, DEFAULT_SCHOOL_NAME } from "../lib/branding.js";
 import { badRequest } from "../lib/errors.js";
 import { isValidClockTime } from "../lib/time.js";
+import { sendSchoolLogo } from "./branding.js";
 
 const timeSchema = z
   .string()
@@ -102,6 +103,15 @@ export const settingsRoutes: FastifyPluginAsync = async (app) => {
       return presentSettings(app.storage, row);
     },
   );
+
+  /**
+   * Compatibility read for clients that cached the logo URL as
+   * `/api/v1/settings/logo` before the public branding routes shipped. New
+   * clients use `GET /api/v1/branding/logo`; this keeps an old cache from
+   * producing a 404 on every first paint. Reads stay public (sign-in needs the
+   * mark before a session exists) and expose only the image bytes.
+   */
+  app.get("/logo", (request, reply) => sendSchoolLogo(app, request, reply));
 
   /** Upload/replace the school logo. Admin only; PNG/JPEG/WebP under 1 MB. */
   app.post(
